@@ -479,7 +479,7 @@ main.videoAnalyticsPage .channelAnalyticsBestVideoRank{
   min-height: 92px;
   place-items: center;
   border: 1px solid var(--border1);
-  border-radius: 999px;
+  border-radius: calc(16px - 0.55rem);
   background-color: var(--background1);
   color: var(--text2);
   font-size: 1.1rem;
@@ -1301,6 +1301,16 @@ main.videoAnalyticsPage .videoAnalyticsMessage{
   border-radius: 14px;
   background-color: var(--background2);
   color: var(--text2);
+}
+
+@media screen and (max-width: 1160px){
+  main.videoAnalyticsPage .channelAnalyticsBestVideoAction{
+    min-width: auto;
+  }
+
+  main.videoAnalyticsPage .channelAnalyticsBestVideoAction > span{
+    display: none;
+  }
 }
 
 @media (max-width: 700px){

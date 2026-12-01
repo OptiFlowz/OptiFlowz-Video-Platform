@@ -1269,7 +1269,7 @@ function VideoAnalyticsPage({ mode = "video" }: { mode?: "video" | "channel" }) 
                           aria-label={`${t("channelAnalyticsViewAnalytics")}: ${bestVideo.title}`}
                         >
                           {AnalyticsSVG}
-                          {t("channelAnalyticsViewAnalytics")}
+                          <span>{t("channelAnalyticsViewAnalytics")}</span>
                         </Link>
                       </article>
                     );

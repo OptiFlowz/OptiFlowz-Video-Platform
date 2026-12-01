@@ -1214,7 +1214,7 @@ function Analytics() {
                       aria-label={`${t("channelAnalyticsViewAnalytics")}: ${video.title}`}
                     >
                       {AnalyticsSVG}
-                      {t("channelAnalyticsViewAnalytics")}
+                      <span>{t("channelAnalyticsViewAnalytics")}</span>
                     </Link>
                   </article>
                 ))}
@@ -1268,7 +1268,7 @@ function Analytics() {
                       aria-label={`${t("adminOpenPlaylist")}: ${playlist.title}`}
                     >
                       {PlaylistSVG}
-                      {t("adminOpenPlaylist")}
+                      <span>{t("adminOpenPlaylist")}</span>
                     </Link>
                   </article>
                 ))}
