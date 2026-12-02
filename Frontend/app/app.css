@@ -5890,7 +5890,7 @@ main.textFilledMain section {
   color: var(--text2);
 }
 
-.uploadPrompt svg {
+.videoFilePicker .uploadPrompt svg {
   width: 48px;
   height: 48px;
 }

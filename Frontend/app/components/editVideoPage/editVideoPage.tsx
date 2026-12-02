@@ -1,3 +1,4 @@
+import { ReplaceVideoFile } from "./replaceVideoFile";
 import { ThumbnailDropZone, isThumbnailImage } from "../shared/thumbnailDropZone";
 import "~/styles/editor.css";
 import type { PlaybackPolicy } from "../playback/useVideoPlayback";
@@ -398,7 +399,31 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     thumbnailMarkedForRemoval ||
     !!pendingThumbnailFile ||
     !!hasPendingVideoFrame;
-  const videoDuration = videoData?.duration_seconds ?? 0;
+  const [replacementMedia, setReplacementMedia] = useState<VideoData | null>(null);
+  const previewMedia = replacementMedia ?? videoData;
+  const videoDuration = previewMedia?.duration_seconds ?? 0;
+
+  async function refreshReplacedVideo() {
+    void refreshVideoPreview();
+    for (const queryKey of [["generated-captions", videoId], ["editor-captions", videoId], ["video", videoId], ["my-videos"]]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+    try {
+      const media = await fetchFn<VideoData>({
+        route: `api/videos/${videoId}`,
+        options: { headers: myHeaders.current, cache: "no-store" },
+      });
+      setReplacementMedia(media);
+      setThumbnailUrl(getVideoThumbnail(media) || null);
+      savedThumbnailTime.current = getInitialThumbnailTime(media);
+      setSelectedThumbnailTime(savedThumbnailTime.current);
+      setThumbnailTimeInput(formatThumbnailPickerTime(savedThumbnailTime.current));
+      setHasPendingVideoFrame(false);
+    } catch {
+      setError(t("editorPreviewUnavailable"));
+    }
+  }
+
   const maxThumbnailTime = videoDuration > 0 ? Math.max(videoDuration - 0.1, 0) : 0;
   const canChooseVideoFrame = !!videoData?.id && videoDuration > 0;
 
@@ -1253,10 +1278,12 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                 <VideoEditorPreview
                   revision={previewRevision}
                   isVideoLoading={isVideoLoading}
-                  videoData={videoData}
+                  videoData={previewMedia}
                   title={title}
                   chapters={chapters}
                 />
+                {videoData && <ReplaceVideoFile videoId={videoId} title={videoData.title} token={token}
+                  onCompleted={refreshReplacedVideo} />}
               </div>
             </aside>
             <div className="stepContentMain">

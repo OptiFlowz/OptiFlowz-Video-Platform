@@ -163,13 +163,14 @@ main.uploadMain .links a:hover {
   main.uploadMain > p{
     font-size: .9rem;
   }
-  main.uploadMain .uploadZone{
+  .videoFilePicker .uploadZone{
     margin-block: .5rem;
   }
   main.uploadMain .stepContent{
     min-height: auto;
   }
-  main.uploadMain .stepContent button{
+  main.uploadMain .stepContent button:not(:where(.videoFilePicker *)),
+  .videoFilePicker button{
     padding: .5rem .75rem;
     font-size: .85rem;
   }
@@ -190,27 +191,28 @@ main.uploadMain .links a:hover {
   main.uploadMain > p{
     font-size: .75rem;
   }
-  main.uploadMain .uploadZone{
+  .videoFilePicker .uploadZone{
     margin-block: 0;
     padding: 20px;
   }
-  main.uploadMain .uploadPrompt{
+  .videoFilePicker .uploadPrompt{
     gap: .3rem;
   }
-  main.uploadMain .uploadZone svg{
+  .videoFilePicker .uploadZone svg{
     width: 25px;
     height: 25px;
   }
-  main.uploadMain .uploadZone p{
+  .videoFilePicker .uploadZone p{
     font-size: .65rem;
   }
-  main.uploadMain .uploadZone span{
+  .videoFilePicker .uploadZone span{
     font-size: .75rem;
   }
   main.uploadMain .stepContent{
     min-height: auto;
   }
-  main.uploadMain .stepContent button{
+  main.uploadMain .stepContent button:not(:where(.videoFilePicker *)),
+  .videoFilePicker button{
     margin-top: 0;
     padding: .4rem .7rem;
     font-size: .7rem;
@@ -234,20 +236,21 @@ main.uploadMain .links a:hover {
   main.uploadMain > p{
     font-size: .65rem;
   }
-  main.uploadMain .uploadZone{
+  .videoFilePicker .uploadZone{
     padding: 10px;
   }
-  main.uploadMain .uploadZone svg{
+  .videoFilePicker .uploadZone svg{
     width: 22px;
     height: 22px;
   }
-  main.uploadMain .uploadZone p{
+  .videoFilePicker .uploadZone p{
     font-size: .6rem;
   }
-  main.uploadMain .uploadZone span{
+  .videoFilePicker .uploadZone span{
     font-size: .7rem;
   }
-  main.uploadMain .stepContent button{
+  main.uploadMain .stepContent button:not(:where(.videoFilePicker *)),
+  .videoFilePicker button{
     margin-top: 0;
     padding: .3rem .65rem;
     font-size: .55rem;

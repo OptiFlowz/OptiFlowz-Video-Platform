@@ -118,3 +118,30 @@
 /* The persistent upload portal has wrapper divs, unlike the other editor pages. */
 .sessionSlot { width: calc(100% - 40px); min-width: 0; flex: 1; }
 .sessionSlot :global(main.uploadMain) { width: 100%; }
+
+.replaceDialog p { overflow-wrap: anywhere; }
+.replaceDialog :global(.bottomBtns) { flex-wrap: wrap; }
+.replaceDialog :global(.bottomBtns) button { flex: 1 1 9rem; margin: 0; }
+
+dialog.transferDialog { width: min(26rem, calc(100vw - 2rem)); }
+.transferDialog :global(.postDialogHeading) { margin-bottom: .5rem; }
+.transferName { color: var(--text2); font-size: .9rem; overflow-wrap: anywhere; }
+.transferDialog .progress { height: .5rem; margin-top: 1rem; }
+.transferDialog .progress > span { background: var(--accentBlue2); }
+.replacementStatus {
+  margin-block-start: 1rem;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: 1rem;
+  background: var(--background2);
+  color: var(--text1);
+  border: 1px solid var(--accentBlue2);
+  border-inline-start-width: .25rem;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.replacementStatus strong { font-size: 1rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .replacementStatus :global(.uploadSpinner) { animation: none; }
+}

@@ -1900,3 +1900,89 @@ for (const policy of ['public', 'signed']) {
     assert.equal(container.querySelector('[data-testid="live-player"]'), null);
   });
 }
+
+test('replacing a video requires confirmation before sending the selected file and audio settings', async t => {
+  const container = dom(t);
+  const file = new window.File(['video bytes'], 'new.mp4', { type: 'video/mp4' });
+  const requests = [];
+  const transfers = [];
+  let job = null;
+  let completions = 0;
+  let finishUpload;
+  const previousXhr = globalThis.XMLHttpRequest;
+  globalThis.XMLHttpRequest = class {
+    upload = {};
+    open(method, url) { this.method = method; this.url = url; }
+    send(body) {
+      transfers.push([this.method, this.url, body]);
+      this.status = 200;
+      this.upload.onprogress({ lengthComputable: true, loaded: 3, total: 4 });
+      finishUpload = () => this.onload();
+    }
+  };
+  t.after(() => { if (previousXhr) globalThis.XMLHttpRequest = previousXhr; else delete globalThis.XMLHttpRequest; });
+  window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  const client = new QueryClient();
+  const load = modules({
+    '~/i18n': { useI18n: () => ({ locale: 'en', t: (key, params) => params ? JSON.stringify(params) : key }) },
+    '~/constants': { MUX_SPOKEN_LANGUAGES: [{ code: 'en', name: 'English' }] },
+    './localVideoEditor': { default: ({ file }) => file.name },
+    './videoRecorder': { default: () => null },
+    '~/API': { fetchFn: async ({ route, options }) => {
+      assert.equal(route, 'api/video-moderation/test-video/replace-video');
+      assert.equal(options.headers.Authorization, 'Bearer test-token');
+      if (options.method !== 'POST') return { replacement: job };
+      requests.push(JSON.parse(options.body));
+      job = { id: 'replacement', status: 'preparing' };
+      return { replacement_id: job.id, upload: { upload_url: 'https://upload.example/test' } };
+    } },
+  });
+  const options = load('app/components/uploadPage/videoUploadOptions.tsx').videoUploadOptions;
+  assert.deepEqual(options('none', false), { generate_subtitles: false, normalize_audio: false });
+  assert.deepEqual(options('auto', true), { generate_subtitles: true, language_code: 'auto', normalize_audio: true });
+  assert.deepEqual(options('en', false), { generate_subtitles: true, language_code: 'en', language_name: 'English', normalize_audio: false });
+  const { ReplaceVideoFile } = load('app/components/editVideoPage/replaceVideoFile.tsx');
+  const root = createRoot(container); container.mountedRoot = root;
+  await act(async () => root.render(React.createElement(QueryClientProvider, { client },
+    React.createElement(ReplaceVideoFile, { videoId: 'test-video', title: 'Original', token: 'test-token', onCompleted: () => completions++ }))));
+  const click = el => act(async () => el.click());
+  const dialogs = () => Array.from(document.querySelectorAll('dialog'));
+  const change = () => dialogs().at(-1).querySelector('.uploadBtn');
+  await click(container.querySelector('button'));
+  assert.equal(change().disabled, true);
+  const input = dialogs()[0].querySelector('input[type=file]');
+  Object.defineProperty(input, 'files', { value: [file] });
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+  await click(dialogs()[0].querySelector('input[type=checkbox]'));
+  await click(change());
+  assert.equal(dialogs().length, 2);
+  assert.match(dialogs()[1].textContent, /new\.mp4/);
+  assert.match(dialogs()[1].textContent, /Original/);
+  await click(dialogs()[1].querySelector('.cancelBtn'));
+  await act(() => new Promise(resolve => setTimeout(resolve, 220)));
+  assert.equal(dialogs().length, 1);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(transfers, []);
+  await click(change());
+  await click(change());
+  await waitForUpdates();
+  assert.deepEqual(requests, [{ normalize_audio: true, generate_subtitles: false }]);
+  assert.deepEqual(transfers, [['PUT', 'https://upload.example/test', file]]);
+  assert.equal(dialogs().length, 1);
+  assert.equal(dialogs()[0].querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), '75');
+  assert.match(dialogs()[0].textContent, /new\.mp4/);
+  assert.equal(dialogs()[0].querySelector('.videoFilePicker'), null);
+  await act(async () => finishUpload());
+  await waitForUpdates();
+  assert.equal(dialogs().length, 0);
+  assert.match(container.querySelector('[role="status"]').textContent, /processingReplacementFile/);
+  assert.match(container.querySelector('[role="status"]').textContent, /new\.mp4/);
+  assert.equal(completions, 0);
+  assert.equal(container.querySelector('button').disabled, true);
+  job = { ...job, status: 'completed' };
+  await act(async () => client.invalidateQueries({ queryKey: ['video-replacement'] }));
+  await waitForUpdates();
+  assert.equal(completions, 1);
+  assert.equal(container.querySelector('button').disabled, false);
+});

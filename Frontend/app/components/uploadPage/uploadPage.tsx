@@ -11,7 +11,6 @@ import {
   useState,
   useRef,
   useLayoutEffect,
-  type DragEvent,
   type KeyboardEvent,
   useEffect,
   useMemo,
@@ -22,7 +21,7 @@ import { env } from "~/env";
 import ContributorSearch from "./contributorSearch";
 import { fetchFn, fetchApiResponse } from "~/API";
 import { getToken } from "~/functions";
-import { EUROPEAN_LANGUAGES, MUX_SPOKEN_LANGUAGES } from "~/constants";
+import { EUROPEAN_LANGUAGES } from "~/constants";
 import Sidebar from "../myVideosPage/sidebar/sidebar";
 import { useConstrainedSticky } from "../shared/useConstrainedSticky";
 import { useI18n } from "~/i18n";
@@ -32,8 +31,9 @@ import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
 import RoleRestrictionSection, { useRoleRestrictionDraft } from "../shared/roleRestrictionSection";
 import { audiencePayload } from "~/authorization/videoAudience";
-import VideoRecorder from "./videoRecorder";
-import LocalVideoEditor from "./localVideoEditor";
+import { VideoFilePicker } from "./videoFilePicker";
+import { VideoUploadOptions, videoUploadOptions } from "./videoUploadOptions";
+import { uploadFileToMux } from "./uploadFileToMux";
 import CustomSelect from "~/components/customSelect/customSelect";
 
 
@@ -168,7 +168,6 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
   const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" }), [locale]);
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
-  const [isDragging, setIsDragging] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [recordingOpen, setRecordingOpen] = useState(false);
   const [trimEditing, setTrimEditing] = useState(false);
@@ -203,9 +202,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
   const [oldCaptions, setOldCaptions] = useState("");
   const [subtitleOption, setSubtitleOption] = useState("none");
   const [normalizeAudio, setNormalizeAudio] = useState(false);
-  // The current upload API always generates captions and accepts only a language or "auto".
-  const spokenLanguage = subtitleOption === "none" ? "auto" : subtitleOption;
-  const [captionLanguage, setCaptionLanguage] = useState("auto");
+  const [captionLanguage, setCaptionLanguage] = useState("en");
   const [preferredPolicy, setPlaybackPolicy] = useState<PlaybackPolicy>("signed");
   const playbackPolicy = roleRestriction.enabled ? "signed" : preferredPolicy;
   const missingRole = roleRestriction.enabled && !roleRestriction.roleIds.length;
@@ -213,7 +210,6 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [oldChapters, setOldChapters] = useState<Chapter[]>([]);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [pendingThumbnailFile, setPendingThumbnailFile] = useState<File | null>(
@@ -936,41 +932,15 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
     }
   };
 
-  const uploadFileToMux = async (uploadUrl: string, file: File) => {
-    return new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhrRef.current = xhr;
-      xhr.open("PUT", uploadUrl);
-
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          setUploadProgress(percent);
-        }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-        } else {
-          reject(new Error(`Upload failed with status ${xhr.status}`));
-        }
-      };
-
-      xhr.onerror = () => reject(new Error("Upload failed"));
-      xhr.onabort = () => reject(new Error("Upload cancelled"));
-      xhr.send(file);
-    });
-  };
-
   const pollForCaptions = async (vid: string, lang: string) => {
     setProcessingPhase("processing_asset");
 
     const poll = async () => {
       if (!mountedRef.current) return;
       try {
+        const query = lang === "none" ? "list=generated&lang=auto" : `lang=${encodeURIComponent(lang)}`;
         const response = await fetchApiResponse(
-        `${env.apiBaseUrl || ""}/api/video-moderation/subtitle/${vid}?lang=${lang}`,
+          `${env.apiBaseUrl || ""}/api/video-moderation/subtitle/${vid}?${query}`,
           {
             method: "GET",
             headers: myHeaders.current,
@@ -980,6 +950,18 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
         if (!mountedRef.current) return;
         if (response.status === 202) {
           const data = await response.json();
+          if (data.mux_status === "errored" || data.mux_status === "deleted") {
+            setProcessingErrorKey("editorUploadFailed");
+            setProcessingPhase("idle");
+            setCurrentStep(1);
+            setVideoId(null);
+            return;
+          }
+          if (lang === "none" && data.code?.startsWith("CAPTIONS_")) {
+            setCaptionStatus("not_available");
+            await saveInitialData(vid, []);
+            return;
+          }
           if (data.code === "ASSET_PROCESSING") {
             setProcessingPhase("processing_asset");
           } else if (data.code === "CAPTIONS_PROCESSING") {
@@ -988,6 +970,11 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
           pollingRef.current = setTimeout(poll, 5000);
         } else if (response.status === 200) {
           setProcessingErrorKey(null);
+          if (lang === "none") {
+            setCaptionStatus("not_available");
+            await saveInitialData(vid, []);
+            return;
+          }
           const vttText = await response.text();
           const detectedLanguage = response.headers.get("X-Mux-Lang") || lang;
           if (lang === "auto") setCaptionLanguage(detectedLanguage);
@@ -1000,7 +987,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
           const error = await response.json().catch(() => ({}));
           if (error.code === "NO_CAPTIONS" || error.code === "CAPTIONS_ERRORED") {
             // These responses are only returned after the asset is ready.
-            setProcessingErrorKey("uploadCaptionsUnavailable");
+            setProcessingErrorKey(lang === "none" ? null : "uploadCaptionsUnavailable");
             setCaptionStatus("not_available");
             await saveInitialData(vid, []);
           } else {
@@ -1180,11 +1167,6 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
     setProcessingErrorKey(null);
     setUploadProgress(0);
 
-    const selectedLang = MUX_SPOKEN_LANGUAGES.find((l) => l.code === spokenLanguage);
-    if (spokenLanguage !== "auto" && !selectedLang) { setProcessingPhase("idle"); return; }
-
-
-
     try {
       const initiateResponse = (await fetchFn({
         route: "api/videos/upload/initiate",
@@ -1194,8 +1176,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
           body: JSON.stringify({
             title: title.trim(),
             published_at: new Date().toISOString(),
-            language_code: spokenLanguage,
-            ...(selectedLang ? { language_name: selectedLang.name } : {}),
+            ...videoUploadOptions(subtitleOption, normalizeAudio),
             playback_policy: playbackPolicy,
           }),
         },
@@ -1212,9 +1193,10 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
       document.scrollingElement?.scrollTo({ top: 0, behavior: "smooth" });
 
       setProcessingPhase("uploading");
-      await uploadFileToMux(upload.upload_url, videoFile);
+      xhrRef.current = new XMLHttpRequest();
+      await uploadFileToMux(upload.upload_url, videoFile, xhrRef.current, setUploadProgress);
 
-      pollForCaptions(video_id, spokenLanguage);
+      pollForCaptions(video_id, subtitleOption);
     } catch (error) {
       if (!mountedRef.current) return;
       console.error("Upload error:", error);
@@ -1222,38 +1204,6 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
       setVideoId(null);
       setProcessingPhase("idle");
       setProcessingErrorKey("editorUploadFailed");
-    }
-  };
-
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (!isUploaded && !isProcessing && !recordingOpen && !trimEditing) {
-      setIsDragging(true);
-    }
-  };
-
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (isUploaded || isProcessing || recordingOpen || trimEditing) return;
-
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith("video/")) {
-      setVideoFile(file);
-    }
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (isUploaded || isProcessing || recordingOpen || trimEditing) return;
-
-    const file = e.target.files?.[0];
-    if (file && file.type.startsWith("video/")) {
-      setVideoFile(file);
     }
   };
 
@@ -1269,15 +1219,6 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
 
   const removeTag = (tagToRemove: string) => {
     setTags(tags.filter((tag) => tag !== tagToRemove));
-  };
-
-  const removeVideo = () => {
-    if (isUploaded || isProcessing || recordingOpen || trimEditing) return;
-
-    setVideoFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
   };
 
   const addChapter = () => {
@@ -1565,41 +1506,8 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                 </div>
               )}
 
-              <div
-                style={recordingOpen ? { display: "none" } : undefined}
-                className={`uploadZone ${isDragging ? "dragging" : ""} ${videoFile ? "hasFile" : ""} ${isUploaded || isProcessing || recordingOpen ? "disabled" : ""}`}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() =>
-                  !videoFile && !isUploaded && !isProcessing && !recordingOpen && !trimEditing && fileInputRef.current?.click()
-                }
-              >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="video/*"
-                  onChange={handleFileSelect}
-                  hidden
-                  disabled={isUploaded || isProcessing || recordingOpen || trimEditing}
-                />
-                {videoFile ? (
-                  <LocalVideoEditor file={videoFile} disabled={isUploaded || isProcessing || recordingOpen}
-                    onChange={setVideoFile} onRemove={removeVideo} onEditingChange={setTrimEditing} />
-                ) : (
-                  <div className="uploadPrompt">
-                    {UploadSVG}
-                    <p>{t("dragDropVideoFile")}</p>
-                    <span>{t("uploadOr")}</span>
-                    <button type="button" className="selectFileBtn">
-                      {t("uploadSelectFile")}
-                    </button>
-                  </div>
-                )}
-              </div>
-              {!videoFile && !isUploaded && !isProcessing && !trimEditing && (
-                <VideoRecorder onAccept={(file) => { setVideoFile(file); setRecordingOpen(false); }} onActiveChange={setRecordingOpen} />
-              )}
+              <VideoFilePicker file={videoFile} onChange={setVideoFile} disabled={isUploaded || isProcessing}
+                recording={recordingOpen} onRecordingChange={setRecordingOpen} editing={trimEditing} onEditingChange={setTrimEditing} />
               <div className="formGroup mt-7.5">
                 <label htmlFor="uploadVideoTitle">{t("title")}</label>
                 <input
@@ -1614,43 +1522,10 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                 />
                 <span className="charCount">{title.length}/100</span>
               </div>
-              <div className="formGroup mt-2">
-                <label htmlFor="captionLanguage">{t("spokenLanguage")}</label>
-                <p className="formHint">{t("spokenLanguageAutoHelp")}</p>
-                <div className="captionsInputRow">
-                  <CustomSelect
-                    id="captionLanguage"
-                    rootClassName="spokenLanguageSelect"
-                    value={subtitleOption}
-                    onChange={(value) => {
-                      setSubtitleOption(value);
-                      setCaptionLanguage(value === "none" ? "auto" : value);
-                    }}
-                    options={[
-                      { value: "none", label: t("uploadNoSubtitles") },
-                      { value: "auto", label: t("spokenLanguageAuto") },
-                      ...MUX_SPOKEN_LANGUAGES.map((lang) => ({
-                        value: lang.code,
-                        label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
-                      })),
-                    ]}
-                    ariaLabel={t("spokenLanguage")}
-                    triggerClassName={`languageSelect ${isUploaded || isProcessing ? "disabled" : ""}`}
-                    disabled={isUploaded || isProcessing}
-                  />
-                </div>
-              </div>
-              <div className="formGroup mt-7.5">
-                <label className={statusStyles.scheduleToggle}>
-                  <input
-                    type="checkbox"
-                    checked={normalizeAudio}
-                    onChange={(event) => setNormalizeAudio(event.target.checked)}
-                    disabled={isUploaded || isProcessing}
-                  />
-                  <span>{t("uploadNormalizeAudio")}</span>
-                </label>
-              </div>
+              <VideoUploadOptions subtitleOption={subtitleOption} onSubtitleChange={value => {
+                setSubtitleOption(value);
+                setCaptionLanguage(value === "none" ? "en" : value);
+              }} normalizeAudio={normalizeAudio} onNormalizeChange={setNormalizeAudio} disabled={isUploaded || isProcessing} />
               <div className="formGroup mt-7.5">
                 <label htmlFor="uploadPlaybackPolicy">{t("playbackProtection")}</label>
                 <p className="formHint">{t(playbackPolicy === "signed" ? "playbackSignedHelp" : "playbackPublicHelp")}</p>
