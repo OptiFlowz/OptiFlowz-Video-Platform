@@ -5,6 +5,7 @@ import { HttpError } from '../../../../common/httpError.js';
 import { handleLiveStreamMuxEvent } from '../../../live-streams/handlers/handleMuxEvent.js';
 import { handleVideoReplacementMuxEvent } from '../../helpers/videoReplacementWebhook.js';
 import { parseReplacementPassthrough } from '../../helpers/muxUploadOptions.js';
+import { cleanupAudioTrackTempUpload } from '../../helpers/audioTrackCleanup.js';
 
 function timingSafeEqualStr(a, b) {
   const aa = Buffer.from(String(a));
@@ -147,6 +148,10 @@ export async function muxWebhookInternal({ body: inputBody, headers: requestHead
       case 'video.asset.track.errored': {
         const assetId = data.asset_id || (event.object?.type === 'asset' ? event.object.id : null);
         if (!assetId) throw new HttpError(400, { message: 'Missing track asset ID' });
+        if (data.type === 'audio') {
+          await cleanupAudioTrackTempUpload(data.id);
+          break;
+        }
         await reconcileTracks(assetId);
         break;
       }

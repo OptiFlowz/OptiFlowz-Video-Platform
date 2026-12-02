@@ -30,5 +30,12 @@ export function readWorkerConfig(env = process.env) {
       batchSize: positiveInteger(env, 'WORKER_VIDEO_REPLACEMENT_CLEANUP_BATCH_SIZE', 50, 500),
       retryDelayMs: 5000,
     },
+    tempAudioCleanup: {
+      enabled: enabled(env, 'WORKER_TEMP_AUDIO_CLEANUP_ENABLED'),
+      intervalMs: positiveInteger(env, 'WORKER_TEMP_AUDIO_CLEANUP_INTERVAL_MS', 3600000, 2147483647),
+      batchSize: positiveInteger(env, 'WORKER_TEMP_AUDIO_CLEANUP_BATCH_SIZE', 100, 1000),
+      maxAgeHours: positiveInteger(env, 'WORKER_TEMP_AUDIO_CLEANUP_MAX_AGE_HOURS', 24, 720),
+      retryDelayMs: 5000,
+    },
   };
 }

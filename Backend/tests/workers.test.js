@@ -11,6 +11,7 @@ test('worker configuration has usable defaults and rejects unsafe overrides', ()
     videoIndexing: { enabled:true, intervalMs:2000, retryDelayMs:5000 },
     quizExpiration: { enabled:true, intervalMs:30000, batchSize:250, retryDelayMs:5000 },
     videoReplacementCleanup: { enabled:true, intervalMs:60000, batchSize:50, retryDelayMs:5000 },
+    tempAudioCleanup: { enabled:true, intervalMs:3600000, batchSize:100, maxAgeHours:24, retryDelayMs:5000 },
   });
   assert.equal(readWorkerConfig({WORKER_QUIZ_EXPIRATION_BATCH_SIZE:''}).quizExpiration.batchSize,250);
   const config = readWorkerConfig({
@@ -20,6 +21,10 @@ test('worker configuration has usable defaults and rejects unsafe overrides', ()
     WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'false',
     WORKER_VIDEO_REPLACEMENT_CLEANUP_INTERVAL_MS:'15000',
     WORKER_VIDEO_REPLACEMENT_CLEANUP_BATCH_SIZE:'25',
+    WORKER_TEMP_AUDIO_CLEANUP_ENABLED:'false',
+    WORKER_TEMP_AUDIO_CLEANUP_INTERVAL_MS:'60000',
+    WORKER_TEMP_AUDIO_CLEANUP_BATCH_SIZE:'200',
+    WORKER_TEMP_AUDIO_CLEANUP_MAX_AGE_HOURS:'48',
   });
   assert.equal(config.videoIndexing.enabled,false);
   assert.equal(config.quizExpiration.intervalMs,1000);
@@ -27,6 +32,10 @@ test('worker configuration has usable defaults and rejects unsafe overrides', ()
   assert.equal(config.videoReplacementCleanup.enabled,false);
   assert.equal(config.videoReplacementCleanup.intervalMs,15000);
   assert.equal(config.videoReplacementCleanup.batchSize,25);
+  assert.equal(config.tempAudioCleanup.enabled,false);
+  assert.equal(config.tempAudioCleanup.intervalMs,60000);
+  assert.equal(config.tempAudioCleanup.batchSize,200);
+  assert.equal(config.tempAudioCleanup.maxAgeHours,48);
   for (const env of [
     {WORKER_VIDEO_INDEXING_ENABLED:'yes'}, {WORKER_QUIZ_EXPIRATION_ENABLED:'0'},
     {WORKER_QUIZ_EXPIRATION_INTERVAL_MS:'0'}, {WORKER_QUIZ_EXPIRATION_INTERVAL_MS:'2147483648'},
@@ -35,6 +44,11 @@ test('worker configuration has usable defaults and rejects unsafe overrides', ()
     {WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'yes'},
     {WORKER_VIDEO_REPLACEMENT_CLEANUP_INTERVAL_MS:'0'},
     {WORKER_VIDEO_REPLACEMENT_CLEANUP_BATCH_SIZE:'501'},
+    {WORKER_TEMP_AUDIO_CLEANUP_ENABLED:'yes'},
+    {WORKER_TEMP_AUDIO_CLEANUP_INTERVAL_MS:'0'},
+    {WORKER_TEMP_AUDIO_CLEANUP_BATCH_SIZE:'1001'},
+    {WORKER_TEMP_AUDIO_CLEANUP_MAX_AGE_HOURS:'0'},
+    {WORKER_TEMP_AUDIO_CLEANUP_MAX_AGE_HOURS:'721'},
   ]) assert.throws(() => readWorkerConfig(env));
 });
 
@@ -106,7 +120,7 @@ test('video adapter preserves claim/process behavior and disabled jobs are never
   assert.deepEqual(await jobs[0].run({signal}),{runAgainImmediately:true});
   assert.deepEqual(await jobs[0].run({signal}),{runAgainImmediately:false});
   assert.equal(processed,1); assert.equal(jobs[1].enabled,false);
-  const disabled=createWorkerRegistry({env:{WORKER_VIDEO_INDEXING_ENABLED:'false',WORKER_QUIZ_EXPIRATION_ENABLED:'false',WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'false'},logger});
+  const disabled=createWorkerRegistry({env:{WORKER_VIDEO_INDEXING_ENABLED:'false',WORKER_QUIZ_EXPIRATION_ENABLED:'false',WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'false',WORKER_TEMP_AUDIO_CLEANUP_ENABLED:'false'},logger});
   await runWorkers(disabled,{signal,logger});
 });
 
@@ -138,4 +152,40 @@ test('replacement cleanup worker requires Mux credentials and delegates to clean
   });
   assert.deepEqual(await jobs[2].run({ signal }), { runAgainImmediately: true });
   assert.equal(cleanupCalls, 1);
+});
+
+test('temp audio cleanup worker requires R2 credentials and preserves pagination cursor', async () => {
+  const signal = new AbortController().signal;
+  const seenCursors = [];
+  const jobsNoCreds = createWorkerRegistry({
+    env: {},
+    logger,
+    loadTempAudioCleanup: async () => {
+      throw new Error('should not load without R2 creds');
+    },
+  });
+  await assert.rejects(jobsNoCreds[3].run({ signal }), /Missing R2 credentials/);
+
+  const jobs = createWorkerRegistry({
+    env: {
+      R2_BUCKET: 'bucket',
+      R2_ACCESS_KEY_ID: 'key',
+      R2_SECRET_ACCESS_KEY: 'secret',
+      R2_ACCOUNT_ID: 'acct',
+    },
+    logger,
+    loadTempAudioCleanup: async () => ({
+      async cleanupTempAudioTracks(args) {
+        seenCursors.push(args.cursor);
+        assert.equal(args.maxAgeHours, 24);
+        assert.equal(args.batchSize, 100);
+        return seenCursors.length === 1
+          ? { nextCursor: 'token-1', runAgainImmediately: true }
+          : { nextCursor: null, runAgainImmediately: false };
+      },
+    }),
+  });
+  assert.deepEqual(await jobs[3].run({ signal }), { runAgainImmediately: true });
+  assert.deepEqual(await jobs[3].run({ signal }), { runAgainImmediately: false });
+  assert.deepEqual(seenCursors, [null, 'token-1']);
 });

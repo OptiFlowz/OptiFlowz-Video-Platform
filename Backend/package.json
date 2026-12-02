@@ -11,6 +11,7 @@
     "test:playback": "node --experimental-test-module-mocks --test tests/video-playback.test.js",
     "test:card-media": "node --experimental-test-module-mocks --test tests/video-card-media.test.js",
     "test:subtitles": "node --experimental-test-module-mocks --test tests/video-subtitles.test.js",
+    "test:audio-tracks": "node --experimental-test-module-mocks --test tests/video-audio-tracks.test.js",
     "test:video-details": "node --experimental-test-module-mocks --test tests/video-details.test.js",
     "test:notes": "node --experimental-test-module-mocks --test tests/notes.test.js",
     "test:collections": "node --experimental-test-module-mocks --test tests/collections.test.js tests/collections-db.test.js tests/collections-management-db.test.js",

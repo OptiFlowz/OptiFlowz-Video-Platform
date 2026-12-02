@@ -16,6 +16,12 @@ import {
   getVideoReplacementStatusInternal,
   cancelVideoReplacementInternal,
 } from './handlers/replaceVideo.js';
+import {
+  getAudioTracksInternal,
+  createAudioTrackUploadUrlInternal,
+  addAudioTrackInternal,
+  deleteAudioTrackInternal,
+} from './handlers/audioTracks.js';
 
 export async function handleUpdateVideoPlaybackPolicy(req, res) {
   try {
@@ -208,6 +214,57 @@ export async function handleGetVideoReplacementStatus(req, res) {
 export async function handleCancelVideoReplacement(req, res) {
   try {
     const result = await cancelVideoReplacementInternal({ params: req.params });
+    return res.status(200).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleGetAudioTracks(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const result = await getAudioTracksInternal({ params: req.params });
+    return res.status(200).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleCreateAudioTrackUploadUrl(req, res) {
+  try {
+    const result = await createAudioTrackUploadUrlInternal({
+      params: req.params,
+      body: req.body,
+    });
+    return res.status(200).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleAddAudioTrack(req, res) {
+  try {
+    const result = await addAudioTrackInternal({
+      params: req.params,
+      body: req.body,
+    });
+    return res.status(202).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleDeleteAudioTrack(req, res) {
+  try {
+    const result = await deleteAudioTrackInternal({ params: req.params });
     return res.status(200).json(result);
   } catch (error) {
     return res

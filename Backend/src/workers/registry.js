@@ -6,9 +6,11 @@ export function createWorkerRegistry({ env = process.env, logger = console,
   loadVideo = () => import('../modules/video-indexing/indexing.worker.js'),
   loadExpiration = () => import('../modules/quizzes-engine/quiz-attempts/workers/expireAttempts.js'),
   loadReplacementCleanup = () => import('../modules/videos/workers/cleanupReplacedAssets.js'),
+  loadTempAudioCleanup = () => import('../modules/videos/workers/cleanupTempAudioTracks.js'),
 } = {}) {
   const config = readWorkerConfig(env);
   let expirationCursor = null;
+  let tempAudioCursor = null;
   return [
     {
       name: 'video-indexing', ...config.videoIndexing,
@@ -42,6 +44,24 @@ export function createWorkerRegistry({ env = process.env, logger = console,
           batchSize: config.videoReplacementCleanup.batchSize,
           logger,
         });
+        return { runAgainImmediately: Boolean(result?.runAgainImmediately) };
+      },
+    },
+    {
+      name: 'temp-audio-cleanup', ...config.tempAudioCleanup,
+      async run({ signal }) {
+        if (!env.R2_BUCKET || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || (!env.R2_ENDPOINT && !env.R2_ACCOUNT_ID)) {
+          throw new Error('Missing R2 credentials; temp audio cleanup cannot run');
+        }
+        const { cleanupTempAudioTracks } = await loadTempAudioCleanup();
+        const result = await cleanupTempAudioTracks({
+          signal,
+          batchSize: config.tempAudioCleanup.batchSize,
+          maxAgeHours: config.tempAudioCleanup.maxAgeHours,
+          cursor: tempAudioCursor,
+          logger,
+        });
+        tempAudioCursor = result.nextCursor;
         return { runAgainImmediately: Boolean(result?.runAgainImmediately) };
       },
     },

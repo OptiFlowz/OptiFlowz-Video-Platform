@@ -20,6 +20,10 @@ import {
   handleInitiateVideoReplacement,
   handleGetVideoReplacementStatus,
   handleCancelVideoReplacement,
+  handleGetAudioTracks,
+  handleCreateAudioTrackUploadUrl,
+  handleAddAudioTrack,
+  handleDeleteAudioTrack,
 } from './video-moderation.controller.js';
 import { subtitleUploadMiddleware, videoThumbnailUploadMiddleware } from './video.middleware.js';
 
@@ -100,6 +104,30 @@ router.delete(
   requireAuth,
   requireVideoUpdate,
   handleCancelVideoReplacement,
+);
+router.get(
+  '/:videoId/audio-tracks',
+  requireAuth,
+  requireVideoUpdate,
+  handleGetAudioTracks,
+);
+router.post(
+  '/:videoId/audio-tracks/upload-url',
+  requireAuth,
+  requireVideoUpdate,
+  handleCreateAudioTrackUploadUrl,
+);
+router.post(
+  '/:videoId/audio-tracks',
+  requireAuth,
+  requireVideoUpdate,
+  handleAddAudioTrack,
+);
+router.delete(
+  '/:videoId/audio-tracks/:trackId',
+  requireAuth,
+  requireVideoUpdate,
+  handleDeleteAudioTrack,
 );
 router.post(
   '/:videoId/thumbnail',
