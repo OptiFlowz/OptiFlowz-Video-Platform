@@ -63,7 +63,7 @@ function isValidUploadKeyForVideo(videoId, uploadKey) {
   return pattern.test(uploadKey);
 }
 
-function formatAudioTrack(track, assetStatus) {
+function formatAudioTrack(track, assetStatus, audioUrl = null) {
   const isPrimary = Boolean(track.primary);
   return {
     id: track.id,
@@ -75,12 +75,144 @@ function formatAudioTrack(track, assetStatus) {
     duration: typeof track.duration === 'number' ? track.duration : null,
     max_channels: typeof track.max_channels === 'number' ? track.max_channels : null,
     max_channel_layout: track.max_channel_layout ?? null,
+    audio_url: audioUrl,
   };
+}
+
+export function parseHlsAudioMediaEntries(manifestText, baseUrl) {
+  if (typeof manifestText !== 'string' || !manifestText.trim()) return [];
+  const entries = [];
+  const attrPattern = /([A-Z0-9-]+)=("([^"\\]*(?:\\.[^"\\]*)*)"|[^,]*)/g;
+
+  for (const rawLine of manifestText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('#EXT-X-MEDIA:')) continue;
+
+    const attrs = {};
+    const body = line.slice('#EXT-X-MEDIA:'.length);
+    for (const match of body.matchAll(attrPattern)) {
+      const key = match[1];
+      const value =
+        match[3] !== undefined ? match[3].replace(/\\(.)/g, '$1') : match[2].trim();
+      attrs[key] = value;
+    }
+
+    if (attrs.TYPE !== 'AUDIO' || !attrs.URI) continue;
+
+    let resolvedUrl;
+    try {
+      resolvedUrl = new URL(attrs.URI, baseUrl).toString();
+    } catch {
+      continue;
+    }
+
+    entries.push({
+      name: attrs.NAME ?? null,
+      language: attrs.LANGUAGE ?? null,
+      isDefault: attrs.DEFAULT === 'YES',
+      url: resolvedUrl,
+    });
+  }
+
+  return entries;
+}
+
+function matchAudioMediaUrl(track, mediaEntries, fallbackMasterUrl) {
+  if (track.status !== 'ready') return null;
+
+  const norm = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
+  const trackName = norm(track.name);
+  const trackLang = norm(track.language_code);
+
+  if (trackName) {
+    const nameMatches = mediaEntries.filter((entry) => norm(entry.name) === trackName);
+    if (nameMatches.length === 1) return nameMatches[0].url;
+    if (nameMatches.length > 1) {
+      const exact =
+        nameMatches.find(
+          (entry) =>
+            (!trackLang || norm(entry.language) === trackLang) &&
+            entry.isDefault === track.primary,
+        ) ||
+        nameMatches.find((entry) => trackLang && norm(entry.language) === trackLang) ||
+        nameMatches[0];
+      return exact.url;
+    }
+  }
+
+  if (track.primary) {
+    const defaultEntry = mediaEntries.find((entry) => entry.isDefault);
+    if (defaultEntry) return defaultEntry.url;
+  }
+
+  if (trackLang) {
+    const langMatches = mediaEntries.filter((entry) => norm(entry.language) === trackLang);
+    if (langMatches.length === 1) return langMatches[0].url;
+  }
+
+  // Single-audio muxed assets may omit EXT-X-MEDIA:TYPE=AUDIO; primary track plays via master URL.
+  if (track.primary && mediaEntries.length === 0 && fallbackMasterUrl) {
+    return fallbackMasterUrl;
+  }
+
+  return null;
+}
+
+async function buildVideoPlaybackForAudio(video) {
+  if (video.mux_status !== 'ready' || !video.mux_playback_id) return null;
+
+  const baseUrl = `https://stream.mux.com/${video.mux_playback_id}.m3u8`;
+  if (video.playback_policy === 'public') {
+    return {
+      mux_playback_id: video.mux_playback_id,
+      playback_policy: 'public',
+      stream_url: baseUrl,
+      token: null,
+      expires_at: null,
+    };
+  }
+
+  if (video.playback_policy !== 'signed' || !mux.jwtSigningKey || !mux.jwtPrivateKey) {
+    return null;
+  }
+
+  const duration = Number(video.duration_seconds);
+  const lifetime = Math.max(3600, (Number.isFinite(duration) ? Math.ceil(duration) : 0) + 1800);
+  const expiresAt = Math.floor(Date.now() / 1000) + lifetime;
+  const token = await mux.jwt.signPlaybackId(video.mux_playback_id, {
+    type: 'video',
+    expiration: `${lifetime}s`,
+  });
+
+  return {
+    mux_playback_id: video.mux_playback_id,
+    playback_policy: 'signed',
+    stream_url: `${baseUrl}?token=${token}`,
+    token,
+    expires_at: expiresAt,
+  };
+}
+
+async function fetchHlsAudioMediaEntries(streamUrl) {
+  if (!streamUrl) return [];
+  try {
+    const response = await fetch(streamUrl, {
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return [];
+    const manifest = await response.text();
+    return parseHlsAudioMediaEntries(manifest, response.url || streamUrl);
+  } catch (error) {
+    console.warn('Unable to fetch Mux HLS manifest for audio track preview URLs:', {
+      message: error?.message || 'Unknown error',
+    });
+    return [];
+  }
 }
 
 async function loadVideoAsset(videoId) {
   const { rows } = await readPool.query(
-    `SELECT id, mux_status, mux_asset_id
+    `SELECT id, mux_status, mux_asset_id, mux_playback_id, playback_policy, duration_seconds
      FROM public.videos
      WHERE id = $1
      LIMIT 1`,
@@ -120,20 +252,37 @@ export async function getAudioTracksInternal({ params: routeParams }) {
       video_id: videoId,
       mux_asset_id: null,
       mux_status: video.mux_status || null,
+      playback: null,
       tracks: [],
     };
   }
 
-  const asset = await retrieveMuxAsset(video.mux_asset_id);
-  const tracks = (asset?.tracks || [])
+  const [asset, playback] = await Promise.all([
+    retrieveMuxAsset(video.mux_asset_id),
+    buildVideoPlaybackForAudio(video),
+  ]);
+
+  const rawTracks = (asset?.tracks || [])
     .filter((track) => track.type === 'audio' && track.status !== 'deleted')
     .map((track) => formatAudioTrack(track, asset?.status))
     .sort((a, b) => Number(b.primary) - Number(a.primary));
+
+  const hasReadyAudio = rawTracks.some((track) => track.status === 'ready');
+  const mediaEntries =
+    playback?.stream_url && hasReadyAudio
+      ? await fetchHlsAudioMediaEntries(playback.stream_url)
+      : [];
+
+  const tracks = rawTracks.map((track) => ({
+    ...track,
+    audio_url: matchAudioMediaUrl(track, mediaEntries, playback?.stream_url || null),
+  }));
 
   return {
     video_id: videoId,
     mux_asset_id: video.mux_asset_id,
     mux_status: video.mux_status || asset?.status || null,
+    playback,
     tracks,
   };
 }

@@ -32,7 +32,17 @@ function resetState() {
   headResult = { ContentLength: 1024 * 1024 };
   state = {
     videos: new Map([
-      [videoId, { id: videoId, mux_status: 'ready', mux_asset_id: assetId }],
+      [
+        videoId,
+        {
+          id: videoId,
+          mux_status: 'ready',
+          mux_asset_id: assetId,
+          mux_playback_id: 'pb-audio-1',
+          playback_policy: 'signed',
+          duration_seconds: 120,
+        },
+      ],
     ]),
     asset: {
       id: assetId,
@@ -52,7 +62,7 @@ function resetState() {
 async function runSql(sql, params = []) {
   const q = sql.trim().replace(/\s+/g, ' ');
 
-  if (q.startsWith('SELECT id, mux_status, mux_asset_id FROM public.videos WHERE id = $1')) {
+  if (q.startsWith('SELECT id, mux_status, mux_asset_id')) {
     const v = state.videos.get(params[0]);
     return { rows: v ? [{ ...v }] : [], rowCount: v ? 1 : 0 };
   }
@@ -155,6 +165,14 @@ mock.module(new URL('../src/modules/video-indexing/mux-source.service.js', impor
 
 mock.module('@mux/mux-node', {
   defaultExport: class {
+    jwtSigningKey = 'test-signing-key';
+    jwtPrivateKey = 'test-private-key';
+    jwt = {
+      async signPlaybackId(playbackId, opts) {
+        muxCalls.push(['jwt.signPlaybackId', playbackId, opts]);
+        return `signed-jwt-${playbackId}`;
+      },
+    };
     video = {
       assets: {
         async retrieve(id) {
@@ -188,6 +206,7 @@ const {
   createAudioTrackUploadUrlInternal,
   addAudioTrackInternal,
   deleteAudioTrackInternal,
+  parseHlsAudioMediaEntries,
 } = await import('../src/modules/videos/video-moderation/handlers/audioTracks.js');
 const { muxWebhookInternal } = await import(
   '../src/modules/videos/video/handlers/muxWebhook.js'
@@ -211,11 +230,49 @@ beforeEach(() => {
   resetState();
 });
 
-test('getAudioTracks returns only non-deleted audio tracks with primary sorted first', async () => {
+test('getAudioTracks returns only non-deleted audio tracks with primary sorted first, signed playback, and per-track audio_url', async (t) => {
+  const manifest = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:6',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="audio/en/rendition.m3u8?token=signed-jwt-pb-audio-1"',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="German",LANGUAGE="de",DEFAULT=NO,AUTOSELECT=YES,URI="https://cdn.mux.test/audio/de/rendition.m3u8?token=signed-jwt-pb-audio-1"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=2000000,AUDIO="audio"',
+    'video/1080p.m3u8?token=signed-jwt-pb-audio-1',
+  ].join('\n');
+
+  state.asset.tracks.push({
+    id: 'aud-prep',
+    type: 'audio',
+    language_code: 'es',
+    name: 'Spanish',
+    status: 'preparing',
+    primary: false,
+  });
+
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, 'https://stream.mux.com/pb-audio-1.m3u8?token=signed-jwt-pb-audio-1');
+    return {
+      ok: true,
+      url: 'https://manifest.mux.test/pb-audio-1.m3u8?token=signed-jwt-pb-audio-1',
+      async text() {
+        return manifest;
+      },
+    };
+  });
+
   const res = await getAudioTracksInternal({ params: { videoId } });
   assert.equal(res.video_id, videoId);
   assert.equal(res.mux_asset_id, assetId);
-  assert.equal(res.tracks.length, 2);
+  assert.equal(res.playback.mux_playback_id, 'pb-audio-1');
+  assert.equal(res.playback.playback_policy, 'signed');
+  assert.equal(
+    res.playback.stream_url,
+    'https://stream.mux.com/pb-audio-1.m3u8?token=signed-jwt-pb-audio-1',
+  );
+  assert.equal(res.playback.token, 'signed-jwt-pb-audio-1');
+  assert.ok(Number.isInteger(res.playback.expires_at));
+
+  assert.equal(res.tracks.length, 3);
   assert.deepEqual(res.tracks[0], {
     id: 'aud-primary',
     name: 'English',
@@ -226,14 +283,41 @@ test('getAudioTracks returns only non-deleted audio tracks with primary sorted f
     duration: 120.5,
     max_channels: 2,
     max_channel_layout: 'stereo',
+    audio_url: 'https://manifest.mux.test/audio/en/rendition.m3u8?token=signed-jwt-pb-audio-1',
   });
   assert.equal(res.tracks[1].id, 'aud-alt-1');
   assert.equal(res.tracks[1].can_delete, true);
+  assert.equal(
+    res.tracks[1].audio_url,
+    'https://cdn.mux.test/audio/de/rendition.m3u8?token=signed-jwt-pb-audio-1',
+  );
+  // Preparing track does not receive an audio_url
+  assert.equal(res.tracks[2].id, 'aud-prep');
+  assert.equal(res.tracks[2].audio_url, null);
 
-  // Video without asset yet returns empty list
+  // Public single-audio muxed manifest (no EXT-X-MEDIA:TYPE=AUDIO) falls back to master URL for primary
+  state.videos.get(videoId).playback_policy = 'public';
+  state.asset.tracks = [
+    { id: 'aud-primary', type: 'audio', language_code: 'en', name: 'English', primary: true },
+  ];
+  t.mock.method(globalThis, 'fetch', async () => ({
+    ok: true,
+    url: 'https://stream.mux.com/pb-audio-1.m3u8',
+    async text() {
+      return '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nvideo.m3u8\n';
+    },
+  }));
+  const publicRes = await getAudioTracksInternal({ params: { videoId } });
+  assert.equal(publicRes.playback.token, null);
+  assert.equal(publicRes.playback.stream_url, 'https://stream.mux.com/pb-audio-1.m3u8');
+  assert.equal(publicRes.tracks[0].audio_url, 'https://stream.mux.com/pb-audio-1.m3u8');
+
+  // Video without asset yet returns empty list and null playback
   state.videos.set(videoId, { id: videoId, mux_status: 'preparing', mux_asset_id: null });
   const emptyRes = await getAudioTracksInternal({ params: { videoId } });
   assert.deepEqual(emptyRes.tracks, []);
+  assert.equal(emptyRes.playback, null);
+  assert.deepEqual(parseHlsAudioMediaEntries('', 'https://stream.mux.com/x.m3u8'), []);
 });
 
 test('createAudioTrackUploadUrl validates MIME type, size, and ready state, then returns presigned PUT URL', async () => {
