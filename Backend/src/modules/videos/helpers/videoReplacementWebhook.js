@@ -288,14 +288,14 @@ async function handleReplacementAssetReady(replacementId, muxAssetId, data) {
       await client.query(
         `UPDATE public.videos
          SET mux_status = 'ready',
-             mux_upload_id = COALESCE($2, mux_upload_id),
-             mux_asset_id = $3,
-             mux_playback_id = $4,
+             mux_upload_id = COALESCE($2::text, mux_upload_id),
+             mux_asset_id = $3::text,
+             mux_playback_id = $4::text,
              mux_playback_id_pending_deletion = NULL,
-             duration_seconds = $5,
-             thumbnail_url = $6,
-             mux_thumbnail_time = $7,
-             chapters = CASE WHEN $8 THEN NULL ELSE chapters END,
+             duration_seconds = $5::integer,
+             thumbnail_url = $6::text,
+             mux_thumbnail_time = $7::double precision,
+             chapters = CASE WHEN $8::boolean THEN NULL ELSE chapters END,
              updated_at = NOW()
          WHERE id = $1`,
         [
@@ -315,9 +315,9 @@ async function handleReplacementAssetReady(replacementId, muxAssetId, data) {
       } else if (durationSeconds > 0) {
         await client.query(
           `UPDATE public.watch_progress
-           SET progress_seconds = $2,
+           SET progress_seconds = $2::integer,
                percentage_watched = 100
-           WHERE video_id = $1 AND progress_seconds > $2`,
+           WHERE video_id = $1 AND progress_seconds > $2::integer`,
           [video.id, durationSeconds],
         );
       }
@@ -329,9 +329,9 @@ async function handleReplacementAssetReady(replacementId, muxAssetId, data) {
       await client.query(
         `UPDATE public.video_replacements
          SET status = 'completed',
-             mux_asset_id = $2,
-             previous_mux_asset_id = $3,
-             previous_asset_deleted_at = CASE WHEN $3 IS NULL THEN NOW() ELSE NULL END,
+             mux_asset_id = $2::text,
+             previous_mux_asset_id = $3::text,
+             previous_asset_deleted_at = CASE WHEN $3::text IS NULL THEN NOW() ELSE NULL END,
              error_message = NULL,
              completed_at = NOW(),
              updated_at = NOW()
@@ -346,6 +346,28 @@ async function handleReplacementAssetReady(replacementId, muxAssetId, data) {
     }
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
+    if (
+      error?.code === '23514' &&
+      error?.constraint === 'quiz_requirements_watch_seconds_duration_check'
+    ) {
+      await writePool
+        .query(
+          `UPDATE public.video_replacements
+           SET status = 'errored',
+               mux_asset_id = COALESCE(mux_asset_id, $2::text),
+               error_message = $3::text,
+               updated_at = NOW()
+           WHERE id = $1 AND status IN ('waiting', 'preparing')`,
+          [
+            replacementId,
+            muxAssetId,
+            'Replacement video duration is shorter than an existing quiz watch-time requirement',
+          ],
+        )
+        .catch(() => {});
+      await deleteMuxAssetBestEffort(muxAssetId);
+      return { handled: true, reconcile: null };
+    }
     throw error;
   } finally {
     client.release();

@@ -90,7 +90,7 @@ export async function cleanupTempAudioTracks({
       `SELECT id, r2_key
        FROM public.video_audio_track_uploads
        WHERE deleted_at IS NULL
-         AND created_at < NOW() - make_interval(hours => $1)
+         AND created_at < NOW() - make_interval(hours => $1::int)
        ORDER BY created_at ASC, id ASC
        LIMIT $2`,
       [maxAgeHours, batchSize],
