@@ -1,3 +1,4 @@
+import { findCaption, listGeneratedCaptions } from '../../captionTracks.js';
 import { readPool } from '../../../../database/index.js';
 import { muxBasicAuthHeader, getMuxVttUrl } from '../../helpers/videoModeration.shared.js';
 import { HttpError } from '../../../../common/httpError.js';
@@ -10,7 +11,9 @@ export async function getSubtitleInternal({ params: routeParams, query: queryPar
       .trim()
       .toLowerCase();
 
-    if (!lang) {
+    const generatedId = queryParams.generated_track_id;
+    const listGenerated = queryParams.list === 'generated';
+    if (!lang && !generatedId && !listGenerated) {
       throw new HttpError(400, { message: 'Missing query param: lang (e.g. ?lang=en)' });
     }
 
@@ -76,13 +79,11 @@ export async function getSubtitleInternal({ params: routeParams, query: queryPar
     const muxJson = await muxResp.json();
     const tracks = muxJson?.data?.tracks || [];
 
-    const wantedTrack =
-      tracks.find(
-        (t) =>
-          t.type === 'text' &&
-          (t.text_type === 'subtitles' || t.text_type === 'captions') &&
-          String(t.language_code || '').toLowerCase() === lang,
-      ) || null;
+    if (listGenerated) {
+      return { status: 200, format: 'json', headers: responseHeaders, body: listGeneratedCaptions(tracks) };
+    }
+
+    const wantedTrack = findCaption(tracks, lang, generatedId);
 
     // 1) track ne postoji
     if (!wantedTrack?.id) {
@@ -168,7 +169,7 @@ export async function getSubtitleInternal({ params: routeParams, query: queryPar
 
     responseHeaders['Content-Type'] = 'text/vtt; charset=utf-8';
     responseHeaders['X-Mux-Track-Id'] = trackId;
-    responseHeaders['X-Mux-Lang'] = lang;
+    responseHeaders['X-Mux-Lang'] = wantedTrack.language_code || lang;
     responseHeaders['X-Mux-VTT-Url'] = vttUrl.split('?')[0];
     return { status: 200, body: vttText, headers: responseHeaders, format: 'send' };
   } catch (err) {

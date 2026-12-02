@@ -201,7 +201,10 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
 
   const [captions, setCaptions] = useState("");
   const [oldCaptions, setOldCaptions] = useState("");
-  const [spokenLanguage, setSpokenLanguage] = useState("auto");
+  const [subtitleOption, setSubtitleOption] = useState("none");
+  const [normalizeAudio, setNormalizeAudio] = useState(false);
+  // The current upload API always generates captions and accepts only a language or "auto".
+  const spokenLanguage = subtitleOption === "none" ? "auto" : subtitleOption;
   const [captionLanguage, setCaptionLanguage] = useState("auto");
   const [preferredPolicy, setPlaybackPolicy] = useState<PlaybackPolicy>("signed");
   const playbackPolicy = roleRestriction.enabled ? "signed" : preferredPolicy;
@@ -1618,17 +1621,35 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                   <CustomSelect
                     id="captionLanguage"
                     rootClassName="spokenLanguageSelect"
-                    value={spokenLanguage}
-                    onChange={(value) => { setSpokenLanguage(value); setCaptionLanguage(value); }}
-                    options={[{ value: "auto", label: t("spokenLanguageAuto") }, ...MUX_SPOKEN_LANGUAGES.map((lang) => ({
-                      value: lang.code,
-                      label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
-                    }))]}
+                    value={subtitleOption}
+                    onChange={(value) => {
+                      setSubtitleOption(value);
+                      setCaptionLanguage(value === "none" ? "auto" : value);
+                    }}
+                    options={[
+                      { value: "none", label: t("uploadNoSubtitles") },
+                      { value: "auto", label: t("spokenLanguageAuto") },
+                      ...MUX_SPOKEN_LANGUAGES.map((lang) => ({
+                        value: lang.code,
+                        label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
+                      })),
+                    ]}
                     ariaLabel={t("spokenLanguage")}
                     triggerClassName={`languageSelect ${isUploaded || isProcessing ? "disabled" : ""}`}
                     disabled={isUploaded || isProcessing}
                   />
                 </div>
+              </div>
+              <div className="formGroup mt-7.5">
+                <label className={statusStyles.scheduleToggle}>
+                  <input
+                    type="checkbox"
+                    checked={normalizeAudio}
+                    onChange={(event) => setNormalizeAudio(event.target.checked)}
+                    disabled={isUploaded || isProcessing}
+                  />
+                  <span>{t("uploadNormalizeAudio")}</span>
+                </label>
               </div>
               <div className="formGroup mt-7.5">
                 <label htmlFor="uploadPlaybackPolicy">{t("playbackProtection")}</label>

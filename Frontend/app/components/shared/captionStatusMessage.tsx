@@ -1,12 +1,20 @@
 import { TranscriptSVG } from "~/constants";
 import { useI18n } from "~/i18n";
 
-export function CaptionStatusMessage({ status, language }: {
-  status: "loading" | "available" | "not_available" | "generating";
+export function CaptionStatusMessage({ status, language, onRetry, retrying }: {
+  status: "loading" | "available" | "not_available" | "generating" | "error";
+  onRetry?: () => void;
+  retrying?: boolean;
   language: string;
 }) {
   const { t } = useI18n();
   if (status === "available") return null;
+  if (status === "error") return (
+    <div className="captionsNotAvailable" role="alert">
+      <p>{t("editorCaptionsLoadFailed")}</p>
+      {onRetry && <button type="button" className="saveCaptionsBtn" onClick={onRetry} disabled={retrying}>{t("usersRetry")}</button>}
+    </div>
+  );
   const busy = status === "loading" || status === "generating";
 
   return (

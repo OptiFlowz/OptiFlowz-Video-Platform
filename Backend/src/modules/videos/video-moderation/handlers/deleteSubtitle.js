@@ -1,3 +1,4 @@
+import { findCaption } from '../../captionTracks.js';
 import { deleteIndexedTrack } from '../../../video-indexing/indexing.service.js';
 import { readPool } from '../../../../database/index.js';
 import { muxGetAsset, muxDeleteTrack } from '../../helpers/videoModeration.shared.js';
@@ -10,7 +11,8 @@ export async function deleteSubtitleInternal({ params: routeParams, query: query
       .trim()
       .toLowerCase();
 
-    if (!lang) {
+    const generatedId = queryParams.generated_track_id;
+    if (!lang && !generatedId) {
       throw new HttpError(400, { message: 'Missing query param: lang (e.g. ?lang=en)' });
     }
 
@@ -30,13 +32,7 @@ export async function deleteSubtitleInternal({ params: routeParams, query: query
     const tracks = assetJson?.data?.tracks || [];
 
     // 3) Nađi subtitle/captions text track za dati jezik
-    const existingLangTrack =
-      tracks.find(
-        (t) =>
-          t.type === 'text' &&
-          (t.text_type === 'subtitles' || t.text_type === 'captions') &&
-          String(t.language_code || '').toLowerCase() === lang,
-      ) || null;
+    const existingLangTrack = findCaption(tracks, lang, generatedId);
 
     if (!existingLangTrack?.id) {
       throw new HttpError(404, {
@@ -48,13 +44,14 @@ export async function deleteSubtitleInternal({ params: routeParams, query: query
     }
 
     const trackId = existingLangTrack.id;
+    const trackLanguage = existingLangTrack.language_code || lang || 'und';
 
     // 4) Obriši track
-    await deleteIndexedTrack(videoId, lang, trackId, () => muxDeleteTrack(assetId, trackId));
+    await deleteIndexedTrack(videoId, trackLanguage, trackId, () => muxDeleteTrack(assetId, trackId));
 
     return {
       message: 'Subtitle track deleted',
-      lang,
+      lang: trackLanguage,
       video_id: videoId,
       mux_asset_id: assetId,
       deleted_track_id: trackId,
