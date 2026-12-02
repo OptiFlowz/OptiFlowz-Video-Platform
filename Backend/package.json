@@ -26,6 +26,7 @@
     "test:mux-webhooks": "node --experimental-test-module-mocks --test tests/mux-webhook.test.js tests/mux-webhook-db.test.js",
     "test:mux-ai": "node --experimental-test-module-mocks --test tests/mux-ai-zod-compatibility.test.js",
     "test:video-deletion": "node --experimental-test-module-mocks --test tests/video-deletion.test.js tests/video-deletion-sdk.test.js tests/video-deletion-db.test.js",
+    "test:video-replacement": "node --experimental-test-module-mocks --test tests/video-replacement.test.js",
     "test:post-option-positions": "node --experimental-test-module-mocks --test tests/post-option-positions.test.js",
     "test:2fa-setup": "node --experimental-test-module-mocks --test tests/two-factor-setup.test.js",
     "test:2fa-verify": "node --experimental-test-module-mocks --test tests/two-factor-verify.test.js",

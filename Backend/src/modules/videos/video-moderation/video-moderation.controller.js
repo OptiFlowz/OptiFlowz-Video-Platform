@@ -11,6 +11,11 @@ import { videoThumbnailUploadInternal } from './handlers/videoThumbnailUpload.js
 import { getMyVideosInternal } from './handlers/getMyVideos.js';
 import { deleteVideoInternal } from './handlers/deleteVideo.js';
 import { updateVideoPlaybackPolicyInternal } from './handlers/updateVideoPlaybackPolicy.js';
+import {
+  initiateVideoReplacementInternal,
+  getVideoReplacementStatusInternal,
+  cancelVideoReplacementInternal,
+} from './handlers/replaceVideo.js';
 
 export async function handleUpdateVideoPlaybackPolicy(req, res) {
   try {
@@ -166,6 +171,43 @@ export async function handleDeleteVideo(req, res) {
 export async function handleGenerateChapters(req, res) {
   try {
     const result = await generateChaptersInternal({ body: req.body });
+    return res.status(200).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleInitiateVideoReplacement(req, res) {
+  try {
+    const result = await initiateVideoReplacementInternal(
+      { params: req.params, body: req.body },
+      req.user?.sub || null,
+    );
+    return res.status(200).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleGetVideoReplacementStatus(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const result = await getVideoReplacementStatusInternal({ params: req.params });
+    return res.status(200).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleCancelVideoReplacement(req, res) {
+  try {
+    const result = await cancelVideoReplacementInternal({ params: req.params });
     return res.status(200).json(result);
   } catch (error) {
     return res

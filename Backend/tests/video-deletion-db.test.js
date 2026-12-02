@@ -7,6 +7,11 @@ import { prepareLiveSchema } from './helpers/live-stream-schema.js';
 test('live deletion cascades to all recordings while individual deletion preserves the parent and siblings', {skip:!process.env.TEST_DATABASE_URL}, async t=>{
   const client=new pg.Client({connectionString:process.env.TEST_DATABASE_URL,connectionTimeoutMillis:5000,statement_timeout:10000});
   await client.connect();t.after(()=>client.end());await prepareLiveSchema(client);
+  const replacementMigration = await (await import('node:fs/promises')).readFile(
+    new URL('../src/database/migrations/1795219200000_add-video-replacements.sql', import.meta.url),
+    'utf8',
+  );
+  await client.query(replacementMigration.split('-- Down Migration')[0].replaceAll('public.', 'pg_temp.'));
   await client.query('CREATE TEMP TABLE video_reactions(video_id uuid REFERENCES pg_temp.videos(id) ON DELETE CASCADE, reaction text)');
   const query=(sql,values)=>client.query(sql.replaceAll('public.','pg_temp.'),values);
   mock.module(new URL('../src/database/index.js',import.meta.url).href,{namedExports:{writePool:{query,async connect(){return {query,release(){}};}}}});

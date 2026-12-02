@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import { writePool } from '../../../../database/index.js';
 import { HttpError } from '../../../../common/httpError.js';
 import { handleLiveStreamMuxEvent } from '../../../live-streams/handlers/handleMuxEvent.js';
+import { handleVideoReplacementMuxEvent } from '../../helpers/videoReplacementWebhook.js';
+import { parseReplacementPassthrough } from '../../helpers/muxUploadOptions.js';
 
 function timingSafeEqualStr(a, b) {
   const aa = Buffer.from(String(a));
@@ -102,6 +104,23 @@ export async function muxWebhookInternal({ body: inputBody, headers: requestHead
     logMuxWebhook(event);
 
     // tvoj video id iz baze obično dolazi kroz passthrough ili meta.external_id
+    const isReplacementEvent =
+      type.startsWith('video.upload.') ||
+      Boolean(parseReplacementPassthrough(data.passthrough));
+
+    if (isReplacementEvent) {
+      const replacementResult = await handleVideoReplacementMuxEvent(event);
+      if (replacementResult.handled) {
+        if (replacementResult.reconcile) {
+          await reconcileTracks(
+            replacementResult.reconcile.assetId,
+            replacementResult.reconcile.videoId,
+          );
+        }
+        return { received: true };
+      }
+    }
+
     const candidateVideoId = data.passthrough || data?.meta?.external_id || null;
     const videoId = typeof candidateVideoId === 'string'
       && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(candidateVideoId)
@@ -173,6 +192,10 @@ export async function muxWebhookInternal({ body: inputBody, headers: requestHead
         break;
       }
       case 'video.asset.deleted': {
+        if (!isReplacementEvent) {
+          const replacementDelete = await handleVideoReplacementMuxEvent(event);
+          if (replacementDelete.handled) break;
+        }
         // ako imaš FK veze (playlist_items, watch_progress, itd.) i nemaš ON DELETE CASCADE,
         // moraćeš prvo njih da obrišeš ili da koristiš CASCADE u šemi.
         await writePool.query(`DELETE FROM public.videos WHERE mux_asset_id=$1

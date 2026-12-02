@@ -16,6 +16,15 @@ async function allowMissing(operation) {
   }
 }
 
+async function cancelUploadAllowMissing(uploadId) {
+  try {
+    return await mux.video.uploads.cancel(uploadId, requestOptions);
+  } catch (error) {
+    if (error.status === 404 || error.status === 400) return null;
+    throw error;
+  }
+}
+
 // Callers authorize video deletion; live stream deletion additionally checks ownership here.
 export async function deleteVideoResources({ videoId, liveStreamId, ownerId }) {
   const deletingLiveStream = liveStreamId !== undefined;
@@ -23,9 +32,28 @@ export async function deleteVideoResources({ videoId, liveStreamId, ownerId }) {
     deletingLiveStream
       ? `SELECT ls.id AS live_stream_id, ls.mux_live_stream_id,
            ARRAY(SELECT v.mux_asset_id FROM public.videos v
-             WHERE v.live_stream_id=ls.id AND v.mux_asset_id IS NOT NULL) AS mux_asset_ids
+             WHERE v.live_stream_id=ls.id AND v.mux_asset_id IS NOT NULL) AS mux_asset_ids,
+           ARRAY(SELECT vr.mux_asset_id FROM public.video_replacements vr
+             JOIN public.videos v ON v.id = vr.video_id
+             WHERE v.live_stream_id=ls.id AND vr.mux_asset_id IS NOT NULL
+             UNION
+             SELECT vr.previous_mux_asset_id FROM public.video_replacements vr
+             JOIN public.videos v ON v.id = vr.video_id
+             WHERE v.live_stream_id=ls.id AND vr.previous_mux_asset_id IS NOT NULL
+               AND vr.previous_asset_deleted_at IS NULL) AS replacement_asset_ids,
+           ARRAY(SELECT vr.mux_upload_id FROM public.video_replacements vr
+             JOIN public.videos v ON v.id = vr.video_id
+             WHERE v.live_stream_id=ls.id AND vr.status = 'waiting') AS replacement_upload_ids
          FROM public.live_streams ls WHERE ls.id=$1 AND ls.user_id=$2 LIMIT 1`
-      : `SELECT v.id AS video_id, v.mux_asset_id, v.live_stream_id
+      : `SELECT v.id AS video_id, v.mux_asset_id, v.live_stream_id,
+           ARRAY(SELECT vr.mux_asset_id FROM public.video_replacements vr
+             WHERE vr.video_id = v.id AND vr.mux_asset_id IS NOT NULL
+             UNION
+             SELECT vr.previous_mux_asset_id FROM public.video_replacements vr
+             WHERE vr.video_id = v.id AND vr.previous_mux_asset_id IS NOT NULL
+               AND vr.previous_asset_deleted_at IS NULL) AS replacement_asset_ids,
+           ARRAY(SELECT vr.mux_upload_id FROM public.video_replacements vr
+             WHERE vr.video_id = v.id AND vr.status = 'waiting') AS replacement_upload_ids
          FROM public.videos v WHERE v.id = $1 LIMIT 1`,
     deletingLiveStream ? [liveStreamId, ownerId] : [videoId],
   );
@@ -38,9 +66,19 @@ export async function deleteVideoResources({ videoId, liveStreamId, ownerId }) {
   }
 
   const assetIds = new Set(deletingLiveStream ? video.mux_asset_ids : (video.mux_asset_id ? [video.mux_asset_id] : []));
+  for (const id of video.replacement_asset_ids ?? []) {
+    if (id) assetIds.add(id);
+  }
+  const replacementUploadIds = (video.replacement_upload_ids ?? []).filter(Boolean);
   let operation = 'retrieve live stream';
   const startedAt = Date.now();
   try {
+    if (replacementUploadIds.length) {
+      operation = 'cancel replacement upload';
+      for (const uploadId of replacementUploadIds) {
+        await cancelUploadAllowMissing(uploadId);
+      }
+    }
     if (video.mux_live_stream_id) {
       const id = video.mux_live_stream_id;
       const stream = await allowMissing(() => mux.video.liveStreams.retrieve(id, requestOptions));

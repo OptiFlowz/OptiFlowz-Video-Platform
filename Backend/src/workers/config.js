@@ -24,5 +24,11 @@ export function readWorkerConfig(env = process.env) {
       batchSize: positiveInteger(env, 'WORKER_QUIZ_EXPIRATION_BATCH_SIZE', 250, 1000),
       retryDelayMs: 5000,
     },
+    videoReplacementCleanup: {
+      enabled: enabled(env, 'WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED'),
+      intervalMs: positiveInteger(env, 'WORKER_VIDEO_REPLACEMENT_CLEANUP_INTERVAL_MS', 60000, 2147483647),
+      batchSize: positiveInteger(env, 'WORKER_VIDEO_REPLACEMENT_CLEANUP_BATCH_SIZE', 50, 500),
+      retryDelayMs: 5000,
+    },
   };
 }

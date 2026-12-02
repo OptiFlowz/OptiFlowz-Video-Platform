@@ -10,17 +10,31 @@ test('worker configuration has usable defaults and rejects unsafe overrides', ()
   assert.deepEqual(readWorkerConfig({}), {
     videoIndexing: { enabled:true, intervalMs:2000, retryDelayMs:5000 },
     quizExpiration: { enabled:true, intervalMs:30000, batchSize:250, retryDelayMs:5000 },
+    videoReplacementCleanup: { enabled:true, intervalMs:60000, batchSize:50, retryDelayMs:5000 },
   });
   assert.equal(readWorkerConfig({WORKER_QUIZ_EXPIRATION_BATCH_SIZE:''}).quizExpiration.batchSize,250);
-  const config = readWorkerConfig({WORKER_VIDEO_INDEXING_ENABLED:'false',WORKER_QUIZ_EXPIRATION_INTERVAL_MS:'1000',WORKER_QUIZ_EXPIRATION_BATCH_SIZE:'500'});
+  const config = readWorkerConfig({
+    WORKER_VIDEO_INDEXING_ENABLED:'false',
+    WORKER_QUIZ_EXPIRATION_INTERVAL_MS:'1000',
+    WORKER_QUIZ_EXPIRATION_BATCH_SIZE:'500',
+    WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'false',
+    WORKER_VIDEO_REPLACEMENT_CLEANUP_INTERVAL_MS:'15000',
+    WORKER_VIDEO_REPLACEMENT_CLEANUP_BATCH_SIZE:'25',
+  });
   assert.equal(config.videoIndexing.enabled,false);
   assert.equal(config.quizExpiration.intervalMs,1000);
   assert.equal(config.quizExpiration.batchSize,500);
+  assert.equal(config.videoReplacementCleanup.enabled,false);
+  assert.equal(config.videoReplacementCleanup.intervalMs,15000);
+  assert.equal(config.videoReplacementCleanup.batchSize,25);
   for (const env of [
     {WORKER_VIDEO_INDEXING_ENABLED:'yes'}, {WORKER_QUIZ_EXPIRATION_ENABLED:'0'},
     {WORKER_QUIZ_EXPIRATION_INTERVAL_MS:'0'}, {WORKER_QUIZ_EXPIRATION_INTERVAL_MS:'2147483648'},
     {WORKER_QUIZ_EXPIRATION_BATCH_SIZE:'-1'}, {WORKER_QUIZ_EXPIRATION_BATCH_SIZE:'2.5'},
     {WORKER_QUIZ_EXPIRATION_BATCH_SIZE:'1001'},
+    {WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'yes'},
+    {WORKER_VIDEO_REPLACEMENT_CLEANUP_INTERVAL_MS:'0'},
+    {WORKER_VIDEO_REPLACEMENT_CLEANUP_BATCH_SIZE:'501'},
   ]) assert.throws(() => readWorkerConfig(env));
 });
 
@@ -92,6 +106,36 @@ test('video adapter preserves claim/process behavior and disabled jobs are never
   assert.deepEqual(await jobs[0].run({signal}),{runAgainImmediately:true});
   assert.deepEqual(await jobs[0].run({signal}),{runAgainImmediately:false});
   assert.equal(processed,1); assert.equal(jobs[1].enabled,false);
-  const disabled=createWorkerRegistry({env:{WORKER_VIDEO_INDEXING_ENABLED:'false',WORKER_QUIZ_EXPIRATION_ENABLED:'false'},logger});
+  const disabled=createWorkerRegistry({env:{WORKER_VIDEO_INDEXING_ENABLED:'false',WORKER_QUIZ_EXPIRATION_ENABLED:'false',WORKER_VIDEO_REPLACEMENT_CLEANUP_ENABLED:'false'},logger});
   await runWorkers(disabled,{signal,logger});
+});
+
+test('replacement cleanup worker requires Mux credentials and delegates to cleanupReplacedAssets', async () => {
+  const signal = new AbortController().signal;
+  let cleanupCalls = 0;
+  const jobsNoCreds = createWorkerRegistry({
+    env: {},
+    logger,
+    loadReplacementCleanup: async () => {
+      cleanupCalls++;
+      return { cleanupReplacedAssets: async () => ({ runAgainImmediately: false }) };
+    },
+  });
+  await assert.rejects(jobsNoCreds[2].run({ signal }), /MUX_TOKEN_ID/);
+  assert.equal(cleanupCalls, 0);
+
+  const jobs = createWorkerRegistry({
+    env: { MUX_TOKEN_ID: 'id', MUX_TOKEN_SECRET: 'secret' },
+    logger,
+    loadReplacementCleanup: async () => ({
+      async cleanupReplacedAssets(args) {
+        cleanupCalls++;
+        assert.equal(args.batchSize, 50);
+        assert.equal(args.signal, signal);
+        return { scanned: 50, deleted: 50, failed: 0, runAgainImmediately: true };
+      },
+    }),
+  });
+  assert.deepEqual(await jobs[2].run({ signal }), { runAgainImmediately: true });
+  assert.equal(cleanupCalls, 1);
 });

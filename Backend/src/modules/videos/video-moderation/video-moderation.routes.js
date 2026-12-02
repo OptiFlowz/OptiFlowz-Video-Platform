@@ -17,6 +17,9 @@ import {
   handleGetMyVideos,
   handleDeleteVideo,
   handleVideoThumbnailUpload,
+  handleInitiateVideoReplacement,
+  handleGetVideoReplacementStatus,
+  handleCancelVideoReplacement,
 } from './video-moderation.controller.js';
 import { subtitleUploadMiddleware, videoThumbnailUploadMiddleware } from './video.middleware.js';
 
@@ -80,6 +83,24 @@ router.get(
 
 router.patch('/video-details/:videoId', requireAuth, requireVideoUpdate, handlePatchVideoDetails);
 router.patch('/:videoId/playback-policy', requireAuth, requireVideoUpdate, handleUpdateVideoPlaybackPolicy);
+router.post(
+  '/:videoId/replace-video',
+  requireAuth,
+  requireVideoUpdate,
+  handleInitiateVideoReplacement,
+);
+router.get(
+  '/:videoId/replace-video',
+  requireAuth,
+  requireVideoUpdate,
+  handleGetVideoReplacementStatus,
+);
+router.delete(
+  '/:videoId/replace-video',
+  requireAuth,
+  requireVideoUpdate,
+  handleCancelVideoReplacement,
+);
 router.post(
   '/:videoId/thumbnail',
   requireAuth,
