@@ -7,8 +7,8 @@ const ts = require("typescript");
 function load(file, imports) {
   const mod = { exports: {} };
   const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  const { outputText } = ts.transpileModule(source, { fileName: file, compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } });
   new Function("module", "exports", "require", outputText)(mod, mod.exports, name => {
     assert.ok(imports[name], "Unexpected import " + name);
@@ -16,6 +16,82 @@ function load(file, imports) {
   });
   return mod.exports;
 }
+
+function panelFixture(onRemove = () => {}) {
+  const React = require("react");
+  const messages = require("../app/locales/en.json");
+  const tracks = [
+    { id: "original", primary: true, can_delete: false, name: "Default" },
+    { id: "alternate", primary: false, can_delete: true, name: "French" },
+  ];
+  const common = {
+    react: React, "react/jsx-runtime": require("react/jsx-runtime"),
+    "~/i18n": { useI18n: () => ({ locale: "en", t: key => messages[key] }) },
+  };
+  const { DubbingPanel } = load("app/components/editVideoPage/dubbingPanel.tsx", {
+    ...common,
+    "../confirmPopup/useConfirm": load("app/components/confirmPopup/useConfirm.tsx", common),
+    "../confirmPopup/confirmDialog": load("app/components/confirmPopup/confirmDialog.tsx", { ...common, "react-dom": require("react-dom") }),
+    "@tanstack/react-query": { useQuery: () => ({ data: { tracks }, refetch: async () => {} }) },
+    "~/constants": { EditSVG: React.createElement("svg"), DeleteSVG: React.createElement("svg") },
+    "../shared/videoSectionHeading": { VideoSectionHeading: () => null },
+    "../quizEngine/EditorPopup": { __esModule: true, default: () => null }, "./addAudioTrackForm": {}, "./editAudioTrackForm": {},
+    "./audioTracks": { audioTracksApi: () => ({ remove: onRemove }) }, "./dubbingPanel.module.css": { default: {} },
+  });
+  return React.createElement(DubbingPanel, { videoId: "v", token: "t", active: true, onChanged: async () => {} });
+}
+
+test("the original track shows a disabled delete action and explains why", () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { JSDOM } = require("jsdom");
+  const messages = require("../app/locales/en.json");
+  const html = renderToStaticMarkup(panelFixture());
+  const doc = new JSDOM(html).window.document;
+  const [original, alternate] = doc.querySelectorAll('li button[aria-label^="Delete"]');
+  const pencils = [...doc.querySelectorAll('li button[aria-label^="Edit"]')];
+  assert.deepEqual(pencils.map(button => button.title), ["Edit · Default", "Edit · French"]);
+  assert.ok(pencils.every(button => !button.disabled && !button.textContent && button.querySelector("svg")));
+  assert.ok(original.disabled);
+  assert.equal(doc.getElementById(original.getAttribute("aria-describedby")).textContent, messages.editorOriginalAudioDeleteHint);
+  assert.equal(alternate.disabled, false);
+  assert.equal(alternate.textContent, "");
+  assert.equal(alternate.title, alternate.getAttribute("aria-label"));
+  assert.ok(original.querySelector("svg") && alternate.querySelector("svg"));
+});
+
+test("audio deletion needs explicit approval in the shared dialog", async t => {
+  const { JSDOM } = require("jsdom");
+  const { act } = require("react");
+  const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true });
+  Object.assign(global, {
+    window: dom.window, document: dom.window.document,
+    requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { createRoot } = require("react-dom/client");
+  const root = createRoot(document.getElementById("root"));
+  t.after(async () => {
+    await act(() => root.unmount());
+    dom.window.close();
+    for (const key of ["window", "document", "requestAnimationFrame", "cancelAnimationFrame", "IS_REACT_ACT_ENVIRONMENT"]) delete global[key];
+  });
+  const removed = [];
+  await act(() => root.render(panelFixture(track => removed.push(track.id))));
+  for (const approve of [false, true]) {
+    await act(() => document.querySelector('li:nth-child(2) button[aria-label^="Delete"]').click());
+    const dialog = document.querySelector('[role="dialog"]');
+    assert.match(dialog.querySelector("h3").textContent, /French/);
+    assert.deepEqual(removed, []);
+    const button = [...dialog.querySelectorAll("button")].find(el => el.textContent === (approve ? "Delete" : "Cancel"));
+    await act(() => button.click());
+    const panel = dialog.querySelector("h3").parentElement;
+    const end = new window.Event("transitionend");
+    Object.defineProperty(end, "propertyName", { value: "opacity" });
+    await act(async () => panel.dispatchEvent(end));
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.deepEqual(removed, approve ? ["alternate"] : []);
+  }
+});
 
 test("audio management follows signed upload and authorization contracts", async t => {
   const requests = [], puts = [];
@@ -74,6 +150,15 @@ test("audio management follows signed upload and authorization contracts", async
   await api.remove({ primary: false, can_delete: true, id: "alternate" }, signal);
   assert.equal(requests.at(-1).route, base + "/alternate");
   assert.equal(requests.at(-1).options.method, "DELETE");
+  for (const changes of [{ name: "Narration" }, { language_code: "en-US" }, { name: "Serbian", language_code: "sr-Latn" }]) {
+    await api.update("original", changes, signal);
+    const request = requests.at(-1);
+    assert.equal(request.route, base + "/original");
+    assert.equal(request.options.method, "PATCH");
+    assert.equal(request.options.headers["Content-Type"], "application/json");
+    assert.deepEqual(JSON.parse(request.options.body), changes);
+    assert.equal(request.options.signal, signal);
+  }
   assert.ok(requests.every(r => r.options.headers.Authorization === "Bearer example-token"));
 });
 

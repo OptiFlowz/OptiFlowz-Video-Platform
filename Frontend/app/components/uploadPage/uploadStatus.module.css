@@ -119,6 +119,9 @@
 .sessionSlot { width: calc(100% - 40px); min-width: 0; flex: 1; }
 .sessionSlot :global(main.uploadMain) { width: 100%; }
 
+.replaceDialog .languageGroup { margin-block-start: 1.5rem; gap: .5rem; }
+.replaceDialog .languageGroup > :global(.videoSectionHeading),
+.replaceDialog .languageGroup > :global(.formHint) { margin: 0; }
 .replaceDialog p { overflow-wrap: anywhere; }
 .replaceDialog :global(.bottomBtns) { flex-wrap: wrap; }
 .replaceDialog :global(.bottomBtns) button { flex: 1 1 9rem; margin: 0; }

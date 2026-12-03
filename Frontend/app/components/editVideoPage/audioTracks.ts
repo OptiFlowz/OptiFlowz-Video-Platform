@@ -34,6 +34,10 @@ export function audioTracksApi(videoId: string, token: string) {
   }
   return {
     list: (signal: AbortSignal) => fetchFn<AudioTrackList>({ route, options: { headers, signal, cache: "no-store" } }),
+    update: (trackId: string, changes: { name?: string; language_code?: string }, signal: AbortSignal) =>
+      fetchFn<{ track: AudioTrack }>({ route: route + "/" + encodeURIComponent(trackId), options: {
+        method: "PATCH", headers: { ...headers, "Content-Type": "application/json" }, signal, body: JSON.stringify(changes),
+      } }),
     remove: (track: AudioTrack, signal: AbortSignal) => {
       if (track.primary || !track.can_delete) throw new Error("This audio track cannot be removed.");
       return fetchFn({ route: route + "/" + encodeURIComponent(track.id), options: { method: "DELETE", headers, signal } });

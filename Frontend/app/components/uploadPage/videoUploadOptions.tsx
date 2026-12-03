@@ -23,7 +23,7 @@ export function VideoUploadOptions({ subtitleOption, onSubtitleChange, normalize
   const id = useId();
   const languageNames = new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" });
   return <>
-    <div className="formGroup mt-2">
+    <div className={`formGroup mt-2 ${statusStyles.languageGroup}`}>
       <VideoSectionHeading as="label" htmlFor={id} icon={LanguageMenuSVG}>{t("spokenLanguage")}</VideoSectionHeading>
       <p className="formHint">{t("spokenLanguageAutoHelp")}</p>
       <div className="captionsInputRow">

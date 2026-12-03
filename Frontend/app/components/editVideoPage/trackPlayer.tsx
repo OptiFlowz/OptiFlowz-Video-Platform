@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import MuxVideo from "@mux/mux-video/react";
 import type MuxVideoElement from "@mux/mux-video";
-import { MediaController, MediaControlBar, MediaPlayButton, MediaTimeDisplay, MediaTimeRange,
-  MediaMuteButton, MediaVolumeRange, MediaPlaybackRateButton } from "media-chrome/react";
+import { AudioPlayerControls } from "./audioPlayerControls";
 import { DownloadSVG } from "~/constants";
 import { useI18n } from "~/i18n";
 import styles from "./dubbingPanel.module.css";
@@ -42,20 +41,16 @@ export default function TrackPlayer({ src, name, duration, onPlay }: {
       if (!controller.signal.aborted) setPercent(null);
     }
   }
+  const downloadLabel = [t("certificateDownload"), name, percent === null ? null : percent + "%"].filter(Boolean).join(" · ");
   return <div className={styles.trackControls}>
-    <MediaController audio defaultStreamType="on-demand" defaultDuration={duration ?? undefined}
-      className={styles.audioPlayer} aria-label={name}>
+    <AudioPlayerControls name={name} duration={duration}>
       <MuxVideo ref={player} slot="media" src={src} streamType="on-demand" playsInline preload="metadata"
         onError={() => setPlaybackFailed(true)} onLoadedMetadata={() => setPlaybackFailed(false)}
         onPlay={() => { if (player.current) onPlay(player.current); }} />
-      <MediaControlBar className={styles.audioBar}>
-        <MediaPlayButton /><MediaTimeDisplay showDuration /><MediaTimeRange />
-        <MediaMuteButton /><MediaVolumeRange /><MediaPlaybackRateButton />
-      </MediaControlBar>
-    </MediaController>
+    </AudioPlayerControls>
     <button type="button" className={styles.download} onClick={download} disabled={percent !== null}
-      aria-label={t("certificateDownload") + " · " + name} title={t("certificateDownload") + " · " + name}>
-      {DownloadSVG}<span>{percent === null ? t("certificateDownload") : percent + "%"}</span>
+      aria-label={downloadLabel} title={downloadLabel} aria-busy={percent !== null}>
+      {percent === null ? DownloadSVG : <span aria-hidden="true" className="uploadSpinner tiny" />}
     </button>
     {playbackFailed && <small role="alert" className={styles.error}>{t("videoPlaybackUnavailable")}</small>}
     {failed && <small role="alert" className={styles.error}>{t("liveOperationFailed")}</small>}

@@ -9,7 +9,7 @@ const { JSDOM } = require("jsdom");
 test("video editor saves chapter edits, individual WebVTT cues and newly created contributors", async t => {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://example.test/edit?video=v", pretendToBeVisual: true });
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
-    CustomEvent: dom.window.CustomEvent, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true });
+    CustomEvent: dom.window.CustomEvent, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window), IS_REACT_ACT_ENVIRONMENT: true });
   globalThis.ResizeObserver = class { observe() {} disconnect() {} };
   const { createRoot } = require("react-dom/client");
   const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
@@ -21,6 +21,10 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   const captionData = { status: "available", text: source };
   const emptyTrack = { status: "not_available", text: "" };
   const aiDraft = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nAI draft";
+  const audioTracks = [
+    { id: "en", name: "Original", language_code: "en", primary: true, can_delete: false, status: "ready" },
+    { id: "sr", name: "Serbian", language_code: "sr-Latn", primary: false, can_delete: true, status: "preparing" },
+  ];
   const generationRequests = [];
   let generationSucceeds = true;
   const requests = [];
@@ -35,10 +39,15 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
     "~/env": { env: { apiBaseUrl: "https://api.example" } },
     "~/API": {
       fetchFn: async request => {
-        if (request.route.endsWith("/audio-tracks")) return { mux_asset_id: "asset", mux_status: "ready", tracks: [
-          { id: "en", name: "Original", primary: true, can_delete: false, status: "ready" },
-          { id: "sr", name: "Serbian", primary: false, can_delete: true, status: "preparing" },
-        ] };
+        if (request.route.endsWith("/audio-tracks")) return { mux_asset_id: "asset", mux_status: "ready", tracks: audioTracks };
+        if (request.options.method === "PATCH" && request.route.includes("/audio-tracks/")) {
+          const changes = JSON.parse(request.options.body);
+          requests.push(changes);
+          if (changes.name === "Serbian") throw Object.assign(new Error("Duplicate track name"), { status: 409 });
+          const track = audioTracks.find(t => request.route.endsWith("/" + t.id));
+          Object.assign(track, changes);
+          return { track };
+        }
         if (request.route === "api/people/create") {
         const body = JSON.parse(request.options.body);
         requests.push(body);
@@ -100,6 +109,11 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   const tab = id => document.getElementById("video-editor-tab-" + id);
   const panel = id => document.getElementById("video-editor-panel-" + id);
   assert.equal(document.querySelectorAll('[role="tab"]').length, 7);
+  assert.equal(document.querySelector('[role="tab"]'), tab("preview"));
+  assert.equal(tab("preview").getAttribute("aria-selected"), "true");
+  assert.equal(tab("preview").textContent, "editorVideoFile");
+  assert.ok(panel("preview").querySelector("video"));
+  await click(tab("details"));
   assert.equal(panel("details").hidden, false);
   assert.equal(panel("chapters").hidden, true);
   assert.equal(document.querySelector("video"), null);
@@ -157,7 +171,36 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   assert.equal(tab("dubbing").getAttribute("aria-selected"), "true");
   await React.act(() => new Promise(resolve => setTimeout(resolve, 20)));
   assert.equal(panel("dubbing").querySelector("li strong").textContent, "Original");
-  assert.equal(panel("dubbing").querySelectorAll(".deleteCaptionsBtn").length, 1);
+  assert.equal(panel("dubbing").querySelectorAll(".deleteCaptionsBtn:enabled").length, 1);
+  assert.equal(panel("dubbing").querySelectorAll(".deleteCaptionsBtn:disabled").length, 1);
+  const editOriginal = () => panel("dubbing").querySelector('li button[aria-haspopup="dialog"]');
+  await click(editOriginal());
+  const editDialog = document.querySelector('[role="dialog"]');
+  const trackName = editDialog.querySelector('input[type="text"]');
+  const language = editDialog.querySelector('button[aria-haspopup="listbox"]');
+  const saveTrack = editDialog.querySelector('[type="submit"]');
+  assert.deepEqual([trackName.value, language.textContent, language.disabled, saveTrack.disabled], ["Original", "English", true, true]);
+  await change(trackName, "Serbian");
+  await click(saveTrack);
+  assert.deepEqual(requests.pop(), { name: "Serbian" });
+  assert.equal(editDialog.querySelector('[role="alert"]').textContent, "Duplicate track name");
+  await change(trackName, "Narration");
+  await click(saveTrack);
+  assert.deepEqual(requests.pop(), { name: "Narration" });
+  await React.act(() => new Promise(resolve => setTimeout(resolve, 230)));
+  assert.equal(panel("dubbing").querySelector("li strong").textContent, "Narration");
+  await click(panel("dubbing").querySelector('li:nth-child(2) button[aria-haspopup="dialog"]'));
+  const alternate = document.querySelector('[role="dialog"]');
+  const picker = alternate.querySelector('button[aria-haspopup="listbox"]');
+  assert.equal(picker.disabled, false);
+  assert.equal(picker.textContent, new Intl.DisplayNames(["en"], { type: "language" }).of("sr-Latn"));
+  await click(picker);
+  await click([...alternate.querySelectorAll('[role="option"]')].find(option => option.textContent === "Albanian"));
+  assert.equal(picker.textContent, "Albanian");
+  await click(alternate.querySelector('[type="submit"]'));
+  assert.deepEqual(requests.pop(), { language_code: "sq" });
+  await React.act(() => new Promise(resolve => setTimeout(resolve, 230)));
+  assert.equal(document.querySelector('[role="dialog"]'), null);
   await React.act(() => tab("dubbing").dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
   assert.equal(tab("captions").getAttribute("aria-selected"), "true");
   assert.equal(text.value, "Changed\nline two");

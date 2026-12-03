@@ -152,7 +152,7 @@ function EditVideoPage() {
 
 function VideoEditor({ videoId }: { videoId: string | null }) {
   const { t, locale } = useI18n();
-  const [activeTab, setActiveTab] = useState<VideoEditorTab>("details");
+  const [activeTab, setActiveTab] = useState<VideoEditorTab>("preview");
   const { can } = useAuthorization();
   const queryClient = useQueryClient();
   const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" }), [locale]);

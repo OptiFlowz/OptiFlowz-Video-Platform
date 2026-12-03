@@ -3,13 +3,13 @@ import { useI18n } from "~/i18n";
 import ProfileTabs from "../library/ProfileTabs";
 
 const tabs = [
+  ["preview", "editorVideoFile"],
   ["details", "videoDetails"],
   ["contributors", "contributors"],
   ["chapters", "chapters"],
   ["captions", "captions"],
   ["dubbing", "editorDubbing"],
   ["visibility", "visibility"],
-  ["preview", "editorVideoPreview"],
 ] as const;
 
 export type VideoEditorTab = typeof tabs[number][0];

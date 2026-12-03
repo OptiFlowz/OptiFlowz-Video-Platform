@@ -287,7 +287,7 @@ main.uploadMain .videoEditorTabs {
 main.uploadMain .videoDetailsForm[hidden] { display: none; }
 
 .videoEditorPanels { min-width: 0; container-type: inline-size; }
-.videoEditorPreviewPanel { width: min(100%, 52rem); margin-inline: auto; }
+.videoEditorPreviewPanel { width: min(100%, 46rem, 80svh); margin-inline: auto; }
 @container (min-width: 56rem) {
   #video-editor-panel-details:not([hidden]) {
     display: grid;
