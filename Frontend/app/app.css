@@ -1214,17 +1214,25 @@ header .primaryNavigation .primaryNavigationBrand::before {
 .createPersonPopup textarea {
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	scrollbar-width: thin;
-	scrollbar-color: var(--accentBlue2) transparent;
 	-webkit-overflow-scrolling: touch;
 }
 
+.appScrollbar,
+.customSelectMenuScroll,
+.createPersonPopup,
+.createPersonPopup textarea {
+	scrollbar-width: thin;
+	scrollbar-color: var(--accentBlue2) transparent;
+}
+
+.appScrollbar::-webkit-scrollbar,
 .customSelectMenuScroll::-webkit-scrollbar,
 .createPersonPopup::-webkit-scrollbar,
 .createPersonPopup textarea::-webkit-scrollbar {
 	width: 5px;
 }
 
+.appScrollbar::-webkit-scrollbar-track,
 .customSelectMenuScroll::-webkit-scrollbar-track,
 .createPersonPopup::-webkit-scrollbar-track,
 .createPersonPopup textarea::-webkit-scrollbar-track {
@@ -1232,6 +1240,7 @@ header .primaryNavigation .primaryNavigationBrand::before {
 	background: transparent;
 }
 
+.appScrollbar::-webkit-scrollbar-thumb,
 .customSelectMenuScroll::-webkit-scrollbar-thumb,
 .createPersonPopup::-webkit-scrollbar-thumb,
 .createPersonPopup textarea::-webkit-scrollbar-thumb {
@@ -1240,12 +1249,14 @@ header .primaryNavigation .primaryNavigationBrand::before {
 	background: var(--accentBlue2);
 }
 
+.appScrollbar::-webkit-scrollbar-thumb:hover,
 .customSelectMenuScroll::-webkit-scrollbar-thumb:hover,
 .createPersonPopup::-webkit-scrollbar-thumb:hover,
 .createPersonPopup textarea::-webkit-scrollbar-thumb:hover {
 	background: var(--accentBlue3);
 }
 
+.appScrollbar::-webkit-scrollbar-button,
 .customSelectMenuScroll::-webkit-scrollbar-button,
 .createPersonPopup::-webkit-scrollbar-button,
 .createPersonPopup textarea::-webkit-scrollbar-button {
@@ -2665,7 +2676,7 @@ main.play .player.theater .persistent-video-slot {
   }
 }
 
-#playerCanvas, mux-player {
+#playerCanvas, mux-player:not([audio]) {
   aspect-ratio: 427/240 !important;
   max-height: calc(100dvh - 150px);
   outline: none;
@@ -3196,12 +3207,12 @@ mux-player::part(menu-item) {
   animation: aiButtonChime 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.videoInfo .functional button.aiButton:hover:not(.ai-bubbly-animate) svg path:first-child,
-.videoInfo .functional button.aiButton:hover:not(.ai-bubbly-animate) svg path:nth-child(3),
-.videoInfo .functional button.aiButton:hover:not(.ai-bubbly-animate) svg path:nth-child(2),
-.videoInfo .functional button.aiButton:hover:not(.ai-bubbly-animate) svg path:nth-child(4) {
-  transform-origin: 42% 42%;
-  animation: aiHoverSparkle 1.1s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .videoInfo .functional button.aiButton:hover:not(.ai-bubbly-animate) svg path,
+  button.generateAIBtn:enabled:hover > svg path {
+    transform-origin: 42% 42%;
+    animation: aiHoverSparkle 1.1s ease-in-out infinite;
+  }
 }
 
 .videoInfo .functional button.aiButton.ai-bubbly-animate svg path:first-child,
@@ -6349,7 +6360,7 @@ main.textFilledMain section {
 #captionLanguage{
   background-color: var(--background2);
   padding: 0.75rem 1rem;
-  border-radius: 24px;
+  border-radius: var(--bR);
 }
 
 .languageSelect:focus {
@@ -6573,6 +6584,8 @@ input.disabled,
   width: 24px;
   height: 24px;
 }
+
+button.generateAIBtn:enabled { cursor: pointer; }
 
 .generateAIBtn:disabled {
   opacity: 0.5;

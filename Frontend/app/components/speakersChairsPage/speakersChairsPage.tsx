@@ -8,6 +8,8 @@ import { AddSVG, DeleteSVG, EditSVG, SearchSVG } from "~/constants";
 import Sidebar from "../myVideosPage/sidebar/sidebar";
 import CreatePersonPopup, { type CreatePersonPayload } from "./createPersonPopup";
 import { useI18n } from "~/i18n";
+import { CreateContributorDialog } from "./createContributorDialog";
+import { updatePerson, uploadPersonImage, type PeopleApiPerson } from "./peopleApi";
 import { ConfirmDialog } from "../confirmPopup/confirmDialog";
 import { useConfirm } from "../confirmPopup/useConfirm";
 import Pagination from "~/components/library/pagination";
@@ -21,14 +23,6 @@ type PersonRecord = {
   total_video_count: number;
 };
 
-type PeopleApiPerson = {
-  id: string;
-  name: string;
-  image_url: string | null;
-  description: string | null;
-  total_video_count: number | string | null;
-};
-
 type PeopleApiResponse = {
   success: boolean;
   people: PeopleApiPerson[];
@@ -40,11 +34,6 @@ type PeopleApiResponse = {
     total_pages?: number;
     hasNextPage?: boolean;
   };
-};
-
-type PersonMutationResponse = {
-  success: boolean;
-  person: PeopleApiPerson;
 };
 
 type PersonDeleteResponse = {
@@ -79,73 +68,6 @@ function mapApiPersonToRecord(person: PeopleApiPerson): PersonRecord {
     biography: person.description?.trim() || fallbackBiography,
     total_video_count: Number(person.total_video_count ?? 0) || 0,
   };
-}
-
-async function createPerson(
-  token: string,
-  payload: CreatePersonPayload
-): Promise<PeopleApiPerson> {
-  const headers = new Headers();
-  headers.set("Authorization", `Bearer ${token}`);
-  headers.set("Content-Type", "application/json");
-
-  const response = await fetchFn<PersonMutationResponse>({
-    route: "api/people/create",
-    options: {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        name: `${payload.first_name} ${payload.last_name}`.trim(),
-        description: payload.biography.trim(),
-      }),
-    },
-  });
-
-  return response.person;
-}
-
-async function updatePerson(
-  token: string,
-  personId: string,
-  updates: { name?: string; description?: string }
-): Promise<PeopleApiPerson> {
-  const headers = new Headers();
-  headers.set("Authorization", `Bearer ${token}`);
-  headers.set("Content-Type", "application/json");
-
-  const response = await fetchFn<PersonMutationResponse>({
-    route: `api/people/${personId}`,
-    options: {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify(updates),
-    },
-  });
-
-  return response.person;
-}
-
-async function uploadPersonImage(
-  token: string,
-  personId: string,
-  imageFile: File
-): Promise<PeopleApiPerson> {
-  const headers = new Headers();
-  headers.set("Authorization", `Bearer ${token}`);
-
-  const formData = new FormData();
-  formData.append("file", imageFile);
-
-  const response = await fetchFn<PersonMutationResponse>({
-    route: `api/people/${personId}/image`,
-    options: {
-      method: "PATCH",
-      headers,
-      body: formData,
-    },
-  });
-
-  return response.person;
 }
 
 async function deletePerson(token: string, personId: string) {
@@ -239,21 +161,6 @@ function SpeakersChairsPage() {
   }, [data, isFetching, isError, page, totalPages]);
 
 
-  const handleCreatePerson = async (payload: CreatePersonPayload) => {
-    if (!token) {
-      throw new Error("Missing authentication token.");
-    }
-
-    await createPerson(token, payload).then(async (createdPerson) => {
-      if (payload.image_file) {
-        await uploadPersonImage(token, createdPerson.id, payload.image_file);
-      }
-    });
-
-    await queryClient.invalidateQueries({ queryKey: ["people"] });
-    setIsCreatePopupOpen(false);
-  };
-
   const handleEditPerson = async (payload: CreatePersonPayload) => {
     if (!editingPersonId) return;
     if (!token) {
@@ -328,11 +235,10 @@ function SpeakersChairsPage() {
     <main className="myVideos managementPage speakersChairsPage">
       <Sidebar />
       <ConfirmDialog {...dialogProps} />
-      <CreatePersonPopup
+      <CreateContributorDialog
+        token={token}
         open={isCreatePopupOpen}
         onClose={() => setIsCreatePopupOpen(false)}
-        onSubmit={handleCreatePerson}
-        mode="create"
       />
       <CreatePersonPopup
         open={editingPerson != null}

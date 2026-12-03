@@ -1,3 +1,4 @@
+import { VideoSectionHeading } from "../shared/videoSectionHeading";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "~/i18n";
 import { RecordCameraSVG, RecordScreenSVG, RecordVideoSVG } from "~/constants";
@@ -214,10 +215,10 @@ export default function VideoRecorder({ onAccept, onActiveChange }: {
 
   return <section className={styles.recorder} aria-label={t("recorderTitle")}>
     {!open ? <div className={styles.intro}>
-      <div><h3>{t("recorderTitle")}</h3><p>{t("recorderIntro")}</p></div>
+      <div><VideoSectionHeading as="h3" icon={RecordVideoSVG}>{t("recorderTitle")}</VideoSectionHeading><p>{t("recorderIntro")}</p></div>
       <button type="button" className={styles.secondary} onClick={() => setOpen(true)}>{RecordVideoSVG}{t("recorderOpen")}</button>
     </div> : <>
-      <div className={styles.heading}><h3>{t("recorderTitle")}</h3>
+      <div className={styles.heading}><VideoSectionHeading as="h3" icon={RecordVideoSVG}>{t("recorderTitle")}</VideoSectionHeading>
         {stage === "recording" && <span className={styles.timer}><span />{duration}</span>}
       </div>
       {stage === "idle" && <>

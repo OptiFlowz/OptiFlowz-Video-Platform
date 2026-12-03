@@ -1,3 +1,10 @@
+import { chapterStartSeconds } from "../shared/chapterTime";
+import { VideoSectionHeading } from "../shared/videoSectionHeading";
+import { DubbingPanel } from "./dubbingPanel";
+import { VideoEditorTabs, type VideoEditorTab } from "./videoEditorTabs";
+import { VideoChapterEditor } from "../shared/videoChapterEditor";
+import { CaptionCueEditor } from "../shared/captionCueEditor";
+import { appendCaption, canSaveCaptions, readCaptions, writeCaptions } from "../shared/captionDocument";
 import { ReplaceVideoFile } from "./replaceVideoFile";
 import { ThumbnailDropZone, isThumbnailImage } from "../shared/thumbnailDropZone";
 import "~/styles/editor.css";
@@ -18,14 +25,15 @@ import {
   useMemo,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AISVG, UploadSVG } from "~/constants";
+import { AISVG, UploadSVG, PostImageSVG, DescriptionSVG, PeopleSVG, TranscriptSVG } from "~/constants";
 import { env } from "~/env";
 import ContributorSearch from "~/components/uploadPage/contributorSearch";
 import { fetchFn, fetchApiResponse } from "~/API";
 import { getToken } from "~/functions";
+import { PlaybackProtectionCard, VideoVisibilityCard } from "../shared/videoAccessCards";
+import { useDraftCaptionTrack } from "../shared/useDraftCaptionTrack";
 import { EUROPEAN_LANGUAGES } from "~/constants";
 import Sidebar from "../myVideosPage/sidebar/sidebar";
-import { useConstrainedSticky } from "~/components/shared/useConstrainedSticky";
 import { useI18n } from "~/i18n";
 import statusStyles from "../uploadPage/uploadStatus.module.css";
 import CustomSelect from "~/components/customSelect/customSelect";
@@ -79,15 +87,6 @@ function formatSecondsToTimestamp(seconds: number): string {
   return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
-function parseTimestampToSeconds(timestamp: string): number {
-  const parts = timestamp.split(":").map(Number);
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  } else if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  return 0;
-}
 
 function formatThumbnailPickerTime(seconds: number): string {
   if (!Number.isFinite(seconds)) return "00:00";
@@ -153,6 +152,7 @@ function EditVideoPage() {
 
 function VideoEditor({ videoId }: { videoId: string | null }) {
   const { t, locale } = useI18n();
+  const [activeTab, setActiveTab] = useState<VideoEditorTab>("details");
   const { can } = useAuthorization();
   const queryClient = useQueryClient();
   const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" }), [locale]);
@@ -189,6 +189,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   }, [scheduleUpload]);
   const [captions, setCaptions] = useState("");
   const [oldCaptions, setOldCaptions] = useState("");
+  const captionsValid = useMemo(() => canSaveCaptions(captions), [captions]);
+  const [manualCaptionKey, setManualCaptionKey] = useState<string | null>(null);
   const [captionLanguage, setCaptionLanguage] = useState("en");
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [oldChapters, setOldChapters] = useState<Chapter[]>([]);
@@ -228,7 +230,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const [captionsModified, setCaptionsModified] = useState(false);
   const [speakersOrChairsModified, setSpeakersOrChairsModified] =
     useState(false);
-  const [chaptersModified, setChaptersModified] = useState(false);
+  const chaptersModified = JSON.stringify(chapters) !== JSON.stringify(oldChapters);
   const [detailsModified, setDetailsModified] = useState(false);
 
   // Saving states
@@ -248,21 +250,10 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   // ─────────────────────────────────────────────────────────────────────────
 
   const [error, setError] = useState<string | null>(null);
-  const previewAsideRef = useRef<HTMLElement | null>(null);
-  const previewStickyRef = useRef<HTMLDivElement | null>(null);
-  const previewBoundaryRef = useRef<HTMLElement | null>(null);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
   const myHeaders = useRef(new Headers());
   const [token, setToken] = useState<string>("");
-  const previewStickyStyle = useConstrainedSticky({
-    containerRef: previewAsideRef,
-    stickyRef: previewStickyRef,
-    boundaryRef: previewBoundaryRef,
-    disabledBelow: 1420,
-    topOffset: 89,
-    bottomGap: 24,
-  });
 
   useLayoutEffect(() => {
     const userToken = getToken();
@@ -405,7 +396,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
   async function refreshReplacedVideo() {
     void refreshVideoPreview();
-    for (const queryKey of [["generated-captions", videoId], ["editor-captions", videoId], ["video", videoId], ["my-videos"]]) {
+    for (const queryKey of [["editor-audio-tracks", videoId], ["generated-captions", videoId], ["editor-captions", videoId], ["video", videoId], ["my-videos"]]) {
       void queryClient.invalidateQueries({ queryKey });
     }
     try {
@@ -689,12 +680,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     }
   };
 
-  // Check if chapters have been modified
-  useEffect(() => {
-    const chaptersChanged =
-      JSON.stringify(chapters) !== JSON.stringify(oldChapters);
-    setChaptersModified(chaptersChanged);
-  }, [chapters, oldChapters]);
 
   // Captions load independently of the video form and its cached metadata.
   const generatedCaptions = useGeneratedCaptions(videoId, token);
@@ -710,6 +695,13 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const captionLabel = isGenerated
     ? generatedOptions.find(option => option.value === captionLanguage)?.label ?? t("autoGeneratedCaptions")
     : languageNames.of(captionLanguage) || captionLanguage;
+  const [timelineMedia, setTimelineMedia] = useState<HTMLVideoElement | null>(null);
+  useDraftCaptionTrack(activeTab === "captions" ? timelineMedia : null, generatedTrack?.language ?? captionLanguage, captionLabel, captions);
+  function previewCue(seconds: number) {
+    if (!timelineMedia) return;
+    timelineMedia.currentTime = seconds;
+    void timelineMedia.play().catch(() => { /* The player controls remain available. */ });
+  }
   const captionQuery = useEditorCaptions(videoId, captionLanguage, token);
   useEffect(() => {
     if (captionQuery.isError) {
@@ -727,15 +719,24 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     }
   }, [captionQuery.data, captionQuery.isError]);
 
-  // Auto-generate captions for a language
+  const captionKey = JSON.stringify([videoId, captionLanguage]);
+  const manualCaptionsOpen = manualCaptionKey === captionKey && captionStatus === "not_available";
+  const canGenerateCaptions = !isGenerated && (captionStatus === "not_available" || captionStatus === "available");
+  const startCaptionDraft = (vtt?: string) => {
+    setManualCaptionKey(captionKey);
+    handleCaptionsChange(vtt ?? writeCaptions(appendCaption(readCaptions(""))));
+  };
+
+  // The AI endpoint returns a draft. Only Save replaces the language track.
   const handleGenerateCaptions = async () => {
-    if (!videoId) return;
+    if (!videoId || !canGenerateCaptions || isSavingCaptions || isDeletingCaptions) return;
 
     const selectedLang = EUROPEAN_LANGUAGES.find(
       (l) => l.code === captionLanguage
     );
     if (!selectedLang) return;
 
+    if (captionsModified && !window.confirm(t("qeDiscard"))) return;
     setCaptionStatus("generating");
 
     try {
@@ -743,24 +744,27 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         `${env.apiBaseUrl || ""}/api/video-moderation/subtitle/autogenerate/${videoId}?lang=${captionLanguage}&name=${encodeURIComponent(selectedLang.name)}`,
         {
           method: "GET",
+          cache: "no-store",
           headers: myHeaders.current,
         }
       );
 
       if (response.ok) {
         const vttText = await response.text();
+        const doc = readCaptions(vttText);
+        if (!doc.readable || !doc.blocks.some(block => typeof block.content !== "string")) throw new Error("Invalid caption response");
         setCaptions(vttText);
         // Generation returns a draft; only a successful save updates oldCaptions.
         setCaptionStatus("available");
         setCaptionsModified(true);
       } else {
         setError(t("videoGenerateCaptionsFailed"));
-        setCaptionStatus("not_available");
+        setCaptionStatus(captionStatus);
       }
     } catch (err) {
       console.error("Error generating captions:", err);
       setError(t("videoGenerateCaptionsFailed"));
-      setCaptionStatus("not_available");
+      setCaptionStatus(captionStatus);
     }
   };
 
@@ -812,7 +816,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
   // Save captions
   const handleSaveCaptions = async () => {
-    if (!videoId || !captions) return;
+    if (!videoId || !captionsValid) return;
 
     const selectedLang = EUROPEAN_LANGUAGES.find(
       (l) => l.code === captionLanguage
@@ -834,6 +838,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         await queryClient.invalidateQueries({ queryKey: ["generated-captions", videoId] });
         await refreshVideoPreview();
         setCaptionStatus("available");
+        setManualCaptionKey(null);
         setOldCaptions(captions);
         setCaptionsModified(false);
       } else if (response.status === 502) {
@@ -871,6 +876,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
       );
 
       if (response.ok) {
+        setManualCaptionKey(null);
         setCaptions("");
         setOldCaptions("");
         setCaptionStatus("not_available");
@@ -983,7 +989,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     try {
       const chaptersPayload = chapters.map((ch) => ({
         title: ch.title,
-        startTime: parseTimestampToSeconds(ch.timestamp),
+        startTime: chapterStartSeconds(ch.timestamp),
       }));
 
       const response = await fetchFn<{ success: boolean }>({
@@ -998,7 +1004,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
       if (response?.success) {
         await refreshVideoPreview();
         setOldChapters([...chapters]);
-        setChaptersModified(false);
       } else {
         setError(t("chaptersSaveFailed"));
       }
@@ -1012,6 +1017,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
   // Handle language change
   const handleCaptionLanguageChange = (newLang: string) => {
+    setManualCaptionKey(null);
     setCaptionLanguage(newLang);
   };
 
@@ -1070,9 +1076,9 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     field: keyof Chapter,
     value: string
   ) => {
-    const updated = [...chapters];
-    updated[index][field] = value;
-    setChapters(updated);
+    setChapters(current => current.map((chapter, i) =>
+      i === index ? { ...chapter, [field]: value } : chapter
+    ));
   };
 
   const removeChapter = (index: number) => {
@@ -1238,6 +1244,12 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     );
   }
 
+  const timelinePreview = (
+    <aside className="timelineVideoPreview" aria-label={t("editorVideoPreview")}>
+      <VideoEditorPreview revision={previewRevision} isVideoLoading={isVideoLoading} videoData={previewMedia}
+        title={title} chapters={chapters} onMediaChange={setTimelineMedia} />
+    </aside>
+  );
   return (
     <main className={`uploadMain ${statusStyles.page}`}>
       <Sidebar />
@@ -1248,9 +1260,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
           resourceTitle={videoData?.title ?? title}
           heading={t("videoEditTitle")}
           disabled={!videoData || isVideoLoading}
-        >
-          {t("videoDetails")} · {t("uploadCaptionsChapters")}
-        </EditorHeader>
+        />
+        {!isVideoLoading && <VideoEditorTabs active={activeTab} onChange={setActiveTab} />}
 
         {/* Error Message */}
         {error && (
@@ -1272,25 +1283,24 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
             <p>{t("videoLoadingData")}</p>
           </div>
         ) : (
-          <div className="stepContentWithPreview">
-            <aside ref={previewAsideRef} className="stepContentSidebar">
-              <div ref={previewStickyRef} style={previewStickyStyle}>
-                <VideoEditorPreview
+          <div className="videoEditorPanels">
+              <div className="videoDetailsForm videoEditorPreviewPanel" role="tabpanel" id="video-editor-panel-preview"
+                aria-labelledby="video-editor-tab-preview" hidden={activeTab !== "preview"}>
+                {activeTab === "preview" && <VideoEditorPreview
                   revision={previewRevision}
                   isVideoLoading={isVideoLoading}
                   videoData={previewMedia}
                   title={title}
                   chapters={chapters}
-                />
+                />}
                 {videoData && <ReplaceVideoFile videoId={videoId} title={videoData.title} token={token}
                   onCompleted={refreshReplacedVideo} />}
               </div>
-            </aside>
-            <div className="stepContentMain">
-              <div className="videoDetailsForm">
+              <div className="videoDetailsForm" role="tabpanel" id="video-editor-panel-details"
+                aria-labelledby="video-editor-tab-details" hidden={activeTab !== "details"}>
                 {/* Video Details Section */}
                 <ThumbnailDropZone className="editSection" onFileSelect={selectThumbnailFile} disabled={isUploadingThumbnail || isRemovingThumbnail}>
-                  <h2 className="editSectionTitle">{t("thumbnail")}</h2>
+                  <VideoSectionHeading icon={PostImageSVG}>{t("thumbnail")}</VideoSectionHeading>
 
                   <input
                     type="file"
@@ -1460,13 +1470,14 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                 </ThumbnailDropZone>
 
                 <section className="editSection">
-                  <h2 className="editSectionTitle">{t("videoDetails")}</h2>
+                  <VideoSectionHeading icon={DescriptionSVG}>{t("videoDetails")}</VideoSectionHeading>
 
                   <div className="formGroup">
                     <label htmlFor="videoTitle">
                       {t("title")}
                       <button
                         type="button"
+                        className="generateAIBtn"
                         onClick={() => handleGenerateWithAI("title")}
                         disabled={isGeneratingTitle}
                       >
@@ -1493,6 +1504,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                       {t("description")}
                       <button
                         type="button"
+                        className="generateAIBtn"
                         onClick={() => handleGenerateWithAI("description")}
                         disabled={isGeneratingDescription}
                       >
@@ -1519,6 +1531,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                       {t("tags")}
                       <button
                         type="button"
+                        className="generateAIBtn"
                         onClick={() => handleGenerateWithAI("tags")}
                         disabled={isGeneratingTags}
                       >
@@ -1582,229 +1595,16 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                     </div>
                   </div>
                 </section>
-
-                <section className="editSection" aria-labelledby="videoAccessHeading">
-                  <h2 id="videoAccessHeading" className="editSectionTitle">
-                    {t("visibility")} · {t("playbackProtection")}
-                  </h2>
-                  <div className="formGroup">
-                    <label htmlFor="videoVisibility">{t("visibility")}</label>
-                    <p className="formHint">
-                      {t(visibility === "public" ? "editorPublicHelp" : "editorPrivateHelp")}
-                    </p>
-                    <CustomSelect
-                      id="videoVisibility"
-                      rootClassName={statusStyles.compactSelect}
-                      value={visibility}
-                      onChange={(value) => setVisibility(value as "public" | "private")}
-                      options={[
-                        { value: "public", label: t("adminPublic") },
-                        { value: "private", label: t("adminPrivate") },
-                      ]}
-                      ariaLabel={t("visibility")}
-                      triggerClassName="visibilitySelect"
-                      disabled={isSavingAccess}
-                    />
-                  </div>
-                  <div className={statusStyles.schedule}>
-                    <label className={statusStyles.scheduleToggle} htmlFor="editScheduleUpload">
-                      <input
-                        id="editScheduleUpload"
-                        type="checkbox"
-                        checked={scheduleUpload}
-                        disabled={isSavingAccess}
-                        onChange={event => {
-                          setScheduleUpload(event.target.checked);
-                          setScheduleNow(Date.now());
-                          setAccessError(null);
-                        }}
-                      />
-                      <span>{t("uploadSchedule")}</span>
-                    </label>
-                    {scheduleUpload && <div className={statusStyles.scheduleFields}>
-                      <label htmlFor="editScheduledPublishedAt">{t("uploadScheduleDateTime")}</label>
-                      <input
-                        id="editScheduledPublishedAt"
-                        type="datetime-local"
-                        value={scheduledAt}
-                        min={scheduleMinimum}
-                        step={60}
-                        required
-                        disabled={isSavingAccess}
-                        aria-invalid={scheduleInvalid}
-                        aria-describedby={`editScheduleTimeHint${scheduleInvalid ? " editScheduleTimeError" : ""}`}
-                        onFocus={() => setScheduleNow(Date.now())}
-                        onChange={event => {
-                          setScheduledAt(event.target.value);
-                          setScheduleNow(Date.now());
-                          setAccessError(null);
-                        }}
-                      />
-                      <p id="editScheduleTimeHint" className="formHint">{t("uploadScheduleTimeZone", { timeZone: scheduleTimeZone })}</p>
-                      {scheduleInvalid && <p id="editScheduleTimeError" className={statusStyles.scheduleError} role="status">{t("uploadScheduleInvalid")}</p>}
-                    </div>}
-                  </div>
-                  {can(P.rolesGet) && (
-                    <RoleRestrictionSection token={token} draft={roleRestriction}
-                      setDraft={setRoleRestriction} disabled={isSavingAccess || !videoData} />
-                  )}
-                  <div className={`formGroup ${statusStyles.schedule}`}>
-                    <label htmlFor="editPlaybackPolicy">{t("playbackProtection")}</label>
-                    <p className="formHint">
-                      {t(playbackPolicy === "public" ? "playbackPublicHelp" : "playbackSignedHelp")}
-                    </p>
-                    <CustomSelect
-                      id="editPlaybackPolicy"
-                      rootClassName={statusStyles.compactSelect}
-                      value={playbackPolicy ?? ""}
-                      onChange={(value) => setPlaybackPolicy(value as PlaybackPolicy)}
-                      options={[
-                        { value: "signed", label: t("playbackSigned") },
-                        { value: "public", label: t("playbackPublic") },
-                      ]}
-                      ariaLabel={t("playbackProtection")}
-                      triggerClassName="visibilitySelect"
-                      disabled={isSavingAccess || oldPlaybackPolicy === null || roleRestriction.enabled}
-                    />
-                  </div>
-                  {accessError && <p className="formHint" role="alert">{accessError}</p>}
-                  <div className="captionsActions">
-                    <p className="formHint">
-                      {accessModified && <span className="unsavedIndicator">{t("editorUnsavedChanges")}</span>}
-                    </p>
-                    <div className="captionsButtonGroup">
-                      <button
-                        type="button"
-                        onClick={handleSaveAccess}
-                        disabled={!accessModified || isSavingAccess || scheduleInvalid || missingRole}
-                        className="saveCaptionsBtn"
-                      >
-                        {isSavingAccess ? <><div className="uploadSpinner tiny" />{t("saving")}</> : t("save")}
-                      </button>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Captions Section */}
-                <section className="editSection">
-                  <h2 className="editSectionTitle">{t("captions")}</h2>
-
-                  <div className="formGroup">
-                    <div className="captionToolbar">
-                      <div className="captionToolbarControls">
-                        <div className="captionsInputRow">
-                          <CustomSelect
-                            id="captionLanguageEdit"
-                            value={captionLanguage}
-                            onChange={handleCaptionLanguageChange}
-                            options={[...generatedOptions, ...EUROPEAN_LANGUAGES.map((lang) => ({
-                              value: lang.code,
-                              label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
-                            }))]}
-                            ariaLabel={t("spokenLanguage")}
-                            triggerClassName="languageSelect"
-                            disabled={
-                              captionStatus === "loading" ||
-                              (!isGenerated && captionStatus === "generating") ||
-                              isSavingCaptions ||
-                              isDeletingCaptions
-                            }
-                          />
-                        </div>
-                        {!isGenerated && captionStatus === "not_available" && (
-                          <button
-                            type="button"
-                            onClick={handleGenerateCaptions}
-                            className="generateAIBtn"
-                          >
-                            {AISVG}{t("editorGenerateAI")}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {generatedCaptions.isError && (
-                      <CaptionStatusMessage
-                        status="error"
-                        language={t("autoGeneratedCaptions")}
-                        onRetry={() => void generatedCaptions.refetch()}
-                        retrying={generatedCaptions.isFetching}
-                      />
-                    )}
-                    <CaptionStatusMessage
-                      onRetry={() => void captionQuery.refetch()}
-                      retrying={captionQuery.isFetching}
-                      status={captionStatus}
-                      language={captionLabel}
-                    />
-
-                    {(isGenerated || captionStatus === "available" || captionStatus === "not_available") && (
-                      <>
-                        <textarea
-                          readOnly={isGenerated}
-                          id="videoCaptions"
-                          aria-label={t("captions")}
-                          value={captions}
-                          onChange={(e) => handleCaptionsChange(e.target.value)}
-                          placeholder={t("captionsPlaceholder")}
-                          rows={8}
-                        />
-                        <div className="captionsActions">
-                          <p className="formHint">
-                            {isGenerated ? "" : t("editorVttSupport")}
-                            {captionsModified && (
-                              <span className="unsavedIndicator">
-                                {" "}
-                                {t("editorUnsavedChanges")}
-                              </span>
-                            )}
-                          </p>
-                          <div className="captionsButtonGroup">
-                            {!isGenerated && (
-                              <button
-                                type="button"
-                                onClick={handleSaveCaptions}
-                                disabled={!captions.trim() || !captionsModified || isSavingCaptions || isDeletingCaptions}
-                                className="saveCaptionsBtn"
-                              >
-                                {isSavingCaptions ? (
-                                  <>
-                                    <div className="uploadSpinner tiny" />
-                                    {t("saving")}
-                                  </>
-                                ) : (
-                                  t("save")
-                                )}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={handleDeleteCaptions}
-                              disabled={(!isGenerated && captionStatus !== "available") || isDeletingCaptions || isSavingCaptions}
-                              className="deleteCaptionsBtn"
-                            >
-                              {isDeletingCaptions ? (
-                                <>
-                                  <div className="uploadSpinner tiny" />
-                                  {t("editorDeleting")}
-                                </>
-                              ) : (
-                                t("delete")
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </section>
-
+              </div>
+              <div className="videoDetailsForm" role="tabpanel" id="video-editor-panel-contributors"
+                aria-labelledby="video-editor-tab-contributors" hidden={activeTab !== "contributors"}>
                 {/* Contributors Section */}
                 <section className="editSection">
-                  <h2 className="editSectionTitle">{t("contributors")}</h2>
+                  <VideoSectionHeading icon={PeopleSVG}>{t("contributors")}</VideoSectionHeading>
 
                   <div className="formGroup">
                     <ContributorSearch
+                      allowCreate={can(P.peopleManage)}
                       label={t("speakersTitle")}
                       selectedContributors={speakers}
                       onAdd={(contributor) =>
@@ -1815,6 +1615,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                     />
 
                     <ContributorSearch
+                      allowCreate={can(P.peopleManage)}
                       label={t("chairsTitle")}
                       selectedContributors={chairs}
                       onAdd={(contributor) =>
@@ -1857,110 +1658,205 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                     </div>
                   </div>
                 </section>
-
-                {/* Chapters Section */}
+              </div>
+              <div className="videoDetailsForm timelinePanel" role="tabpanel" id="video-editor-panel-chapters"
+                aria-labelledby="video-editor-tab-chapters" hidden={activeTab !== "chapters"}>
+                {activeTab === "chapters" && timelinePreview}
+                <VideoChapterEditor previewReady={!!timelineMedia} onPreview={previewCue} chapters={chapters} modified={chaptersModified} hasCaptions={captionStatus === "available"}
+                  generating={isGeneratingChapters} saving={isSavingChapters} onGenerate={handleRegenerateChapters}
+                  onAdd={addChapter} onEdit={updateChapter} onRemove={removeChapter} onSave={handleSaveChapters} />
+              </div>
+              <div className="videoDetailsForm timelinePanel" role="tabpanel" id="video-editor-panel-captions"
+                aria-labelledby="video-editor-tab-captions" hidden={activeTab !== "captions"}>
+                {activeTab === "captions" && timelinePreview}
+                {/* Captions Section */}
                 <section className="editSection">
-                  <div className="captionToolbar">
-                    <div className="captionToolbarControls">
-                      <h2 className="captionToolbarTitle">{t("chapters")}</h2>
-                      <button
-                        type="button"
-                        className="generateAIBtn"
-                        onClick={handleRegenerateChapters}
-                        disabled={isGeneratingChapters || captionStatus !== "available"}
-                      >
-                        {AISVG}{t("editorGenerateAI")}
-                      </button>
-                    </div>
-                  </div>
+                  <VideoSectionHeading icon={TranscriptSVG}>{t("captions")}</VideoSectionHeading>
+
                   <div className="formGroup">
-                    <div className="chaptersContainer">
-                      {isGeneratingChapters ? (
-                        <div className="captionsLoadingState">
-                          <div className="uploadSpinner small" />
-                          <p>{t("uploadPhase_generating_chapters")}</p>
+                    <div className="captionToolbar">
+                      <div className="captionToolbarControls">
+                        <div className="captionsInputRow">
+                          <CustomSelect
+                            id="captionLanguageEdit"
+                            value={captionLanguage}
+                            onChange={handleCaptionLanguageChange}
+                            options={[...generatedOptions, ...EUROPEAN_LANGUAGES.map((lang) => ({
+                              value: lang.code,
+                              label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
+                            }))]}
+                            ariaLabel={t("spokenLanguage")}
+                            triggerClassName="languageSelect"
+                            disabled={
+                              captionStatus === "loading" ||
+                              (!isGenerated && captionStatus === "generating") ||
+                              isSavingCaptions ||
+                              isDeletingCaptions
+                            }
+                          />
                         </div>
-                      ) : chapters.length === 0 ? (
-                        <p className="noChapters">
-                          {captionStatus !== "available"
-                            ? t("editorChaptersRequireCaptions")
-                            : t("editorNoChapters")}
-                        </p>
-                      ) : (
-                        chapters.map((chapter, index) => (
-                          <div key={index} className="chapterRow">
-                            <input
-                              type="text"
-                              className="chapterTimestamp"
-                              value={chapter.timestamp}
-                              onChange={(e) =>
-                                updateChapter(index, "timestamp", e.target.value)
-                              }
-                              placeholder="00:00:00"
-                            />
-                            <input
-                              type="text"
-                              className="chapterTitle"
-                              value={chapter.title}
-                              onChange={(e) =>
-                                updateChapter(index, "title", e.target.value)
-                              }
-                              placeholder={t("chapterTitlePlaceholder")}
-                            />
-                            <button
-                              type="button"
-                              className="removeChapterBtn"
-                              onClick={() => removeChapter(index)}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))
-                      )}
-                      <button
-                        type="button"
-                        className="addChapterBtn"
-                        onClick={addChapter}
-                      >
-                        {t("editorAddChapter")}
-                      </button>
-                    </div>
-                    <div className="captionsActions">
-                      <p className="formHint">
-                        {chaptersModified && (
-                          <span className="unsavedIndicator">
-                            {t("editorUnsavedChanges")}
-                          </span>
+                        {canGenerateCaptions && (
+                          <button
+                            type="button"
+                            onClick={handleGenerateCaptions}
+                            disabled={isSavingCaptions || isDeletingCaptions}
+                            className="generateAIBtn"
+                          >
+                            {AISVG}{t(captionStatus === "available" ? "editorRegenerateAI" : "editorGenerateAI")}
+                          </button>
                         )}
-                      </p>
-                      <div className="captionsButtonGroup">
-                        <button
-                          type="button"
-                          onClick={handleSaveChapters}
-                          disabled={!chaptersModified || isSavingChapters}
-                          className="saveCaptionsBtn"
-                        >
-                          {isSavingChapters ? (
-                            <>
-                              <div className="uploadSpinner tiny" />
-                              {t("saving")}
-                            </>
-                          ) : (
-                            t("save")
-                          )}
-                        </button>
                       </div>
                     </div>
+
+                    {generatedCaptions.isError && (
+                      <CaptionStatusMessage
+                        status="error"
+                        language={t("autoGeneratedCaptions")}
+                        onRetry={() => void generatedCaptions.refetch()}
+                        retrying={generatedCaptions.isFetching}
+                      />
+                    )}
+                    {!manualCaptionsOpen && <CaptionStatusMessage key={captionKey}
+                      onStartDraft={isGenerated ? undefined : startCaptionDraft}
+                      onRetry={() => void captionQuery.refetch()}
+                      retrying={captionQuery.isFetching}
+                      status={captionStatus}
+                      language={captionLabel}
+                    />}
+
+                    {(captionStatus === "available" || manualCaptionsOpen) && (
+                      <>
+                        <CaptionCueEditor onPreview={previewCue} previewReady={!!timelineMedia} key={captionLanguage} value={captions} onChange={handleCaptionsChange}
+                          readOnly={isGenerated} disabled={isSavingCaptions || isDeletingCaptions} />
+                        <div className="captionsActions">
+                          <p className="formHint">
+                            {isGenerated ? "" : t("editorVttSupport")}
+                            {captionsModified && (
+                              <span className="unsavedIndicator">
+                                {" "}
+                                {t("editorUnsavedChanges")}
+                              </span>
+                            )}
+                          </p>
+                          <div className="captionsButtonGroup">
+                            {!isGenerated && (
+                              <button
+                                type="button"
+                                onClick={handleSaveCaptions}
+                                disabled={!captionsValid || !captionsModified || isSavingCaptions || isDeletingCaptions}
+                                className="saveCaptionsBtn"
+                              >
+                                {isSavingCaptions ? (
+                                  <>
+                                    <div className="uploadSpinner tiny" />
+                                    {t("saving")}
+                                  </>
+                                ) : (
+                                  t("save")
+                                )}
+                              </button>
+                            )}
+                            {(isGenerated || !!oldCaptions) && <button
+                              type="button"
+                              onClick={handleDeleteCaptions}
+                              disabled={(!isGenerated && captionStatus !== "available") || isDeletingCaptions || isSavingCaptions}
+                              className="deleteCaptionsBtn"
+                            >
+                              {isDeletingCaptions ? (
+                                <>
+                                  <div className="uploadSpinner tiny" />
+                                  {t("editorDeleting")}
+                                </>
+                              ) : (
+                                t("delete")
+                              )}
+                            </button>}
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </section>
-
               </div>
-            </div>
+              <div className="videoDetailsForm" role="tabpanel" id="video-editor-panel-dubbing"
+                aria-labelledby="video-editor-tab-dubbing" hidden={activeTab !== "dubbing"}>
+                {videoId && <DubbingPanel videoDuration={videoDuration} videoId={videoId} token={token} active={activeTab === "dubbing"} onChanged={refreshVideoPreview} />}
+              </div>
+              <div className="videoDetailsForm" role="tabpanel" id="video-editor-panel-visibility"
+                aria-labelledby="video-editor-tab-visibility" hidden={activeTab !== "visibility"}>
+                <div className="accessSettingsGrid">
+                  <VideoVisibilityCard name="videoVisibility" value={visibility} onChange={setVisibility} disabled={isSavingAccess}>
+                    <div className={statusStyles.schedule}>
+                      <label className={statusStyles.scheduleToggle} htmlFor="editScheduleUpload">
+                        <input
+                          id="editScheduleUpload"
+                          type="checkbox"
+                          checked={scheduleUpload}
+                          disabled={isSavingAccess}
+                          onChange={event => {
+                            setScheduleUpload(event.target.checked);
+                            setScheduleNow(Date.now());
+                            setAccessError(null);
+                          }}
+                        />
+                        <span>{t("uploadSchedule")}</span>
+                      </label>
+                      {scheduleUpload && <div className={statusStyles.scheduleFields}>
+                        <label htmlFor="editScheduledPublishedAt">{t("uploadScheduleDateTime")}</label>
+                        <input
+                          id="editScheduledPublishedAt"
+                          type="datetime-local"
+                          value={scheduledAt}
+                          min={scheduleMinimum}
+                          step={60}
+                          required
+                          disabled={isSavingAccess}
+                          aria-invalid={scheduleInvalid}
+                          aria-describedby={`editScheduleTimeHint${scheduleInvalid ? " editScheduleTimeError" : ""}`}
+                          onFocus={() => setScheduleNow(Date.now())}
+                          onChange={event => {
+                            setScheduledAt(event.target.value);
+                            setScheduleNow(Date.now());
+                            setAccessError(null);
+                          }}
+                        />
+                        <p id="editScheduleTimeHint" className="formHint">{t("uploadScheduleTimeZone", { timeZone: scheduleTimeZone })}</p>
+                        {scheduleInvalid && <p id="editScheduleTimeError" className={statusStyles.scheduleError} role="status">{t("uploadScheduleInvalid")}</p>}
+                      </div>}
+                    </div>
+                  </VideoVisibilityCard>
+                  <PlaybackProtectionCard name="editPlaybackPolicy" value={playbackPolicy} onChange={setPlaybackPolicy}
+                    disabled={isSavingAccess || oldPlaybackPolicy === null || roleRestriction.enabled}>
+                    {can(P.rolesGet) && (
+                      <RoleRestrictionSection token={token} draft={roleRestriction}
+                        setDraft={setRoleRestriction} disabled={isSavingAccess || !videoData} />
+                    )}
+                  </PlaybackProtectionCard>
+                </div>
+                <div className="accessSettingsFooter">
+                  {accessError && <p className="formHint" role="alert">{accessError}</p>}
+                  <div className="captionsActions">
+                    <p className="formHint">
+                      {accessModified && <span className="unsavedIndicator">{t("editorUnsavedChanges")}</span>}
+                    </p>
+                    <div className="captionsButtonGroup">
+                      <button
+                        type="button"
+                        onClick={handleSaveAccess}
+                        disabled={!accessModified || isSavingAccess || scheduleInvalid || missingRole}
+                        className="saveCaptionsBtn"
+                      >
+                        {isSavingAccess ? <><div className="uploadSpinner tiny" />{t("saving")}</> : t("save")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
           </div>
         )}
 
         {/* Navigation Buttons */}
-        <section ref={previewBoundaryRef} className="bottomBtns">
+        <section className="bottomBtns">
           <button
             type="button"
             className="cancelBtn"

@@ -16,7 +16,7 @@ type Props = {
   id: string;
   resourceTitle: string;
   heading: string;
-  children: ReactNode;
+  children?: ReactNode;
   disabled?: boolean;
   ownerId?: string;
   disabledReason?: string;
@@ -97,7 +97,7 @@ export function EditorHeader({ kind, id, resourceTitle, heading, children, disab
           </button>
         )}
       </div>
-      <p className="mt-1 mb-3 links">{children}</p>
+      {children && <p className="mt-1 mb-3 links">{children}</p>}
       {error && <div className="errorBanner" role="alert"><p>{t("somethingWentWrong")}</p></div>}
       <ConfirmDialog {...dialogProps} />
     </>

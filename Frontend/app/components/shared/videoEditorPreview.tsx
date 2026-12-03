@@ -1,3 +1,4 @@
+import { chapterStartSeconds } from "./chapterTime";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import MuxPlayer from "@mux/mux-player-react";
@@ -13,6 +14,7 @@ interface VideoPreviewProps {
   title: string;
   chapters: { timestamp: string; title: string }[];
   revision: number;
+  onMediaChange?: (media: HTMLVideoElement | null) => void;
 }
 
 // Refresh only playback credentials: refetching the editor's video query would
@@ -37,15 +39,6 @@ function formatSecondsToTimestamp(seconds: number): string {
   return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
-function parseTimestampToSeconds(timestamp: string): number {
-  const parts = timestamp.split(":").map(Number);
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  } else if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  return 0;
-}
 
 export const VideoEditorPreview = ({
   isVideoLoading,
@@ -53,6 +46,7 @@ export const VideoEditorPreview = ({
   title,
   chapters,
   revision,
+  onMediaChange,
 }: VideoPreviewProps) => {
   const { t } = useI18n();
   const playback = useVideoPlayback(videoData?.id, !isVideoLoading && !!videoData);
@@ -71,18 +65,21 @@ export const VideoEditorPreview = ({
 
     const muxChapters = (chapters ?? [])
       .map((chapter) => ({
-        startTime: parseTimestampToSeconds(chapter.timestamp),
+        startTime: chapterStartSeconds(chapter.timestamp),
         value: String(chapter.title ?? ""),
       }))
       .filter((chapter) => Number.isFinite(chapter.startTime) && chapter.value.length > 0);
 
-    if (!muxChapters.length) return;
-
-    try {
-      player.addChapters(muxChapters);
-    } catch {
-      // ignore preview chapter registration errors
+    // Mux appends cues. Replace the preview track so edits and removals are reflected immediately.
+    let cancelled = false;
+    async function syncChapters() {
+      const track = await player?.addChapters([]);
+      if (cancelled || !track) return;
+      for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue);
+      await player?.addChapters(muxChapters);
     }
+    void syncChapters().catch(() => { /* Playback is still available without chapter markers. */ });
+    return () => { cancelled = true; };
   }, [chapters, metadataLoaded]);
 
   useEffect(() => {
@@ -98,6 +95,8 @@ export const VideoEditorPreview = ({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => () => onMediaChange?.(null), [onMediaChange, revision, playback.data?.stream_url]);
 
   if (isVideoLoading) {
     return (
@@ -132,7 +131,9 @@ export const VideoEditorPreview = ({
             volume={0.1}
             ref={playerRef}
             onLoadedMetadata={(event) => {
-              styleMuxPlayerCaptions(event.currentTarget as MuxPlayerElement);
+              const player = event.currentTarget as MuxPlayerElement;
+              styleMuxPlayerCaptions(player);
+              onMediaChange?.(player.media?.nativeEl ?? null);
               setMetadataLoaded(true);
             }}
             style={{

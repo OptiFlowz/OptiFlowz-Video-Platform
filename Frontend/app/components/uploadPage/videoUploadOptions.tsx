@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { MUX_SPOKEN_LANGUAGES } from "~/constants";
+import { VideoSectionHeading } from "../shared/videoSectionHeading";
+import { LanguageMenuSVG, MUX_SPOKEN_LANGUAGES } from "~/constants";
 import { useI18n } from "~/i18n";
 import CustomSelect from "../customSelect/customSelect";
 import statusStyles from "./uploadStatus.module.css";
@@ -23,7 +24,7 @@ export function VideoUploadOptions({ subtitleOption, onSubtitleChange, normalize
   const languageNames = new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" });
   return <>
     <div className="formGroup mt-2">
-      <label htmlFor={id}>{t("spokenLanguage")}</label>
+      <VideoSectionHeading as="label" htmlFor={id} icon={LanguageMenuSVG}>{t("spokenLanguage")}</VideoSectionHeading>
       <p className="formHint">{t("spokenLanguageAutoHelp")}</p>
       <div className="captionsInputRow">
         <CustomSelect

@@ -1,6 +1,7 @@
-export const uploadFileToMux = async (uploadUrl: string, file: File, xhr: XMLHttpRequest, onProgress: (percent: number) => void) => {
+export const uploadFileToMux = async (uploadUrl: string, file: File, xhr: XMLHttpRequest, onProgress: (percent: number) => void, contentType?: string) => {
   return new Promise<void>((resolve, reject) => {
     xhr.open("PUT", uploadUrl);
+    if (contentType) xhr.setRequestHeader("Content-Type", contentType);
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {

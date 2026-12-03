@@ -1,3 +1,4 @@
+import { VideoSectionHeading } from "../shared/videoSectionHeading";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { useI18n } from "~/i18n";
 import { TrimVideoSVG } from "~/constants";
@@ -194,7 +195,7 @@ export default function LocalVideoEditor({ file, disabled, onChange, onRemove, o
     </div>
     {!trimSupported && <p className={styles.hint}>{t("trimUnsupported")}</p>}
     {editing && <div className={styles.trimPanel}>
-      <h3>{t("trimVideo")}</h3><p className={styles.hint}>{t("trimHelp")}</p>
+      <VideoSectionHeading as="h3" icon={TrimVideoSVG}>{t("trimVideo")}</VideoSectionHeading><p className={styles.hint}>{t("trimHelp")}</p>
       <div className={styles.timelineInset}>
         <div ref={timeline} className={styles.timeline} style={percentages} onClick={(event) => {
           if (busy) return;

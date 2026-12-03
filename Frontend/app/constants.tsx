@@ -500,6 +500,13 @@ export const PostImageSVG = (
   </svg>
 );
 
+export const StopwatchSVG = (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="14" r="8" />
+    <path d="M10 2h4m-2 0v4m6.2 2.8L20 7m-8 7V9.5" />
+  </svg>
+);
+
 export const HistorySVG = <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <path d="M3.0156 10H6.99999M3.0156 10V6m0 4L6.34315 6.34315c3.12419-3.1242 8.18955-3.1242 11.31375.0 3.1241 3.12419 3.1241 8.18955.0 11.31375-3.1242 3.1241-8.18956 3.1241-11.31375.0C5.55928 16.873 4.97209 15.9669 4.58158 15M12 9v4l3 1.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
 </svg>;
