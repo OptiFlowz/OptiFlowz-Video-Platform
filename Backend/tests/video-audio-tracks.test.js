@@ -173,6 +173,12 @@ mock.module('@mux/mux-node', {
         return `signed-jwt-${playbackId}`;
       },
     };
+    async patch(path, { body }) {
+      muxCalls.push(['patch', path, body]);
+      if (state.patchError) throw state.patchError;
+      const track = state.asset.tracks.find((item) => item.id === path.split('/').pop());
+      return { data: Object.assign(track, body) };
+    }
     video = {
       assets: {
         async retrieve(id) {
@@ -205,6 +211,7 @@ const {
   getAudioTracksInternal,
   createAudioTrackUploadUrlInternal,
   addAudioTrackInternal,
+  updateAudioTrackInternal,
   deleteAudioTrackInternal,
   parseHlsAudioMediaEntries,
 } = await import('../src/modules/videos/video-moderation/handlers/audioTracks.js');
@@ -431,6 +438,56 @@ test('addAudioTrack validates ownership, R2 presence, duplicate names, creates M
     r2Calls.some(([op, input]) => op === 'DeleteObjectCommand' && input.Key === upload.upload_key),
   );
   assert.deepEqual(reconcileCalls, []);
+});
+
+test('PATCH sends only the supplied audio metadata and returns the updated track', async () => {
+  const params = { videoId, trackId: 'aud-primary' };
+  const path = `/video/v1/assets/${assetId}/tracks/aud-primary`;
+  for (const [body, expectedPatch, name, lang] of [
+    [{ name: ' English ' }, { name: 'English' }, 'English', 'en'],
+    [{ language_code: ' en-US ' }, { language_code: 'en-US' }, 'English', 'en-US'],
+    [{ name: 'Srpski', language_code: 'sr' }, { name: 'Srpski', language_code: 'sr' }, 'Srpski', 'sr'],
+  ]) {
+    const result = await updateAudioTrackInternal({ params, body });
+    assert.deepEqual(muxCalls.at(-1), ['patch', path, expectedPatch]);
+    assert.equal(result.video_id, videoId);
+    assert.equal(result.mux_asset_id, assetId);
+    assert.equal(result.track.id, params.trackId);
+    assert.equal(result.track.name, name);
+    assert.equal(result.track.language_code, lang);
+    assert.equal(result.track.can_delete, false);
+  }
+});
+
+test('PATCH rejects empty, unsupported and invalid metadata before calling Mux', async () => {
+  const params = { videoId, trackId: 'aud-alt-1' };
+  for (const body of [undefined, null, [], {}, { name: '   ' }, { name: 'x'.repeat(81) },
+    { name: 42 }, { language_code: null }, { language_code: 'en_US' },
+    { name: 'German', primary: true }]) {
+    await assert.rejects(updateAudioTrackInternal({ params, body }), { status: 400 });
+  }
+  assert.deepEqual(muxCalls, []);
+});
+
+test('PATCH only changes an existing audio track on the requested video and checks name conflicts', async () => {
+  const body = { name: ' eNgLiSh ' };
+  for (const [id, trackId, status] of [
+    [videoId, 'aud-alt-1', 409], [videoId, 'missing', 404], [videoId, 'sub-track-1', 404],
+    [videoId, 'vid-track-1', 404], [videoId, 'aud-deleted', 404], [otherVideoId, 'aud-alt-1', 404],
+    ['invalid', 'aud-alt-1', 400], [videoId, '../bad', 400],
+  ]) {
+    await assert.rejects(updateAudioTrackInternal({ params: { videoId: id, trackId }, body }), { status });
+  }
+  assert.ok(muxCalls.every(([op]) => op === 'assets.retrieve'));
+});
+
+test('PATCH translates Mux update errors', async () => {
+  for (const [upstream, status] of [[422, 400], [404, 404], [409, 409], [503, 502]]) {
+    state.patchError = Object.assign(new Error('Mux error'), { status: upstream });
+    await assert.rejects(updateAudioTrackInternal({
+      params: { videoId, trackId: 'aud-alt-1' }, body: { name: 'Deutsch' },
+    }), { status });
+  }
 });
 
 test('deleteAudioTrack blocks primary audio deletion and deletes alternate audio tracks', async () => {

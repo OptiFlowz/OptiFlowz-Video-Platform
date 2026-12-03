@@ -23,6 +23,7 @@ import {
   handleGetAudioTracks,
   handleCreateAudioTrackUploadUrl,
   handleAddAudioTrack,
+  handleUpdateAudioTrack,
   handleDeleteAudioTrack,
 } from './video-moderation.controller.js';
 import { subtitleUploadMiddleware, videoThumbnailUploadMiddleware } from './video.middleware.js';
@@ -122,6 +123,12 @@ router.post(
   requireAuth,
   requireVideoUpdate,
   handleAddAudioTrack,
+);
+router.patch(
+  '/:videoId/audio-tracks/:trackId',
+  requireAuth,
+  requireVideoUpdate,
+  handleUpdateAudioTrack,
 );
 router.delete(
   '/:videoId/audio-tracks/:trackId',

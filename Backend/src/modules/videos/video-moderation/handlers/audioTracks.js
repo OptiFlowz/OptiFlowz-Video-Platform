@@ -48,9 +48,36 @@ function normalizeMimeType(value) {
   return value.split(';')[0].trim().toLowerCase();
 }
 
-function normalizeLanguageCode(value) {
-  if (typeof value !== 'string') return '';
-  return value.trim();
+function validateLanguageCode(value) {
+  const code = typeof value === 'string' ? value.trim() : '';
+  if (!BCP47_PATTERN.test(code)) {
+    throw new HttpError(400, {
+      message: 'language_code must be a valid BCP-47 language tag (e.g. en, sr, en-US)',
+    });
+  }
+  return code;
+}
+
+function validateTrackName(value) {
+  if (typeof value !== 'string') {
+    throw new HttpError(400, { message: 'name must be a string' });
+  }
+  const name = value.trim();
+  if (!name || name.length > 80) {
+    throw new HttpError(400, { message: 'name must be between 1 and 80 characters' });
+  }
+  return name;
+}
+
+function ensureUniqueAudioTrackName(tracks = [], name, excludeId) {
+  const duplicate = tracks.some((track) =>
+    track.type === 'audio' && track.status !== 'deleted' &&
+    (excludeId === undefined || track.id !== excludeId) &&
+    typeof track.name === 'string' && track.name.trim().toLowerCase() === name.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new HttpError(409, { message: 'An audio track with this name already exists on this video' });
+  }
 }
 
 function isValidUploadKeyForVideo(videoId, uploadKey) {
@@ -361,24 +388,8 @@ export async function addAudioTrackInternal({ params: routeParams, body: inputBo
     throw new HttpError(400, { message: 'Invalid or missing upload_key for this video' });
   }
 
-  const languageCode = normalizeLanguageCode(inputBody?.language_code);
-  if (!languageCode || !BCP47_PATTERN.test(languageCode)) {
-    throw new HttpError(400, {
-      message: 'language_code must be a valid BCP-47 language tag (e.g. en, sr, en-US)',
-    });
-  }
-
-  let name = undefined;
-  if (inputBody?.name !== undefined) {
-    if (typeof inputBody.name !== 'string') {
-      throw new HttpError(400, { message: 'name must be a string' });
-    }
-    const trimmed = inputBody.name.trim();
-    if (!trimmed || trimmed.length > 80) {
-      throw new HttpError(400, { message: 'name must be between 1 and 80 characters' });
-    }
-    name = trimmed;
-  }
+  const languageCode = validateLanguageCode(inputBody?.language_code);
+  const name = inputBody?.name === undefined ? undefined : validateTrackName(inputBody.name);
 
   const bucket = process.env.R2_BUCKET;
   if (!bucket) {
@@ -421,20 +432,7 @@ export async function addAudioTrackInternal({ params: routeParams, body: inputBo
     throw new HttpError(409, { message: 'Mux asset is not ready yet' });
   }
 
-  if (name) {
-    const duplicate = (asset.tracks || []).some(
-      (track) =>
-        track.type === 'audio' &&
-        track.status !== 'deleted' &&
-        typeof track.name === 'string' &&
-        track.name.trim().toLowerCase() === name.toLowerCase(),
-    );
-    if (duplicate) {
-      throw new HttpError(409, {
-        message: 'An audio track with this name already exists on this video',
-      });
-    }
-  }
+  if (name) ensureUniqueAudioTrackName(asset.tracks, name);
 
   const signedGetUrl = await getSignedUrl(
     s3,
@@ -500,7 +498,7 @@ export async function addAudioTrackInternal({ params: routeParams, body: inputBo
   };
 }
 
-export async function deleteAudioTrackInternal({ params: routeParams }) {
+async function loadAudioTrack(routeParams) {
   const videoId = routeParams?.videoId;
   const trackId = typeof routeParams?.trackId === 'string' ? routeParams.trackId.trim() : '';
 
@@ -523,6 +521,45 @@ export async function deleteAudioTrackInternal({ params: routeParams }) {
   if (!track) {
     throw new HttpError(404, { message: 'Audio track not found' });
   }
+  return { videoId, trackId, video, asset, track };
+}
+
+export async function updateAudioTrackInternal({ params, body }) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      !Object.keys(body).length || Object.keys(body).some((key) => !['name', 'language_code'].includes(key))) {
+    throw new HttpError(400, { message: 'Provide name, language_code, or both. No other fields are supported.' });
+  }
+  const changes = {};
+  if (Object.hasOwn(body, 'name')) changes.name = validateTrackName(body.name);
+  if (Object.hasOwn(body, 'language_code')) changes.language_code = validateLanguageCode(body.language_code);
+
+  const { videoId, trackId, video, asset } = await loadAudioTrack(params);
+  if (changes.name) ensureUniqueAudioTrackName(asset.tracks, changes.name, trackId);
+
+  const assetId = video.mux_asset_id;
+  let updated;
+  try {
+    // The installed Mux SDK exposes this endpoint through its generic PATCH method.
+    const response = await mux.patch(`/video/v1/assets/${assetId}/tracks/${trackId}`, {
+      ...requestOptions,
+      body: changes,
+    });
+    updated = response.data;
+  } catch (error) {
+    if (error?.status === 404) throw new HttpError(404, { message: 'Audio track not found' });
+    if (error?.status === 409) throw new HttpError(409, { message: 'Audio track update conflicts with the current asset' });
+    if (error?.status === 400 || error?.status === 422) {
+      throw new HttpError(400, { message: 'Mux rejected the audio track parameters' });
+    }
+    console.error('Mux update audio track failed:', { videoId, assetId, trackId, status: error?.status });
+    throw new HttpError(502, { message: 'Unable to update audio track on Mux' });
+  }
+
+  return { video_id: videoId, mux_asset_id: assetId, track: formatAudioTrack(updated, asset.status) };
+}
+
+export async function deleteAudioTrackInternal({ params }) {
+  const { videoId, trackId, video, track } = await loadAudioTrack(params);
   if (track.primary === true) {
     throw new HttpError(409, {
       message: 'The primary audio track cannot be deleted. Replace the video file to change the primary audio.',

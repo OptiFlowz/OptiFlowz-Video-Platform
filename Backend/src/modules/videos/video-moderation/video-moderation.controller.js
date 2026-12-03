@@ -20,6 +20,7 @@ import {
   getAudioTracksInternal,
   createAudioTrackUploadUrlInternal,
   addAudioTrackInternal,
+  updateAudioTrackInternal,
   deleteAudioTrackInternal,
 } from './handlers/audioTracks.js';
 
@@ -255,6 +256,20 @@ export async function handleAddAudioTrack(req, res) {
       body: req.body,
     });
     return res.status(202).json(result);
+  } catch (error) {
+    return res
+      .status(error.status || 500)
+      .json(error.body || { message: error.message || 'Internal server error' });
+  }
+}
+
+export async function handleUpdateAudioTrack(req, res) {
+  try {
+    const result = await updateAudioTrackInternal({
+      params: req.params,
+      body: req.body,
+    });
+    return res.status(200).json(result);
   } catch (error) {
     return res
       .status(error.status || 500)
