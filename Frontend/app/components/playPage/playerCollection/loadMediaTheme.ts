@@ -136,16 +136,13 @@ function setupCaptionPreferenceMenus(player: MuxPlayerElement) {
   const refreshSettingsMenuBaseSize = () => {
     // Removing min-width normally animates from the mobile width. Measuring
     // during that transition caches the old width again, so measure without it.
-    const transition = settingsMenu.style.getPropertyValue("transition");
-    const priority = settingsMenu.style.getPropertyPriority("transition");
-    settingsMenu.style.setProperty("transition", "none", "important");
+    settingsMenu.style.setProperty("--player-menu-resize", "0s");
     settingsMenu.style.removeProperty("min-width");
     settingsMenu.style.removeProperty("min-height");
     settingsContainer?.style.removeProperty("height");
     settingsContainer?.style.removeProperty("min-height");
     settingsMenuBaseSize = getNaturalMenuSize(settingsMenu);
-    if (transition) settingsMenu.style.setProperty("transition", transition, priority);
-    else settingsMenu.style.removeProperty("transition");
+    settingsMenu.style.removeProperty("--player-menu-resize");
   };
   const setSettingsMenuSize = (height: number, width: number) => {
     settingsContainer?.style.setProperty("height", `${height}px`);

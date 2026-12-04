@@ -282,12 +282,15 @@ header[data-app-header].appHeader > .appHeaderInner {
     .appMenuToggle.appMobileSearchToggle { display: grid; }
     .appHeaderSearch {
         position: absolute;
-        inset: calc(100% + 8px) 16px auto;
+        inset: 100% 0 auto;
         width: auto;
-        height: 46px;
-        box-shadow: none;
-        background: none;
-        gap: 10px;
+        height: auto;
+        padding: 8px 16px 12px;
+        background: var(--background1);
+        border-bottom: 1px solid var(--border1);
+        box-shadow: 0 6px 12px -8px var(--headerShadowColor);
+        align-items: center;
+        gap: 8px;
         opacity: 0;
         transform: translateY(-10px);
         visibility: hidden;
@@ -314,20 +317,20 @@ header[data-app-header].appHeader > .appHeaderInner {
             visibility 0s;
     }
     .appHeaderSearch input { padding-inline: 16px; font-size: 16px; }
-    .appHeaderSearchField button { width: 48px; }
-    .appHeaderSearchField { box-shadow: 0 4px 14px var(--headerShadowColor); }
-    .appHeaderSearch .appVoiceSearch {
-        width: 46px;
-        height: 46px;
-        flex-basis: 46px;
-        background: var(--background1);
-        box-shadow: 0 4px 14px var(--headerShadowColor);
+    .appHeaderSearchField { min-height: 44px; }
+    .appHeaderSearchField:focus-within {
+        border-color: var(--accentBlue2);
+        box-shadow: 0 0 0 1px var(--accentBlue2);
     }
-    .appHeaderSearch .appVoiceSearch:hover { background: linear-gradient(var(--background2), var(--background2)), var(--background1); }
-    .appHeaderSearch .appVoiceSearch.isListening { background: var(--accentRed3); color: var(--borderWhite); }
+    .appHeaderSearchField button { width: 44px; }
+    .appHeaderSearch .appVoiceSearch {
+        width: 44px;
+        height: 44px;
+        flex-basis: 44px;
+    }
     .appVoiceSearch svg { backface-visibility: visible; }
     .appVoiceSearch svg [stroke] { stroke: currentColor; stroke-width: 1.75; }
-    .appVoiceSearchStatus { background: var(--background1); }
+    .appVoiceSearchStatus { inset: calc(100% + 4px) 16px auto; background: var(--background1); }
 }
 @media (max-width: 360px) {
     .appHeaderBrand { gap: 4px; }

@@ -60,8 +60,9 @@ export function CaptionCueEditor({ value, onChange, readOnly = false, disabled =
         setDraft(null);
         onChange(event.target.value);
       }} /> : <>
-      <AnimatedCardList listRef={listRef}>
-        {remove => rows.map(({ cue, index, invalidStart, invalidEnd, overlapsNext }, i) => {
+      <AnimatedCardList count={rows.length} estimatedHeight={120} listRef={listRef}>
+        {(i, remove) => {
+          const { cue, index, invalidStart, invalidEnd, overlapsNext } = rows[i];
           const label = String(i + 1);
           return <div className={styles.cue} key={index}>
             <div className={styles.timing}>
@@ -73,21 +74,23 @@ export function CaptionCueEditor({ value, onChange, readOnly = false, disabled =
                     invalid={field === "start" ? invalidStart : invalidEnd}
                     onEdit={time => edit(index, field, time)} />;
               })}
-              {onPreview && <button type="button" className={styles.play} disabled={!previewReady || !Number.isFinite(cueTime(cue.start))}
-                title={t("editorVideoPreview") + " · " + cue.start.replace(/\.000$/, "")}
-                aria-label={t("editorVideoPreview") + " · " + t("captions") + " " + label}
-                onClick={() => onPreview(cueTime(cue.start) / 1000)}>{PlaySVG}</button>}
-              {!readOnly && <button type="button" className={styles.remove} disabled={disabled}
-                title={t("delete") + " · " + t("captions") + " " + label}
-                aria-label={t("delete") + " · " + t("captions") + " " + label}
-                onClick={() => remove(i, () => commit({ ...doc, blocks: doc.blocks.filter((_, blockIndex) => blockIndex !== index) }))}>{CloseSVG}</button>}
+              {(onPreview || !readOnly) && <div className={styles.actions}>
+                {onPreview && <button type="button" className={styles.play} disabled={!previewReady || !Number.isFinite(cueTime(cue.start))}
+                  title={t("editorVideoPreview") + " · " + cue.start.replace(/\.000$/, "")}
+                  aria-label={t("editorVideoPreview") + " · " + t("captions") + " " + label}
+                  onClick={() => onPreview(cueTime(cue.start) / 1000)}>{PlaySVG}</button>}
+                {!readOnly && <button type="button" className={styles.remove} disabled={disabled}
+                  title={t("delete") + " · " + t("captions") + " " + label}
+                  aria-label={t("delete") + " · " + t("captions") + " " + label}
+                  onClick={() => remove(i, () => commit({ ...doc, blocks: doc.blocks.filter((_, blockIndex) => blockIndex !== index) }))}>{CloseSVG}</button>}
+              </div>}
             </div>
             {overlapsNext && <p id={formatId + "-overlap-" + i} className={styles.error}>{timingHint(i)}</p>}
             <textarea className="appScrollbar" data-card-text rows={2} dir="auto"
               aria-label={t("captions") + " " + label} readOnly={readOnly} disabled={disabled}
               value={cue.text} onChange={event => edit(index, "text", event.target.value)} />
           </div>;
-        })}
+        }}
       </AnimatedCardList>
       {!readOnly && <button type="button" className="addChapterBtn" disabled={disabled} onClick={() => revealOnAdd(() => commit(appendCaption(doc)))}>{t("editorAddCaption")}</button>}
     </>}

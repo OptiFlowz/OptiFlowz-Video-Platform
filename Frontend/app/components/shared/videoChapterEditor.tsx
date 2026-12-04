@@ -41,10 +41,11 @@ export function VideoChapterEditor({ chapters, modified, ready = true, hasCaptio
       <div className={`chaptersContainer ${styles.editor}`}>
         {generating ? <div className="captionsLoadingState" role="status">
           <div className="uploadSpinner small" /><p>{t("uploadPhase_generating_chapters")}</p>
-        </div> : <AnimatedCardList listRef={listRef} empty={<p className="noChapters">
+        </div> : <AnimatedCardList count={chapters.length} estimatedHeight={100} listRef={listRef} empty={<p className="noChapters">
           {t(hasCaptions ? "editorNoChapters" : "editorChaptersRequireCaptions")}
         </p>}>
-          {remove => chapters.map((chapter, index) => {
+          {(index, remove) => {
+            const chapter = chapters[index];
             const seconds = chapterStartSeconds(chapter.timestamp);
             const name = chapter.title || String(index + 1);
             return <div key={index} className={styles.cue}>
@@ -52,16 +53,18 @@ export function VideoChapterEditor({ chapters, modified, ready = true, hasCaptio
                 <CueTimeInput wholeSeconds label={t("trimStart")} name={t("trimStart") + " " + (index + 1)}
                   value={chapter.timestamp} disabled={busy} invalid={!Number.isFinite(seconds)}
                   onEdit={value => onEdit(index, "timestamp", value)} />
-                <button type="button" className={styles.play} disabled={!previewReady || !Number.isFinite(seconds)}
-                  aria-label={t("editorVideoPreview") + " · " + name} onClick={() => onPreview(seconds)}>{PlaySVG}</button>
-                <button type="button" className={styles.remove} disabled={busy}
-                  aria-label={t("delete") + " · " + name} onClick={() => remove(index, () => onRemove(index))}>{CloseSVG}</button>
+                <div className={styles.actions}>
+                  <button type="button" className={styles.play} disabled={!previewReady || !Number.isFinite(seconds)}
+                    aria-label={t("editorVideoPreview") + " · " + name} onClick={() => onPreview(seconds)}>{PlaySVG}</button>
+                  <button type="button" className={styles.remove} disabled={busy}
+                    aria-label={t("delete") + " · " + name} onClick={() => remove(index, () => onRemove(index))}>{CloseSVG}</button>
+                </div>
               </div>
               <input type="text" data-card-text className={`chapterTitle ${styles.chapterName}`} value={chapter.title} disabled={busy}
                 aria-label={t("chapterTitlePlaceholder") + " " + (index + 1)} placeholder={t("chapterTitlePlaceholder")}
                 onChange={event => onEdit(index, "title", event.target.value)} />
             </div>;
-          })}
+          }}
         </AnimatedCardList>}
         <button type="button" className="addChapterBtn" disabled={busy} onClick={() => revealOnAdd(onAdd)}>{t("editorAddChapter")}</button>
       </div>

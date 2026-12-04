@@ -1,7 +1,7 @@
 .editor { display: grid; gap: .75rem; min-width: 0; container-type: inline-size; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
-.tools, .timeKey { box-sizing: border-box; max-width: 100%; background: var(--background2); border: 0; border-radius: 10px; }
-.tools { display: inline-flex; padding: 3px; gap: 2px; }
+.tools, .timeKey { box-sizing: border-box; max-width: 100%; }
+.tools { display: inline-flex; padding: 3px; gap: 2px; background: var(--background2); border: 0; border-radius: 10px; }
 .mode {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2rem;
   padding: .3rem .65rem; border: 0; border-radius: 7px; background: transparent;
@@ -20,6 +20,10 @@
 .timeKey dd { align-self: stretch; position: relative; margin: 0; color: var(--text1); font-size: .9rem; line-height: 1.4; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
 .timeKey dd span { position: absolute; right: 100%; width: .8rem; color: var(--text2); }
 .list { --card-gap: .65rem; display: grid; grid-auto-rows: max-content; gap: var(--card-gap); max-height: min(58vh, 34rem); overflow-y: auto; }
+.list.virtualList { display: block; overflow-anchor: none; }
+.virtualSpace { position: relative; }
+.virtualRow { position: absolute; inset: 0 0 auto; padding-bottom: var(--card-gap); }
+.virtualRow:last-child { padding-bottom: 0; }
 .list:empty { display: none; }
 .removing {
   overflow: hidden; min-height: 0; border-radius: 12px; pointer-events: none;
@@ -67,13 +71,12 @@
   margin-inline-start: .22rem; padding: 0; line-height: 1; cursor: text; }
 .editor .clockIcon svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .editor .play, .editor .remove {
-  display: grid; place-items: center; flex: none; width: var(--timing-control-size); height: var(--timing-control-size); margin-inline-start: auto;
+  display: grid; place-items: center; flex: none; width: var(--timing-control-size); height: var(--timing-control-size);
   padding: 0; border: 0; border-radius: 50%; background: var(--background2); color: var(--text2); cursor: pointer;
 }
-.editor .play { background: color-mix(in srgb, var(--accentBlue2) 14%, var(--background2)); color: var(--blueAccent3); }
-.editor .play:enabled:hover { background: var(--accentBlue); color: var(--borderWhite); }
+.editor .play:enabled:is(:hover, :focus-visible) { background: var(--accentBlue); color: var(--borderWhite); }
 .editor .remove:enabled:hover { background: var(--accentRed); color: var(--borderWhite); }
-.editor .play + .remove { margin-inline-start: 0; }
+.actions { display: flex; gap: .5rem; margin-inline-start: auto; grid-column: 1 / -1; }
 .play svg { width: 1.65rem; height: 1.65rem; }
 .play svg path { fill: currentColor; }
 .editor :is(.play, .remove):disabled { opacity: .45; cursor: default; }
@@ -97,7 +100,6 @@
 @container (max-width: 21rem) {
   .timing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .timeControl { justify-self: start; }
-  .editor .play { justify-self: end; }
   .cue .chapterTiming { display: flex; flex-wrap: wrap; }
 }
 @container (max-width: 18.5rem) {

@@ -8,7 +8,6 @@ const styles = `
 @media (max-width: 550px) {
   media-time-range {
     bottom: 0; left: 0; width: 100%; height: 4px; border-radius: 0;
-    opacity: 1 !important;
     --media-preview-box-display: none;
     --media-range-padding: 0px;
     --media-range-track-height: 4px;
@@ -30,7 +29,7 @@ const styles = `
 .player-settings-sheet {
   position: fixed; inset: auto 0 0; margin: 0 auto; padding: 12px 16px max(20px, env(safe-area-inset-bottom));
   width: min(100%, 560px); max-width: 100%; max-height: 85dvh; box-sizing: border-box;
-  border: 1px solid var(--border1); border-bottom: 0; border-radius: 24px 24px 0 0;
+  border: 0; border-radius: 24px 24px 0 0;
   background: var(--background1); color: var(--text1); overflow: auto; overscroll-behavior: contain;
   font-family: var(--font-sans, inherit); touch-action: pan-y;
   transform: translateY(var(--sheet-drag-y, 0px)); transition: transform 220ms cubic-bezier(.2,.8,.2,1);

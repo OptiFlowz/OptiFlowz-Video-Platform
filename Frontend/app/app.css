@@ -1179,15 +1179,6 @@ header .primaryNavigation .primaryNavigationBrand::before {
 	border-radius: 14px;
 	background: var(--background1);
 	box-shadow: 0 16px 40px color-mix(in srgb, var(--background1) 22%, transparent);
-	opacity: 0;
-	pointer-events: none;
-	transform: translateY(-7px);
-	transform-origin: top right;
-	visibility: hidden;
-	transition:
-		opacity 160ms ease,
-		transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-		visibility 0s linear 220ms;
 }
 
 /* Invisible positioned menus still enlarge scrollable popup bodies. */
@@ -1195,18 +1186,15 @@ header .primaryNavigation .primaryNavigationBrand::before {
 	display: none;
 }
 
-.customSelect.isOpen .customSelectMenu {
-	animation:
-		customSelectFadeIn 190ms ease,
-		customSelectSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1);
-	opacity: 1;
-	pointer-events: auto;
-	transform: translateY(0);
-	visibility: visible;
-	transition:
-		opacity 190ms ease,
-		transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
-		visibility 0s linear 0s;
+@media (prefers-reduced-motion: no-preference) {
+	.customSelect.isOpen .customSelectMenu {
+		animation: customSelectEnter 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+}
+
+@keyframes customSelectEnter {
+	from { opacity: 0.75; transform: translateY(var(--custom-select-enter-y, -4px)); }
+	to { opacity: 1; transform: translateY(0); }
 }
 
 .customSelectMenuScroll,
@@ -1264,34 +1252,9 @@ header .primaryNavigation .primaryNavigationBrand::before {
 }
 
 .customSelectMenu.opensUpward {
-	--custom-select-enter-y: 7px;
+	--custom-select-enter-y: 4px;
 	top: auto;
 	bottom: calc(100% + 8px);
-	transform: translateY(7px);
-	transform-origin: bottom right;
-}
-
-.customSelect.isOpen .customSelectMenu.opensUpward {
-	transform: translateY(0);
-}
-
-/* Entry animations restart when a menu returns from display: none. */
-@keyframes customSelectFadeIn {
-	from { opacity: 0; }
-	to { opacity: 1; }
-}
-
-@keyframes customSelectSlideIn {
-	from { transform: translateY(var(--custom-select-enter-y, -7px)); }
-	to { transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.customSelectMenu,
-	.customSelect.isOpen .customSelectMenu {
-		animation: none;
-		transition: none;
-	}
 }
 
 .customSelectMenu .customSelectOption {

@@ -1,15 +1,59 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode, type RefObject } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode, type RefObject } from "react";
 import styles from "./captionCueEditor.module.css";
 
 type Exit = { id: number; slot: number; height: number; card: ReactElement };
 type Remove = (index: number, commit: () => void) => void;
 const duration = 200;
 
-export function AnimatedCardList({ listRef, children, empty }: {
+type ListProps = {
   listRef: RefObject<HTMLDivElement | null>;
-  children: (remove: Remove) => ReactElement[];
+  count: number;
+  estimatedHeight: number;
+  children: (index: number, remove: Remove) => ReactElement;
   empty?: ReactNode;
-}) {
+};
+
+export function AnimatedCardList(props: ListProps) {
+  return props.count > 48 ? <VirtualCardList {...props} /> : <ShortCardList {...props} />;
+}
+
+function removeImmediately(_index: number, commit: () => void) { commit(); }
+
+const VirtualCard = memo(function VirtualCard({ index, render }: { index: number; render: ListProps["children"] }) {
+  return render(index, removeImmediately);
+});
+
+function VirtualCardList({ listRef, count, estimatedHeight, children }: ListProps) {
+  const [focused, setFocused] = useState<number | null>(null);
+  const rangeExtractor = useCallback((range: Range) => {
+    // Keep keyboard focus alive while scrolling, and the last row available for Add.
+    const indices = new Set(defaultRangeExtractor(range));
+    indices.add(range.count - 1);
+    if (focused !== null && focused < range.count) indices.add(focused);
+    return [...indices].sort((a, b) => a - b);
+  }, [focused]);
+  const list = useVirtualizer<HTMLDivElement, HTMLDivElement>({
+    count, getScrollElement: () => listRef.current, estimateSize: () => estimatedHeight,
+    initialRect: { width: 0, height: 544 }, overscan: 5, rangeExtractor,
+  });
+
+  return <div ref={listRef} className={`${styles.list} ${styles.virtualList} appScrollbar`}
+    onFocusCapture={event => {
+      const row = (event.target as HTMLElement).closest<HTMLElement>("[data-index]");
+      if (row) setFocused(Number(row.dataset.index));
+    }}
+    onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null); }}>
+    <div className={styles.virtualSpace} style={{ height: list.getTotalSize() }}>
+      {list.getVirtualItems().map(item => <div key={item.key} data-index={item.index}
+        ref={list.measureElement} className={styles.virtualRow} style={{ transform: `translateY(${item.start}px)` }}>
+        <VirtualCard index={item.index} render={children} />
+      </div>)}
+    </div>
+  </div>;
+}
+
+function ShortCardList({ listRef, count, children, empty }: ListProps) {
   const [exits, setExits] = useState<Exit[]>([]);
   const nextId = useRef(0);
   const timers = useRef(new Set<number>());
@@ -18,7 +62,7 @@ export function AnimatedCardList({ listRef, children, empty }: {
     return () => active.forEach(timer => window.clearTimeout(timer));
   }, []);
 
-  const cards = children(remove);
+  const cards = Array.from({ length: count }, (_, index) => children(index, remove));
   function remove(index: number, commit: () => void) {
     const list = listRef.current;
     const row = list?.querySelectorAll<HTMLElement>(":scope > :not([data-removing])")[index];

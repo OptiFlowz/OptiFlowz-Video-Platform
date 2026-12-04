@@ -12,6 +12,9 @@ import { globalThis } from 'media-chrome/dist/utils/server-safe-globals.js';
 import { MediaThemeElement } from 'media-chrome/dist/media-theme-element.js';
 import 'media-chrome/dist/menu/index.js';
 
+const playPath = 'M7.54553 13.4287V10.5713C7.54553 8.74427 7.54553 7.83075 7.92908 7.30433C8.2636 6.84521 8.77757 6.54999 9.34271 6.49239C9.99067 6.42633 10.7798 6.88663 12.3579 7.80722L14.8071 9.23591C16.3642 10.1442 17.1428 10.5984 17.4048 11.1898C17.6334 11.7057 17.6334 12.2943 17.4048 12.8102C17.1428 13.4016 16.3642 13.8558 14.8071 14.7641L12.3579 16.1928L12.3579 16.1928C10.7798 17.1134 9.99067 17.5737 9.34271 17.5076C8.77757 17.45 8.2636 17.1548 7.92908 16.6957C7.54553 16.1693 7.54553 15.2557 7.54553 13.4287Z';
+const pauseLeftPath = 'M7 16V8C7 7.44772 7.44772 7 8 7H9C9.55228 7 10 7.44772 10 8V16C10 16.5523 9.55228 17 9 17H8C7.44772 17 7 16.5523 7 16Z';
+const pauseRightPath = 'M14 16V8C14 7.44772 14.4477 7 15 7H16C16.5523 7 17 7.44772 17 8V16C17 16.5523 16.5523 17 16 17H15C14.4477 17 14 16.5523 14 16Z';
 const template = globalThis.document?.createElement?.('template');
 if (template) {
   template.innerHTML = String.raw/*html*/`
@@ -71,9 +74,14 @@ if (template) {
       media-controller {
         position: relative;
         --base: 18px;
-        --player-glass-filter: blur(18px) saturate(125%);
+        --player-glass-filter: blur(16px) saturate(125%);
         --player-glass-surface: color-mix(in srgb, var(--background1) 54%, transparent);
         --player-glass-menu: color-mix(in srgb, var(--background1) 72%, transparent);
+        --player-controls-ease: cubic-bezier(0, 0, .2, 1);
+        --player-controls-enter: 140ms;
+        --player-controls-exit: 210ms;
+        --media-control-transition-in: opacity var(--player-controls-enter) var(--player-controls-ease);
+        --media-control-transition-out: opacity var(--player-controls-exit) var(--player-controls-ease);
         overflow: hidden;
 
         --media-control-hover-background: color-mix(in srgb, var(--borderWhite) 10%, transparent);
@@ -102,6 +110,33 @@ if (template) {
         --media-range-segments-gap: 4px;
 
         --media-control-height: calc(2 * var(--base));
+      }
+
+      /* Let Media Chrome own visibility for mouse, touch, pause and keyboard. */
+      :is(media-control-bar, media-time-range, .video-note-pins, .video-note-markers) {
+        --player-bar-motion: opacity var(--player-bar-speed) var(--player-controls-ease),
+          translate var(--player-bar-speed) var(--player-controls-ease),
+          scale var(--player-bar-speed) var(--player-controls-ease),
+          filter var(--player-bar-speed) var(--player-controls-ease);
+        --player-bar-speed: var(--player-controls-enter);
+        --media-control-transition-in: var(--player-bar-motion);
+        --media-control-transition-out: var(--player-bar-motion);
+        transform-origin: bottom center;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        media-controller[userinactive]:not([mediapaused], [mediaisairplaying], [mediaiscasting], [audio]) > :is(media-control-bar, media-time-range, .video-note-pins, .video-note-markers) {
+          --player-bar-speed: var(--player-controls-exit);
+          translate: 0 4px;
+          scale: .95;
+          filter: blur(8px);
+          pointer-events: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        media-controller, :is(media-control-bar, media-time-range, .video-note-pins, .video-note-markers) {
+          --media-control-transition-in: none;
+          --media-control-transition-out: none;
+        }
       }
 
       ::slotted([slot='media']),
@@ -172,6 +207,42 @@ if (template) {
         gap: calc(0.75 * var(--base));
       }
 
+      .playback-feedback-layer {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        --feedback-easing: ease-out;
+      }
+      .playback-feedback {
+        display: none;
+        position: absolute;
+        pointer-events: none;
+        width: calc(3 * var(--base));
+        height: calc(3 * var(--base));
+        place-items: center;
+        border-radius: 50%;
+        color: var(--borderWhite);
+      }
+      .playback-feedback svg { width: 55%; height: 55%; fill: currentColor; }
+      media-controller[breakpointlg][mediahasplayed]:not([mediapaused], [mediaended]) .feedback-play,
+      media-controller[breakpointlg][mediahasplayed][mediapaused]:not([mediaended]) .feedback-pause {
+        display: grid;
+        background: var(--player-glass-surface);
+        animation: playback-feedback 480ms var(--feedback-easing, ease-out) both;
+      }
+      @keyframes playback-feedback {
+        0% { opacity: 0; }
+        15%, 62% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .playback-feedback-layer {
+          --feedback-easing: steps(1, start);
+        }
+      }
+
       .center media-play-button,
       .center media-seek-backward-button,
       .center media-seek-forward-button{
@@ -183,7 +254,7 @@ if (template) {
         -webkit-backdrop-filter: var(--player-glass-filter);
         backdrop-filter: var(--player-glass-filter);
         border-radius: 9999px;
-        border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
+        border: 0;
         margin-bottom: calc(1.5 * var(--base));
       }
 
@@ -264,15 +335,24 @@ if (template) {
           <svg slot="icon" viewBox="0 0 24 24">
             <!-- <use class="svg-shadow" xlink:href="#icon-play"></use> -->
             <g>
-              <path id="icon-play" d="M7.54553 13.4287V10.5713C7.54553 8.74427 7.54553 7.83075 7.92908 7.30433C8.2636 6.84521 8.77757 6.54999 9.34271 6.49239C9.99067 6.42633 10.7798 6.88663 12.3579 7.80722L14.8071 9.23591C16.3642 10.1442 17.1428 10.5984 17.4048 11.1898C17.6334 11.7057 17.6334 12.2943 17.4048 12.8102C17.1428 13.4016 16.3642 13.8558 14.8071 14.7641L12.3579 16.1928L12.3579 16.1928C10.7798 17.1134 9.99067 17.5737 9.34271 17.5076C8.77757 17.45 8.2636 17.1548 7.92908 16.6957C7.54553 16.1693 7.54553 15.2557 7.54553 13.4287Z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path id="icon-play" d="${playPath}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </g>
             <g id="icon-pause">
-              <path id="pause-left" d="M7 16V8C7 7.44772 7.44772 7 8 7H9C9.55228 7 10 7.44772 10 8V16C10 16.5523 9.55228 17 9 17H8C7.44772 17 7 16.5523 7 16Z" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path id="pause-right" d="M14 16V8C14 7.44772 14.4477 7 15 7H16C16.5523 7 17 7.44772 17 8V16C17 16.5523 16.5523 17 16 17H15C14.4477 17 14 16.5523 14 16Z" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="pause-left" d="${pauseLeftPath}" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="pause-right" d="${pauseRightPath}" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </g>
           </svg>
         </media-play-button>
         <media-seek-forward-button seekoffset="10"></media-seek-forward-button>
+      </div>
+
+      <div slot="centered-chrome" class="playback-feedback-layer" noautohide aria-hidden="true">
+          <span class="playback-feedback feedback-play" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="${playPath}"/></svg>
+          </span>
+          <span class="playback-feedback feedback-pause" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="${pauseLeftPath}"/><path d="${pauseRightPath}"/></svg>
+          </span>
       </div>
 
       <div class="media-gradient-top"></div>
@@ -329,7 +409,7 @@ if (template) {
           -webkit-backdrop-filter: var(--player-glass-filter);
           backdrop-filter: var(--player-glass-filter);
           will-change: transform, opacity, height;
-          border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
+          border: 0;
           font-size: calc(0.8 * var(--base));
           text-align: left;
           opacity: 0;
@@ -375,7 +455,7 @@ if (template) {
 
           position: absolute;
           inset: 0;
-          opacity: 0.6;
+          opacity: 0.52;
           background: linear-gradient(to top, var(--gradient-steps));
         }
 
@@ -426,7 +506,6 @@ if (template) {
             --media-range-thumb-opacity: 0;
 
             --preview-card-background: color-mix(in srgb, var(--background1) 50%, transparent);
-            --preview-card-border: color-mix(in srgb, var(--borderWhite) 12%, transparent);
             --media-preview-box-margin: 0 0 calc(0.35 * var(--base));
             --media-box-arrow-background: var(--preview-card-background);
             --media-box-arrow-width: calc(0.65 * var(--base));
@@ -445,7 +524,7 @@ if (template) {
             overflow: hidden;
             color: var(--text1);
             background: var(--preview-card-background);
-            border: 1px solid var(--preview-card-border);
+            border: 0;
             border-radius: calc(0.8 * var(--base));
             -webkit-backdrop-filter: var(--player-glass-filter);
             backdrop-filter: var(--player-glass-filter);
@@ -512,18 +591,35 @@ if (template) {
           --media-menu-item-icon-height: 20px;
           --media-settings-menu-min-width: calc(10 * var(--base));
           --media-menu-transform-in: translateY(0) scale(1);
-          --media-menu-transform-out: translateY(15px) scale(1);
+          --media-menu-transform-out: translateY(4px) scale(.97);
+          --player-menu-fade: opacity 120ms var(--player-controls-ease), transform 120ms var(--player-controls-ease);
+          --player-menu-resize: 220ms var(--player-controls-ease);
+          --media-menu-transition-in: visibility 0s, var(--player-menu-fade),
+            min-width var(--player-menu-resize), min-height var(--player-menu-resize), left var(--player-menu-resize);
+          --media-menu-transition-out: var(--player-menu-fade), visibility 0s 120ms;
+          transform-origin: bottom right;
           padding-block: calc(0.15 * var(--base));
           background-color: var(--player-glass-menu);
           -webkit-backdrop-filter: var(--player-glass-filter);
           backdrop-filter: var(--player-glass-filter);
           will-change: transform, opacity, height;
-          border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
+          border: 0;
           margin-right: 18px;
           margin-bottom: 8px;
           border-radius: 24px;
           z-index: 20;
           user-select: none;
+        }
+
+        media-settings-menu::part(container) {
+          transition: transform var(--player-menu-resize);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          media-settings-menu {
+            --player-menu-fade: opacity 0s;
+            --player-menu-resize: 0s;
+            --media-menu-transition-out: none;
+          }
         }
 
         media-settings-menu-item,
@@ -540,10 +636,10 @@ if (template) {
           box-sizing: border-box;
           overflow: hidden;
           border-radius: 999px !important;
-          border: 1px solid transparent;
+          border: 0;
           text-shadow: none;
           flex-shrink: 0;
-          transition: background-color .2s ease, border-color .2s ease;
+          transition: background-color .2s ease;
         }
 
         [slot='submenu']::part(back button) {
@@ -566,7 +662,7 @@ if (template) {
           --media-icon-color: var(--_primary-color);
           color: var(--_primary-color);
           background: color-mix(in srgb, var(--borderWhite) 10%, transparent);
-          border-color: color-mix(in srgb, var(--borderWhite) 18%, transparent);
+
         }
 
         media-chrome-menu-item:hover,
@@ -574,7 +670,7 @@ if (template) {
           --media-icon-color: var(--_primary-color);
           color: var(--_primary-color);
           background: color-mix(in srgb, var(--borderWhite) 10%, transparent);
-          border-color: color-mix(in srgb, var(--borderWhite) 18%, transparent);
+
         }
 
         /*
@@ -595,7 +691,7 @@ if (template) {
           --media-icon-color: var(--_primary-color);
           color: var(--_primary-color);
           background: color-mix(in srgb, var(--borderWhite) 10%, transparent);
-          border-color: color-mix(in srgb, var(--borderWhite) 18%, transparent);
+
         }
 
         media-settings-menu-item[submenusize='0'] {
@@ -696,8 +792,8 @@ if (template) {
               .media-button {
                 border-radius: 50%;
                 background-color: transparent;
-                border: 1px solid transparent;
-                transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+                border: 0;
+                transition: background-color 0.2s ease, transform 0.2s ease;
               }
 
               .media-button:hover {
@@ -705,7 +801,7 @@ if (template) {
                 /*box-shadow: color-mix(in srgb, var(--background1) 30%, transparent) 0px 0px 5px; */
                 /* hue-rotate(120deg) */
                 background-color: color-mix(in srgb, var(--borderWhite) 10%, transparent);
-                border-color: color-mix(in srgb, var(--borderWhite) 18%, transparent);
+
               }
 
               media-play-button #icon-play {
@@ -741,11 +837,11 @@ if (template) {
               <svg slot="icon" viewBox="0 0 24 24">
                 <!-- <use class="svg-shadow" xlink:href="#icon-play"></use> -->
                 <g>
-                  <path id="icon-play" d="M7.54553 13.4287V10.5713C7.54553 8.74427 7.54553 7.83075 7.92908 7.30433C8.2636 6.84521 8.77757 6.54999 9.34271 6.49239C9.99067 6.42633 10.7798 6.88663 12.3579 7.80722L14.8071 9.23591C16.3642 10.1442 17.1428 10.5984 17.4048 11.1898C17.6334 11.7057 17.6334 12.2943 17.4048 12.8102C17.1428 13.4016 16.3642 13.8558 14.8071 14.7641L12.3579 16.1928L12.3579 16.1928C10.7798 17.1134 9.99067 17.5737 9.34271 17.5076C8.77757 17.45 8.2636 17.1548 7.92908 16.6957C7.54553 16.1693 7.54553 15.2557 7.54553 13.4287Z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  <path id="icon-play" d="${playPath}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                 </g>
                 <g id="icon-pause">
-                  <path id="pause-left" d="M7 16V8C7 7.44772 7.44772 7 8 7H9C9.55228 7 10 7.44772 10 8V16C10 16.5523 9.55228 17 9 17H8C7.44772 17 7 16.5523 7 16Z" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path id="pause-right" d="M14 16V8C14 7.44772 14.4477 7 15 7H16C16.5523 7 17 7.44772 17 8V16C17 16.5523 16.5523 17 16 17H15C14.4477 17 14 16.5523 14 16Z" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path id="pause-left" d="${pauseLeftPath}" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path id="pause-right" d="${pauseRightPath}" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </g>
               </svg>
             </media-play-button>
@@ -953,7 +1049,7 @@ if (template) {
           <div class="player-button-group currentChapter">
             <style>
                 media-current-chapter{
-                  transition: background-color .2s ease-in-out, border-color .2s ease-in-out, opacity .2s ease-in-out;
+                  transition: background-color .2s ease-in-out, opacity .2s ease-in-out;
                   position: relative;
                   height: fit-content;
                   display: flex;
@@ -961,11 +1057,11 @@ if (template) {
                   gap: calc(0.2 * var(--base));
                   cursor: pointer;
                   border-radius: 9999px;
-                  border: 1px solid transparent;
+                  border: 0;
                 }
                 media-current-chapter:hover{
                   background: color-mix(in srgb, var(--borderWhite) 10%, transparent);
-                  border-color: color-mix(in srgb, var(--borderWhite) 18%, transparent);
+
                 }
 
               media-current-chapter p{
@@ -1009,15 +1105,8 @@ if (template) {
                 -webkit-backdrop-filter: var(--player-glass-filter);
                 backdrop-filter: var(--player-glass-filter);
                 border-radius: 9999px;
-                border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
+                border: 0;
                 padding: calc(0.2 * var(--base));
-              }
-              @media (prefers-reduced-motion: no-preference) {
-                .player-button-group { transition: background-color .2s ease-out, border-color .2s ease-out; }
-              }
-              .player-button-group:is(:hover, :focus-within) {
-                background-color: var(--player-glass-menu);
-                border-color: color-mix(in srgb, var(--borderWhite) 24%, transparent);
               }
 
               .player-button-group.play {

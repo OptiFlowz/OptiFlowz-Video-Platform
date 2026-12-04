@@ -47,7 +47,6 @@ test('a downward select stays below its trigger and focuses options without scro
     option.focus = settings => { focusCalls.push(settings); focus(settings); };
   });
   await act(async () => document.querySelector('.customSelectTrigger').click());
-  await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
   assert.equal(document.querySelector('.customSelectMenu').classList.contains('opensUpward'), false);
   assert.equal(scroller.style.maxHeight, '108px');
   assert.equal(document.activeElement, options[2]);
@@ -77,7 +76,6 @@ test('a downward select stays below its trigger and focuses options without scro
   assert.deepEqual(categoryOptions.map(option => option.textContent), ['Already used category', 'First category', 'Second category']);
   assert.equal(categoryOptions[0].disabled, true, 'unavailable categories remain visible and disabled');
   await act(async () => document.querySelector('.customSelectTrigger').click());
-  await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
   assert.equal(document.activeElement, categoryOptions[1], 'opening skips the hidden placeholder and disabled category');
   await act(async () => categoryOptions[1].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
   assert.equal(document.activeElement, categoryOptions[2], 'keyboard navigation wraps among visible enabled options');

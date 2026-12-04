@@ -296,7 +296,7 @@ main.uploadMain .videoDetailsForm[hidden] { display: none; }
   }
 }
 
-.contributorFieldHeading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.contributorFieldHeading { margin-block-end: 1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .contributorFieldHeading button { display: inline-flex; align-items: center; gap: .4rem; }
 .contributorFieldHeading svg { width: 1rem; height: 1rem; }
 

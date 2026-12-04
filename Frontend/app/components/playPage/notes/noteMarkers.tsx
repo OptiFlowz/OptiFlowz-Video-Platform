@@ -19,14 +19,23 @@ export default function NoteMarkers({ player, videoId, compact }: { player: MuxP
   const markerRefs = useRef(new Map<string, HTMLButtonElement>());
   useEffect(() => {
     const controller = player?.mediaController;
-    const range = controller?.querySelector("media-time-range");
+    const range = controller?.querySelector<HTMLElement>("media-time-range");
     const track = range?.shadowRoot?.querySelector("#track");
     if (!controller || !range || !track || compact) { setController(null); return; }
     setController(controller);
     const measure = () => {
-      const parent = controller.getBoundingClientRect();
+      const bounds = range.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
       const rect = track.getBoundingClientRect();
-      setLayout({ left: rect.left - parent.left, top: rect.top - parent.top, width: rect.width, duration: Number(player.duration) || 0 });
+      // Measure in layout coordinates so the controls animation is applied only once.
+      const scaleX = range.offsetWidth / bounds.width;
+      const scaleY = range.offsetHeight / bounds.height;
+      setLayout({
+        left: range.offsetLeft + (rect.left - bounds.left) * scaleX,
+        top: range.offsetTop + (rect.top - bounds.top) * scaleY,
+        width: rect.width * scaleX,
+        duration: Number(player.duration) || 0,
+      });
     };
     const resize = new ResizeObserver(measure);
     resize.observe(controller); resize.observe(range); resize.observe(track);
