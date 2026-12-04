@@ -71,6 +71,9 @@ if (template) {
       media-controller {
         position: relative;
         --base: 18px;
+        --player-glass-filter: blur(18px) saturate(125%);
+        --player-glass-surface: color-mix(in srgb, var(--background1) 54%, transparent);
+        --player-glass-menu: color-mix(in srgb, var(--background1) 72%, transparent);
         overflow: hidden;
 
         --media-control-hover-background: color-mix(in srgb, var(--borderWhite) 10%, transparent);
@@ -176,7 +179,9 @@ if (template) {
         align-items: center;
         justify-content: center;
         gap: calc(0.1 * var(--base));
-        background-color: color-mix(in srgb, var(--background1) 50%, transparent);
+        background-color: var(--player-glass-surface);
+        -webkit-backdrop-filter: var(--player-glass-filter);
+        backdrop-filter: var(--player-glass-filter);
         border-radius: 9999px;
         border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
         margin-bottom: calc(1.5 * var(--base));
@@ -320,7 +325,9 @@ if (template) {
     font-family: var(--font-outfit), Arial, sans-serif;
           padding: calc(0.75 * var(--base));
           border-radius:  calc(0.75 * var(--base));
-          background-color: color-mix(in srgb, var(--background1) 72%, transparent);
+          background-color: var(--player-glass-menu);
+          -webkit-backdrop-filter: var(--player-glass-filter);
+          backdrop-filter: var(--player-glass-filter);
           will-change: transform, opacity, height;
           border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
           font-size: calc(0.8 * var(--base));
@@ -440,7 +447,8 @@ if (template) {
             background: var(--preview-card-background);
             border: 1px solid var(--preview-card-border);
             border-radius: calc(0.8 * var(--base));
-            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: var(--player-glass-filter);
+            backdrop-filter: var(--player-glass-filter);
           }
 
           .preview-card media-preview-thumbnail {
@@ -506,7 +514,9 @@ if (template) {
           --media-menu-transform-in: translateY(0) scale(1);
           --media-menu-transform-out: translateY(15px) scale(1);
           padding-block: calc(0.15 * var(--base));
-          background-color: color-mix(in srgb, var(--background1) 94%, transparent);
+          background-color: var(--player-glass-menu);
+          -webkit-backdrop-filter: var(--player-glass-filter);
+          backdrop-filter: var(--player-glass-filter);
           will-change: transform, opacity, height;
           border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
           margin-right: 18px;
@@ -995,10 +1005,19 @@ if (template) {
                 display: flex;
                 align-items: center;
                 gap: calc(0.1 * var(--base));
-                background-color: color-mix(in srgb, var(--background1) 50%, transparent);
+                background-color: var(--player-glass-surface);
+                -webkit-backdrop-filter: var(--player-glass-filter);
+                backdrop-filter: var(--player-glass-filter);
                 border-radius: 9999px;
                 border: 1px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
                 padding: calc(0.2 * var(--base));
+              }
+              @media (prefers-reduced-motion: no-preference) {
+                .player-button-group { transition: background-color .2s ease-out, border-color .2s ease-out; }
+              }
+              .player-button-group:is(:hover, :focus-within) {
+                background-color: var(--player-glass-menu);
+                border-color: color-mix(in srgb, var(--borderWhite) 24%, transparent);
               }
 
               .player-button-group.play {

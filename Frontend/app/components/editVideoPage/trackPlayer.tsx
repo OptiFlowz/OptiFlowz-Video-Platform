@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import MuxVideo from "@mux/mux-video/react";
 import type MuxVideoElement from "@mux/mux-video";
 import { AudioPlayerControls } from "./audioPlayerControls";
@@ -50,7 +50,8 @@ export default function TrackPlayer({ src, name, duration, onPlay }: {
     </AudioPlayerControls>
     <button type="button" className={styles.download} onClick={download} disabled={percent !== null}
       aria-label={downloadLabel} title={downloadLabel} aria-busy={percent !== null}>
-      {percent === null ? DownloadSVG : <span aria-hidden="true" className="uploadSpinner tiny" />}
+      {percent === null ? DownloadSVG : <span aria-hidden="true" className={styles.downloadProgress}
+        style={{ "--download-progress": percent + "%" } as CSSProperties}><span>{percent}%</span></span>}
     </button>
     {playbackFailed && <small role="alert" className={styles.error}>{t("videoPlaybackUnavailable")}</small>}
     {failed && <small role="alert" className={styles.error}>{t("liveOperationFailed")}</small>}

@@ -181,7 +181,10 @@ test("downloading a muxed HLS track produces a standalone audio-only M4A", async
   const { exportAudioTrack } = load("app/components/editVideoPage/downloadAudioTrack.ts", { mediabunny: await import("mediabunny") });
   const url = "http://127.0.0.1:" + server.address().port + "/track.m3u8";
   await assert.rejects(exportAudioTrack(url, AbortSignal.abort(), () => {}), { name: "AbortError" });
-  const blob = await exportAudioTrack(url, new AbortController().signal, () => {});
+  const progress = [];
+  const blob = await exportAudioTrack(url, new AbortController().signal, percent => progress.push(percent));
+  assert.ok(progress.every(percent => Number.isInteger(percent) && percent >= 0 && percent <= 100));
+  assert.equal(progress.at(-1), 100);
   assert.equal(blob.type, "audio/mp4");
   fs.writeFileSync(path.join(tmp, "saved.m4a"), Buffer.from(await blob.arrayBuffer()));
   const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries",

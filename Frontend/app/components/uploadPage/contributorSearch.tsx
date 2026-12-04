@@ -2,12 +2,11 @@ import { useI18n } from "~/i18n";
 import { useId, useState, useRef, useEffect, useLayoutEffect, memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { VideoSectionHeading } from "../shared/videoSectionHeading";
-import { AddSVG, PeopleSVG } from "~/constants";
-import { CreateContributorDialog } from "../speakersChairsPage/createContributorDialog";
+import { PeopleSVG } from "~/constants";
 import { fetchFn } from "~/API";
 import { getToken } from "~/auth/session";
 
-interface Contributor {
+export interface Contributor {
   id: string;
   name: string;
   image_url?: string;
@@ -19,7 +18,6 @@ interface ContributorSearchProps {
   onAdd: (contributor: Contributor) => void;
   onRemove: (id: string) => void;
   placeholder?: string;
-  allowCreate?: boolean;
 }
 
 function ContributorSearch({
@@ -28,12 +26,9 @@ function ContributorSearch({
   onAdd,
   onRemove,
   placeholder,
-  allowCreate = false,
 }: ContributorSearchProps) {
   const { t } = useI18n();
   const inputId = useId();
-  const [creating, setCreating] = useState(false);
-  const createButton = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -96,17 +91,7 @@ function ContributorSearch({
 
   return (
     <div className="formGroup" ref={containerRef}>
-      <div className="contributorFieldHeading">
-        <VideoSectionHeading as="label" htmlFor={inputId} icon={PeopleSVG}>{label}</VideoSectionHeading>
-        {allowCreate && <button ref={createButton} type="button" className="saveCaptionsBtn"
-          aria-label={`${t("personAdd")} · ${label}`} aria-haspopup="dialog" disabled={!token}
-          onClick={() => { setIsOpen(false); setCreating(true); }}>
-          {AddSVG} {t("personAdd")}
-        </button>}
-      </div>
-      {allowCreate && <CreateContributorDialog open={creating} token={token}
-        onClose={() => { setCreating(false); createButton.current?.focus(); }}
-        onCreated={person => handleSelect({ id: person.id, name: person.name, image_url: person.image_url ?? undefined })} />}
+      <VideoSectionHeading as="label" htmlFor={inputId} icon={PeopleSVG}>{label}</VideoSectionHeading>
       <div className="contributorSearchContainer">
         <div className="selectedContributors">
           {selectedContributors.map((contributor) => (

@@ -25,8 +25,9 @@ import {
   useMemo,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AISVG, UploadSVG, PostImageSVG, DescriptionSVG, PeopleSVG, TranscriptSVG } from "~/constants";
+import { AISVG, UploadSVG, PostImageSVG, DescriptionSVG, TranscriptSVG } from "~/constants";
 import { env } from "~/env";
+import { ContributorsHeading } from "../shared/contributorsHeading";
 import ContributorSearch from "~/components/uploadPage/contributorSearch";
 import { fetchFn, fetchApiResponse } from "~/API";
 import { getToken } from "~/functions";
@@ -1600,11 +1601,12 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                 aria-labelledby="video-editor-tab-contributors" hidden={activeTab !== "contributors"}>
                 {/* Contributors Section */}
                 <section className="editSection">
-                  <VideoSectionHeading icon={PeopleSVG}>{t("contributors")}</VideoSectionHeading>
+                  <ContributorsHeading allowCreate={can(P.peopleManage)} token={token}
+                    onAddSpeaker={person => handleContributorAdd({ new: person })}
+                    onAddChair={person => handleContributorAdd({ type: true, new: person })} />
 
                   <div className="formGroup">
                     <ContributorSearch
-                      allowCreate={can(P.peopleManage)}
                       label={t("speakersTitle")}
                       selectedContributors={speakers}
                       onAdd={(contributor) =>
@@ -1615,7 +1617,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                     />
 
                     <ContributorSearch
-                      allowCreate={can(P.peopleManage)}
                       label={t("chairsTitle")}
                       selectedContributors={chairs}
                       onAdd={(contributor) =>

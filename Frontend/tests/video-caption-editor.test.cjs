@@ -325,14 +325,18 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   const contributors = panel("contributors");
   const contributorSave = contributors.querySelector(".captionsButtonGroup .saveCaptionsBtn");
   for (const [role, firstName] of [["speakersTitle", "Ada"], ["chairsTitle", "Grace"]]) {
-    const button = contributors.querySelector(`button[aria-label="personAdd · ${role}"]`);
+    const triggers = contributors.querySelectorAll(".contributorFieldHeading button");
+    assert.equal(triggers.length, 1);
+    const button = triggers[0];
     await click(button);
     const form = document.querySelector('[role="dialog"] form');
+    assert.equal(form.querySelector('input[value="speaker"]').checked, true);
+    if (role === "chairsTitle") await click(form.querySelector('input[value="chair"]'));
     await change(form.querySelector('[placeholder="firstName"]'), firstName);
     await change(form.querySelector('[placeholder="lastName"]'), "Example");
     await click(form.querySelector('[type="submit"]'));
     assert.deepEqual(requests.pop(), { name: firstName + " Example", description: "" });
-    assert.match(button.closest(".formGroup").querySelector(".contributorChip").textContent, new RegExp(firstName));
+    assert.match(contributors.querySelectorAll(".contributorSearchContainer")[role === "chairsTitle" ? 1 : 0].querySelector(".contributorChip").textContent, new RegExp(firstName));
     await React.act(() => new Promise(resolve => setTimeout(resolve, 220)));
   }
   assert.equal(contributorSave.disabled, false);

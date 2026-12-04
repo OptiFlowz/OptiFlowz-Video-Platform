@@ -74,6 +74,15 @@
 :is(.download, .editTrack) svg { width: 1.1rem; height: 1.1rem; }
 .panel :is(.download, .editTrack):hover:enabled { color: var(--accentBlue3); }
 .panel :is(.download, .editTrack):focus-visible { outline: 2px solid var(--accentBlue3); outline-offset: 2px; }
+.downloadProgress {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: conic-gradient(var(--accentBlue3) var(--download-progress), var(--border1) 0);
+}
+.downloadProgress > span {
+  display: grid; place-items: center; width: calc(100% - 5px); height: calc(100% - 5px);
+  border-radius: inherit; background: var(--background1); color: var(--text1);
+  font-size: .65rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
 .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .heading .add { display: inline-flex; align-items: center; gap: .4rem; }
 .add svg { width: 1rem; height: 1rem; }

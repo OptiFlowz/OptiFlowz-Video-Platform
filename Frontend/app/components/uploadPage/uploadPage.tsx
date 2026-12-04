@@ -23,8 +23,9 @@ import {
   useMemo,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AISVG, CloseSVG, UploadSVG, PostImageSVG, EditSVG, DescriptionSVG, BookmarkSVG, PeopleSVG, TranscriptSVG } from "~/constants";
+import { AISVG, CloseSVG, UploadSVG, PostImageSVG, EditSVG, DescriptionSVG, BookmarkSVG, TranscriptSVG } from "~/constants";
 import { env } from "~/env";
+import { ContributorsHeading } from "../shared/contributorsHeading";
 import ContributorSearch from "./contributorSearch";
 import { fetchFn, fetchApiResponse } from "~/API";
 import { getToken } from "~/functions";
@@ -1660,9 +1661,10 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                     onAdd={addChapter} onEdit={updateChapter} onRemove={removeChapter} onSave={handleSaveChapters} />
 
                   <div className="formGroup editSection">
-                    <VideoSectionHeading icon={PeopleSVG}>{t("contributors")}</VideoSectionHeading>
+                    <ContributorsHeading allowCreate={can(P.peopleManage)} token={token}
+                      onAddSpeaker={person => handleContributorAdd({ new: person })}
+                      onAddChair={person => handleContributorAdd({ type: true, new: person })} />
                     <ContributorSearch
-                      allowCreate={can(P.peopleManage)}
                       label={t("speakersTitle")}
                       selectedContributors={speakers}
                       onAdd={(contributor) =>
@@ -1673,7 +1675,6 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                     />
 
                     <ContributorSearch
-                      allowCreate={can(P.peopleManage)}
                       label={t("chairsTitle")}
                       selectedContributors={chairs}
                       onAdd={(contributor) =>

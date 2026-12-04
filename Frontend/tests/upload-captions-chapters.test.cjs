@@ -122,13 +122,17 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
   assert.deepEqual(saved.at(-1), {chapters: [{title: "Generated chapter", startTime: 1}]});
 
   for (const [role, name] of [["speakersTitle", "Ada"], ["chairsTitle", "Grace"]]) {
-    const add = document.querySelector(`button[aria-label="personAdd · ${role}"]`);
+    const triggers = document.querySelectorAll(".contributorFieldHeading button");
+    assert.equal(triggers.length, 1);
+    const add = triggers[0];
     await click(add);
     const form = document.querySelector('[role="dialog"] form');
+    assert.equal(form.querySelector('input[value="speaker"]').checked, true);
+    if (role === "chairsTitle") await click(form.querySelector('input[value="chair"]'));
     await change(form.querySelector('[placeholder="firstName"]'), name);
     await change(form.querySelector('[placeholder="lastName"]'), "Example");
     await click(form.querySelector('[type="submit"]'));
-    assert.match(add.closest(".formGroup").querySelector(".contributorChip").textContent, new RegExp(name));
+    assert.match(document.querySelectorAll(".contributorSearchContainer")[role === "chairsTitle" ? 1 : 0].querySelector(".contributorChip").textContent, new RegExp(name));
     await React.act(() => new Promise(resolve => setTimeout(resolve, 220)));
   }
   await click(document.querySelector(".contributorFieldHeading").closest(".editSection").querySelector(".captionsButtonGroup button"));

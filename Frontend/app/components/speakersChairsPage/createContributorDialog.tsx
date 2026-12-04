@@ -1,16 +1,17 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CreatePersonPopup, { type CreatePersonPayload } from "./createPersonPopup";
 import { createPerson, updatePerson, uploadPersonImage, type PeopleApiPerson } from "./peopleApi";
 
 type Props = {
+  children?: ReactNode;
   open: boolean;
   token?: string | null;
   onClose: () => void;
   onCreated?: (person: PeopleApiPerson) => void;
 };
 
-export function CreateContributorDialog({ open, token, onClose, onCreated }: Props) {
+export function CreateContributorDialog({ open, token, onClose, onCreated, children }: Props) {
   const client = useQueryClient();
   // Keep the created record if the separate image upload needs to be retried.
   const pending = useRef<PeopleApiPerson | null>(null);
@@ -38,5 +39,5 @@ export function CreateContributorDialog({ open, token, onClose, onCreated }: Pro
     onCreated?.(person);
     close();
   };
-  return <CreatePersonPopup open={open} onClose={close} onSubmit={submit} />;
+  return <CreatePersonPopup open={open} onClose={close} onSubmit={submit}>{children}</CreatePersonPopup>;
 }

@@ -14,6 +14,7 @@ export type CreatePersonPayload = {
 };
 
 type Props = {
+  children?: React.ReactNode;
   open: boolean;
   onClose: () => void;
   onSubmit: (payload: CreatePersonPayload) => Promise<void>;
@@ -36,6 +37,7 @@ function revokePreviewUrl(url: string | null) {
 }
 
 function CreatePersonPopup({
+  children,
   open,
   onClose,
   onSubmit,
@@ -257,6 +259,8 @@ function CreatePersonPopup({
               onChange={handlePictureChange}
             />
           </span>
+
+          {children && <fieldset disabled={isSubmitting} className="accessChoices">{children}</fieldset>}
 
           <div className="grid grid-cols-2 gap-4 max-[640px]:grid-cols-1">
             <label className="flex flex-col gap-2">
