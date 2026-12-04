@@ -86,7 +86,7 @@ export function EditorHeader({ kind, id, resourceTitle, heading, children, disab
         {canDelete && (
           <button
             type="button"
-            className={styles.deleteButton}
+            className={`editorAction ${styles.deleteButton}`}
             onClick={handleDelete}
             disabled={disabled || isDeleting || dialogProps.open}
             title={disabled ? disabledReason : undefined}

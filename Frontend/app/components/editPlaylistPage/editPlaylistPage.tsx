@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CloseSVG, UploadSVG } from "~/constants";
+import { PlaylistSVG, PlaySVG, CloseSVG, UploadSVG } from "~/constants";
 import { fetchFn } from "~/API";
 import { getToken } from "~/functions";
 import type {
@@ -503,9 +503,10 @@ function EditPlaylistPage() {
           <p className="mt-1 mb-3 links">{t("playlistMissingId")}</p>
           <button
             type="button"
-            className="cancelBtn mt-4"
+            className="cancelBtn mt-4 editorAction"
             onClick={() => navigate("/my-playlists")}
           >
+            {PlaylistSVG}
             {t("navMyPlaylists")}
           </button>
         </div>
@@ -522,9 +523,10 @@ function EditPlaylistPage() {
           <p className="mt-1 mb-3 links">{t("playlistLoadFailed")}</p>
           <button
             type="button"
-            className="cancelBtn mt-4"
+            className="cancelBtn mt-4 editorAction"
             onClick={() => navigate("/my-playlists")}
           >
+            {PlaylistSVG}
             {t("navMyPlaylists")}
           </button>
         </div>
@@ -560,8 +562,8 @@ function EditPlaylistPage() {
         )}
 
         {isLoading ? (
-          <div className="loadingContainer">
-            <div className="uploadSpinner" />
+          <div key="editor-loading" className="loadingContainer" role="status">
+            <span className="uploadSpinner" aria-hidden="true" />
             <p>{t("playlistLoading")}</p>
           </div>
         ) : (
@@ -798,15 +800,17 @@ function EditPlaylistPage() {
           </div>
         )}
 
-        <section className="bottomBtns">
+        <section className="editorActionRow">
           <button
             type="button"
-            className="cancelBtn"
+            className="cancelBtn editorAction"
             onClick={() => navigate("/my-playlists")}
           >
+            {PlaylistSVG}
             {t("navMyPlaylists")}
           </button>
-          <Link to={`/playlist/${playlistId}`} className="uploadBtn">
+          <Link to={`/playlist/${playlistId}`} className="uploadBtn editorAction">
+            <span aria-hidden="true">{PlaySVG}</span>
             {t("adminOpenPlaylist")}
           </Link>
         </section>

@@ -3,7 +3,7 @@
 main.uploadMain {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
+  gap: 0;
   padding-top: 73px;
   position: relative;
 }
@@ -11,9 +11,47 @@ main.uploadMain .uploadSide{
   flex: 1 1 0%;
   min-width: 0;
   width: 100%;
-  padding-inline: clamp(10px, 4vw, 66px);
-  padding-block: 30px 80px;
+  /* Match the content and heading insets on My Videos. */
+  padding: 2.35rem 1.25rem 1rem 1rem;
 }
+
+@media (max-width: 768px) {
+  main.uploadMain { padding-top: 83px; }
+  main.uploadMain .uploadSide { padding: 0 0 1rem; }
+}
+
+/* Primary actions share the same touch target for buttons and links. */
+.uploadMain .editorAction {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.editorAction svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.editorAction svg path[fill]:not([fill="none"]) { fill: currentColor; }
+.editorAction svg path[stroke]:not([stroke="none"]) { stroke: currentColor; }
+
+.editorActionRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.editorActionRow > .editorAction { margin: 0; }
 
 main.uploadMain h1 {
   font-size: 2rem;

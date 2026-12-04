@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchFn } from "~/API";
+import { UploadSVG } from "~/constants";
 import { useI18n } from "~/i18n";
 import PostDialog from "../posts/PostDialog";
 import { VideoFilePicker } from "../uploadPage/videoFilePicker";
@@ -126,7 +127,7 @@ export function ReplaceVideoFile({ videoId, title, token, onCompleted }: {
   </div>;
   return <>
     {!open && processingNotice}
-    <button type="button" className="cancelBtn" disabled={processing || !token}
+    <button type="button" className="cancelBtn editorAction" disabled={processing || !token}
       onClick={() => {
         setFile(null);
         setRecording(false);
@@ -136,6 +137,7 @@ export function ReplaceVideoFile({ videoId, title, token, onCompleted }: {
         setFeedback("");
         setOpen(true);
       }}>
+      <span aria-hidden="true">{UploadSVG}</span>
       {t("replaceVideoFile")}
     </button>
     {!open && !processing && feedback && <p role="status" className={styles.hint}>{feedback}</p>}

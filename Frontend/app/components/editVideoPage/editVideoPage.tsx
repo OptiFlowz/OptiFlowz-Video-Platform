@@ -25,7 +25,7 @@ import {
   useMemo,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AISVG, UploadSVG, PostImageSVG, DescriptionSVG, TranscriptSVG } from "~/constants";
+import { ChannelMenuSVG, PlaySVG, AISVG, UploadSVG, PostImageSVG, DescriptionSVG, TranscriptSVG } from "~/constants";
 import { env } from "~/env";
 import { ContributorsHeading } from "../shared/contributorsHeading";
 import ContributorSearch from "~/components/uploadPage/contributorSearch";
@@ -1213,9 +1213,10 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
           </div>
           <button
             type="button"
-            className="cancelBtn mt-4"
+            className="cancelBtn mt-4 editorAction"
             onClick={() => navigate("/my-videos")}
           >
+            {ChannelMenuSVG}
             {t("navMyVideos")}
           </button>
         </div>
@@ -1235,9 +1236,10 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
           </div>
           <button
             type="button"
-            className="cancelBtn mt-4"
+            className="cancelBtn mt-4 editorAction"
             onClick={() => navigate("/my-videos")}
           >
+            {ChannelMenuSVG}
             {t("navMyVideos")}
           </button>
         </div>
@@ -1279,8 +1281,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         )}
 
         {isVideoLoading ? (
-          <div className="loadingContainer">
-            <div className="uploadSpinner" />
+          <div key="editor-loading" className="loadingContainer" role="status">
+            <span className="uploadSpinner" aria-hidden="true" />
             <p>{t("videoLoadingData")}</p>
           </div>
         ) : (
@@ -1857,15 +1859,17 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         )}
 
         {/* Navigation Buttons */}
-        <section className="bottomBtns">
+        <section className="editorActionRow">
           <button
             type="button"
-            className="cancelBtn"
+            className="cancelBtn editorAction"
             onClick={() => navigate("/my-videos")}
           >
+            {ChannelMenuSVG}
             {t("navMyVideos")}
           </button>
-          <Link to={`/video/${videoId}`} className="uploadBtn">
+          <Link to={`/video/${videoId}`} className="uploadBtn editorAction">
+            <span aria-hidden="true">{PlaySVG}</span>
             {t("editorWatchVideo")}
           </Link>
         </section>
