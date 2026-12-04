@@ -192,3 +192,112 @@ test("downloading a muxed HLS track produces a standalone audio-only M4A", async
   assert.deepEqual(streams.map(s => s.codec_type), ["audio"]);
   assert.ok(Number(streams[0].duration) >= 1 && Number(streams[0].duration) < 1.1);
 });
+
+test("audio export picks audio-only or lowest-bandwidth variant and fetches segments in parallel", async t => {
+  const { spawnSync, execFileSync } = require("node:child_process");
+  if (spawnSync("ffmpeg", ["-version"]).status !== 0 || spawnSync("ffprobe", ["-version"]).status !== 0) {
+    return t.skip("requires ffmpeg and ffprobe");
+  }
+  const tmp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "optiflowz-audio-fast-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  // Generate 6s multi-segment muxed low-bitrate TS (6 x 1s segments)
+  execFileSync("ffmpeg", [
+    "-loglevel", "error",
+    "-f", "lavfi", "-i", "color=s=32x32:r=10:d=6",
+    "-f", "lavfi", "-i", "sine=duration=6",
+    "-c:v", "libx264", "-g", "10", "-c:a", "aac",
+    "-hls_time", "1", "-hls_playlist_type", "vod",
+    "-hls_segment_filename", "low_%03d.ts",
+    "-f", "hls", "low.m3u8",
+  ], { cwd: tmp });
+
+  // Generate 3s fMP4 audio-only HLS (#EXT-X-MAP + .m4s segments)
+  execFileSync("ffmpeg", [
+    "-loglevel", "error",
+    "-f", "lavfi", "-i", "sine=duration=3",
+    "-c:a", "aac",
+    "-hls_time", "1", "-hls_playlist_type", "vod",
+    "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "audio_init.mp4",
+    "-hls_segment_filename", "audio_%03d.m4s",
+    "-f", "hls", "audio_only.m3u8",
+  ], { cwd: tmp });
+
+  // Master playlist with muxed variants only (high 1080p vs low 270p)
+  fs.writeFileSync(path.join(tmp, "master_muxed.m3u8"), [
+    "#EXTM3U",
+    "#EXT-X-VERSION:3",
+    '#EXT-X-STREAM-INF:BANDWIDTH=6000000,AVERAGE-BANDWIDTH=5500000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"',
+    "high_forbidden.m3u8",
+    '#EXT-X-STREAM-INF:BANDWIDTH=450000,AVERAGE-BANDWIDTH=400000,RESOLUTION=480x270,CODECS="avc1.42c01e,mp4a.40.2"',
+    "low.m3u8",
+  ].join("\n"));
+
+  // Master playlist with dedicated audio-only EXT-X-MEDIA rendition
+  fs.writeFileSync(path.join(tmp, "master_demuxed.m3u8"), [
+    "#EXTM3U",
+    "#EXT-X-VERSION:6",
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="audio_only.m3u8"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",AUDIO="aud"',
+    "video_forbidden.m3u8",
+  ].join("\n"));
+
+  const requested = [];
+  let inFlightSegments = 0;
+  let maxInFlightSegments = 0;
+  const server = require("node:http").createServer((req, res) => {
+    const name = path.basename(new URL(req.url, "http://localhost").pathname);
+    requested.push(name);
+    const file = path.join(tmp, name);
+    if (!fs.existsSync(file)) return res.writeHead(404).end();
+    const isSegment = name.endsWith(".ts") || name.endsWith(".m4s");
+    if (isSegment) {
+      inFlightSegments++;
+      maxInFlightSegments = Math.max(maxInFlightSegments, inFlightSegments);
+    }
+    const data = fs.readFileSync(file);
+    setTimeout(() => {
+      if (isSegment) inFlightSegments--;
+      if (!res.writableEnded) res.end(data);
+    }, isSegment ? 40 : 0);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+
+  const base = "http://127.0.0.1:" + server.address().port + "/";
+  const { exportAudioTrack } = load("app/components/editVideoPage/downloadAudioTrack.ts", { mediabunny: await import("mediabunny") });
+
+  // 1. Muxed master playlist: must pick low.m3u8 (never high_forbidden.m3u8) and fetch segments concurrently
+  const muxedProgress = [];
+  const muxedBlob = await exportAudioTrack(base + "master_muxed.m3u8", new AbortController().signal, p => muxedProgress.push(p));
+  assert.ok(!requested.includes("high_forbidden.m3u8"), "should not fetch high-bitrate variant");
+  assert.ok(requested.includes("low.m3u8"), "should fetch lowest-bandwidth variant");
+  assert.ok(maxInFlightSegments >= 4, `expected parallel segment fetches, saw max ${maxInFlightSegments}`);
+  assert.equal(muxedProgress.at(-1), 100);
+  for (let i = 1; i < muxedProgress.length; i++) {
+    assert.ok(muxedProgress[i] > muxedProgress[i - 1], "progress should be strictly increasing");
+  }
+  fs.writeFileSync(path.join(tmp, "muxed_out.m4a"), Buffer.from(await muxedBlob.arrayBuffer()));
+  const muxedProbe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries",
+    "stream=codec_type,duration", "-of", "json", "muxed_out.m4a"], { cwd: tmp }));
+  assert.deepEqual(muxedProbe.streams.map(s => s.codec_type), ["audio"]);
+  assert.ok(Number(muxedProbe.streams[0].duration) >= 5.8 && Number(muxedProbe.streams[0].duration) < 6.3);
+
+  // 2. Demuxed master playlist with fMP4 audio-only rendition: must never fetch video_forbidden.m3u8
+  requested.length = 0;
+  const demuxedBlob = await exportAudioTrack(base + "master_demuxed.m3u8", new AbortController().signal, () => {});
+  assert.ok(!requested.includes("video_forbidden.m3u8"), "should not fetch video variant when audio rendition exists");
+  assert.ok(requested.includes("audio_only.m3u8"));
+  assert.ok(requested.includes("audio_init.mp4"));
+  fs.writeFileSync(path.join(tmp, "demuxed_out.m4a"), Buffer.from(await demuxedBlob.arrayBuffer()));
+  const demuxedProbe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries",
+    "stream=codec_type,duration", "-of", "json", "demuxed_out.m4a"], { cwd: tmp }));
+  assert.deepEqual(demuxedProbe.streams.map(s => s.codec_type), ["audio"]);
+  assert.ok(Number(demuxedProbe.streams[0].duration) >= 2.8 && Number(demuxedProbe.streams[0].duration) < 3.3);
+
+  // 3. Mid-flight abort cleanly cancels in-flight downloads
+  const controller = new AbortController();
+  const abortTimer = setTimeout(() => controller.abort(), 15);
+  t.after(() => clearTimeout(abortTimer));
+  await assert.rejects(exportAudioTrack(base + "master_muxed.m3u8", controller.signal, () => {}), { name: "AbortError" });
+});
