@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '~/i18n';
 import { getToken } from '~/functions';
@@ -11,11 +11,11 @@ import type { OwnershipFilter } from './resourceFilter';
 import { Field, Select, Notice, LoadState, useAction, styles } from './shared';
 import { allCertificateTemplates, certificateRequest, emptyTemplate, previewCertificate, templateInput, type CertificateTemplate, type CertificateTemplateInput } from './certificateApi';
 
-import CodeEditor from '../cssColorEditor/CssColorEditor';
 import { certificateHtmlDocument, certificatePaper } from './certificatePreview';
 import { certificateQrImages } from './certificateQrStyles';
-import QrStyler from './QrStyler';
 import CertificatePreviewLoading from './CertificatePreviewLoading';
+const CodeEditor = lazy(() => import('../cssColorEditor/CssColorEditor'));
+const QrStyler = lazy(() => import('./QrStyler'));
 
 type Props = { ownership?: string; onOwnershipChange?: (scope: OwnershipFilter) => void; id: string | null; onEdit: (id?: string) => void; onSaved: (id: string) => void; onDirty: (dirty: boolean) => void; onBusy: (busy: boolean) => void };
 const placeholders = ['user.full_name', 'quiz.title', 'result.score_percentage', 'result.earned_points', 'result.max_points', 'certificate.number', 'certificate.issued_at', 'certificate.qr_code_data_uri']
@@ -126,15 +126,15 @@ export function TemplateForm({ id, initial, onEdit, onSaved, onDirty, onBusy }: 
             <Field label={t('quizCertificateFormat')}><Select disabled={readOnly || action.busy} label={t('quizCertificateFormat')} value={form.page_format} values={['A4', 'Letter'].map(value => ({ value, label: value }))} onChange={value => change({ page_format: value as CertificateTemplateInput['page_format'] })} /></Field>
             <Field label={t('quizCertificateOrientation')}><Select disabled={readOnly || action.busy} label={t('quizCertificateOrientation')} value={form.orientation} values={[{ value: 'landscape', label: t('quizCertificateLandscape') }, { value: 'portrait', label: t('quizCertificatePortrait') }]} onChange={value => change({ orientation: value as CertificateTemplateInput['orientation'] })} /></Field>
           </div>
-          <Field label={t('quizCertificateHTML')}><CodeEditor language="html" label={t('quizCertificateHTML')} disabled={readOnly || action.busy} value={form.html_template} onChange={html_template => change({ html_template })} /></Field>
-          <Field label={t('quizCertificateCSS')}><CodeEditor label={t('quizCertificateCSS')} disabled={readOnly || action.busy} value={form.css_template} onChange={css_template => change({ css_template })} /></Field>
+          <Field label={t('quizCertificateHTML')}><Suspense fallback={<textarea aria-label={t('quizCertificateHTML')} readOnly value={form.html_template} />}><CodeEditor language="html" label={t('quizCertificateHTML')} disabled={readOnly || action.busy} value={form.html_template} onChange={html_template => change({ html_template })} /></Suspense></Field>
+          <Field label={t('quizCertificateCSS')}><Suspense fallback={<textarea aria-label={t('quizCertificateCSS')} readOnly value={form.css_template} />}><CodeEditor label={t('quizCertificateCSS')} disabled={readOnly || action.busy} value={form.css_template} onChange={css_template => change({ css_template })} /></Suspense></Field>
         </fieldset>
         <details className={styles.certificatePlaceholderHelp}><summary>{t('quizCertificatePlaceholders')}</summary><ul>{placeholders.map(value => <li key={value}><code>{value}</code><button type="button" className={styles.certificateFieldCopy} title={t(copiedField === value ? 'liveCopied' : 'copy')} aria-label={`${t(copiedField === value ? 'liveCopied' : 'copy')}: ${value}`} onClick={() => void copyField(value)}>{copiedField === value ? CheckSVG : CopySVG}</button></li>)}</ul></details>
         {!readOnly && <div className={styles.actions}><button type="submit" className={`${styles.button} ${styles.primary} ${styles.savePrimary}`} disabled={action.busy || !valid || (id !== 'new' && !dirty)}>{t(action.busy ? 'saving' : 'saveChanges')}</button></div>}
       </form>
       <div className={styles.certificatePreviewColumn}>
         <CertificatePreview id={id} revision={revision} dirty={dirty} template={form} savedTemplate={JSON.parse(baseline)} />
-        <QrStyler />
+        <Suspense fallback={null}><QrStyler /></Suspense>
       </div>
     </div>
     <ConfirmDialog {...dialogProps} />

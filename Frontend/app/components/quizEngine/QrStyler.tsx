@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, useId, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useId, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '~/i18n';
 import { CopySVG, CheckSVG, IconChevron } from '~/constants';
 import ColorPicker from '../cssColorEditor/ColorPicker';
 import { hexColor } from '../cssColorEditor/colors';
-import CodeEditor from '../cssColorEditor/CssColorEditor';
+const CodeEditor = lazy(() => import('../cssColorEditor/CssColorEditor'));
 import { styles, Field, Select } from './shared';
 import { certificateQrImages } from './certificateQrStyles';
 import { qrShapeSample } from './qrShapeSample';
@@ -121,7 +121,7 @@ export default function QrStyler() {
       </div>
       <div className={styles.qrSource}>
         <div className={styles.qrCodeHeading}><span>HTML</span><button type="button" className={styles.qrCopy} title={t(copied ? 'liveCopied' : 'copy')} aria-label={t(copied ? 'liveCopied' : 'copy')} disabled={!parsed.value || preview.code !== code || !!preview.error} onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true); } catch { setCopyError(t('quizError')); } }}>{copied ? CheckSVG : CopySVG}</button></div>
-        <CodeEditor language="html" label="QR HTML" value={code} onChange={setCode} />
+        <Suspense fallback={<textarea aria-label="QR HTML" readOnly value={code} />}><CodeEditor language="html" label="QR HTML" value={code} onChange={setCode} /></Suspense>
       </div>
       {error && <p role="alert" className={styles.qrError}>{error}</p>}
     </div>

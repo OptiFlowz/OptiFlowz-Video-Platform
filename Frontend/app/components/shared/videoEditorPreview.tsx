@@ -1,8 +1,8 @@
 import { chapterStartSeconds } from "./chapterTime";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import MuxPlayer from "@mux/mux-player-react";
 import type MuxPlayerElement from "@mux/mux-player";
+const MuxPlayer = lazy(() => import("@mux/mux-player-react"));
 import { useI18n } from "~/i18n";
 import { useVideoPlayback } from "../playback/useVideoPlayback";
 import { PlaybackFeedback } from "../playback/playbackFeedback";
@@ -117,32 +117,39 @@ export const VideoEditorPreview = ({
     <div className="videoPreviewContainer">
       <div className="videoPreviewWrapper">
         {isThemeReady ? (
-          <MuxPlayer
-            key={`${videoData?.id}:${revision}`}
-            startTime={position.current}
-            onTimeUpdate={() => {
-              if (playerRef.current) position.current = playerRef.current.currentTime;
-            }}
-            theme="optiflowz-theme"
-            themeProps={{ videotitlee: title, chapterLenght: chapters?.length || 0 }}
-            src={playback.data.stream_url}
-            autoPlay={false}
-            playsInline
-            volume={0.1}
-            ref={playerRef}
-            onLoadedMetadata={(event) => {
-              const player = event.currentTarget as MuxPlayerElement;
-              styleMuxPlayerCaptions(player);
-              onMediaChange?.(player.media?.nativeEl ?? null);
-              setMetadataLoaded(true);
-            }}
-            style={{
-              width: "100%",
-              aspectRatio: "16 / 9",
-              borderRadius: "8px",
-              overflow: "hidden",
-            }}
-          />
+          <Suspense fallback={
+            <div className="videoPreviewLoading">
+              <div className="uploadSpinner" />
+              <p>{t("loadingVideoPreview")}</p>
+            </div>
+          }>
+            <MuxPlayer
+              key={`${videoData?.id}:${revision}`}
+              startTime={position.current}
+              onTimeUpdate={() => {
+                if (playerRef.current) position.current = playerRef.current.currentTime;
+              }}
+              theme="optiflowz-theme"
+              themeProps={{ videotitlee: title, chapterLenght: chapters?.length || 0 }}
+              src={playback.data.stream_url}
+              autoPlay={false}
+              playsInline
+              volume={0.1}
+              ref={playerRef}
+              onLoadedMetadata={(event) => {
+                const player = event.currentTarget as MuxPlayerElement;
+                styleMuxPlayerCaptions(player);
+                onMediaChange?.(player.media?.nativeEl ?? null);
+                setMetadataLoaded(true);
+              }}
+              style={{
+                width: "100%",
+                aspectRatio: "16 / 9",
+                borderRadius: "8px",
+                overflow: "hidden",
+              }}
+            />
+          </Suspense>
         ) : (
           <div className="videoPreviewLoading">
             <div className="uploadSpinner" />

@@ -1,7 +1,7 @@
 'use client';
 import '~/styles/editor.css';
 import '~/styles/quiz.css';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '~/i18n';
@@ -18,14 +18,14 @@ import { all, engineKey, list, request } from './api';
 import { filterResourcePage, matchesOwnership, type OwnershipFilter } from './resourceFilter';
 import { resourcePaths, resourcePermission, typeLabels, type Resource, type Quiz, type Category, type Question } from './model';
 import { Select, Notice, LoadState, useAction, useAccess, useAll, styles } from './shared';
-import QuestionTransfer from './QuestionTransfer';
-import QuestionEditor from './QuestionEditor';
-import CategoryEditor from './CategoryEditor';
-import QuizEditor from './QuizEditor';
 import { canReadQuizResults } from './quizResultsModel';
 import QuizStatus from './QuizStatus';
-import CertificateTemplates from './CertificateTemplates';
 import EditorPopup, { EditorBusyContext, EditorBusyStatusContext } from './EditorPopup';
+const QuestionTransfer = lazy(() => import('./QuestionTransfer'));
+const QuestionEditor = lazy(() => import('./QuestionEditor'));
+const CategoryEditor = lazy(() => import('./CategoryEditor'));
+const QuizEditor = lazy(() => import('./QuizEditor'));
+const CertificateTemplates = lazy(() => import('./CertificateTemplates'));
 const questionIcons = { single_choice: SingleChoiceQuestionSVG, multiple_choice: MultipleChoiceQuestionSVG, matching: MatchingQuestionSVG };
 const names = { quizzes: 'navQuizzes', questions: 'qeBank', categories: 'qeCategories' };
 type Row = Partial<Quiz & Category & Question> & { id: string; user_id: string };
@@ -64,10 +64,10 @@ export default function QuizzesPage() {
         <button type="button" className={styles.editorBreadcrumbLink} disabled={busy} onClick={() => void navigate('certificates')}>{t('quizCertificateLibrary')}</button><span aria-hidden="true">/</span>
         <span>{t(editor === 'new' ? 'quizCertificateCreate' : 'quizCertificateEdit')}</span>
       </nav>
-      <CertificateTemplates ownership={params.get('scope') ?? 'mine'} onOwnershipChange={scope => setParams({ tab: 'certificates', scope })} id={editor} onDirty={setDirty} onBusy={setBusy} onEdit={id => void navigate('certificates', id)} onSaved={id => { setDirty(false); setParams({ tab: 'certificates', scope: params.get('scope') ?? 'mine', ...(id ? { edit: id } : {}) }); }} />
+      <Suspense fallback={null}><CertificateTemplates ownership={params.get('scope') ?? 'mine'} onOwnershipChange={scope => setParams({ tab: 'certificates', scope })} id={editor} onDirty={setDirty} onBusy={setBusy} onEdit={id => void navigate('certificates', id)} onSaved={id => { setDirty(false); setParams({ tab: 'certificates', scope: params.get('scope') ?? 'mine', ...(id ? { edit: id } : {}) }); }} /></Suspense>
     </> : editorPage ? <EditorBusyContext.Provider value={setBusy}><EditorBusyStatusContext.Provider value={busy}>
       <div className={styles.editorBreadcrumb}><button type="button" className={styles.editorBreadcrumbLink} disabled={busy} onClick={() => void navigate(resource)}>{t(names[resource])}</button><span aria-hidden="true">/</span><span>{popupTitle}</span></div>
-      {resource === 'categories' ? <CategoryEditor key={editor} id={editor!} presentation="page" onSaved={saved} onDirty={setDirty} onClose={() => void navigate('categories')} /> : <QuizEditor key={editor} id={editor!} section={params.get('section') ?? 'settings'} onSectionChange={section => void navigate('quizzes', editor!, section)} onSaved={saved} onDirty={setDirty} onClose={() => void navigate('quizzes')} />}
+      <Suspense fallback={null}>{resource === 'categories' ? <CategoryEditor key={editor} id={editor!} presentation="page" onSaved={saved} onDirty={setDirty} onClose={() => void navigate('categories')} /> : <QuizEditor key={editor} id={editor!} section={params.get('section') ?? 'settings'} onSectionChange={section => void navigate('quizzes', editor!, section)} onSaved={saved} onDirty={setDirty} onClose={() => void navigate('quizzes')} />}</Suspense>
     </EditorBusyStatusContext.Provider></EditorBusyContext.Provider> : <>
       <div className={`libraryHeader ${styles.resourceHeader}`}>
         <div className="libraryHeading"><h1>{t(certificatesTab ? 'quizCertificateLibrary' : names[resource])}</h1><p>{t(certificatesTab ? 'quizCertificateLibraryHelp' : 'qeIntro')}</p></div>
@@ -77,10 +77,10 @@ export default function QuizzesPage() {
         </div>}
       </div>
       <ProfileTabs className={styles.resourceTabs} label={t('navQuizzes')}>{allowed.map(tab => <button type="button" role="tab" key={tab} disabled={busy} aria-selected={!certificatesTab && resource === tab} onClick={() => { if (certificatesTab || resource !== tab) void navigate(tab); }}>{t(names[tab])}</button>)}<button type="button" role="tab" disabled={busy} aria-selected={certificatesTab} onClick={() => { if (!certificatesTab) void navigate('certificates'); }}>{t('quizCertificateLibrary')}</button></ProfileTabs>
-      {certificatesTab ? <CertificateTemplates ownership={params.get('scope') ?? 'mine'} onOwnershipChange={scope => setParams({ tab: 'certificates', scope })} id={editor} onDirty={setDirty} onBusy={setBusy} onEdit={id => void navigate('certificates', id)} onSaved={id => { setDirty(false); setParams({ tab: 'certificates', scope: params.get('scope') ?? 'mine', ...(id ? { edit: id } : {}) }); }} /> : <>
+      {certificatesTab ? <Suspense fallback={null}><CertificateTemplates ownership={params.get('scope') ?? 'mine'} onOwnershipChange={scope => setParams({ tab: 'certificates', scope })} id={editor} onDirty={setDirty} onBusy={setBusy} onEdit={id => void navigate('certificates', id)} onSaved={id => { setDirty(false); setParams({ tab: 'certificates', scope: params.get('scope') ?? 'mine', ...(id ? { edit: id } : {}) }); }} /></Suspense> : <>
       <ResourceList headerTransfer={headerTransfer} onCloseTransfer={() => setHeaderTransfer(null)} key={`${resource}:${params.get('category') ?? ''}`} resource={resource} initialCategory={params.get('category') ?? ''} ownership={params.get('scope') ?? 'mine'} onOwnershipChange={scope => setParams({ tab: resource, scope })} onBrowseCategory={(category, ownerId) => void navigate('questions', undefined, undefined, category, ownerId === access.user?.id ? 'mine' : 'others')} onEdit={id => void navigate(resource, id)} onResults={id => void navigate('quizzes', id, 'results')} />
       <EditorPopup wide={resource === 'questions'} open={!!editor} title={popupTitle} onClose={() => void navigate(resource)}>
-        {editor && (resource === 'questions' ? <QuestionEditor key={editor} id={editor} onSaved={saved} onDirty={setDirty} onClose={() => void navigate(resource)} /> : <CategoryEditor key={editor} id={editor} onSaved={saved} onDirty={setDirty} />)}
+        {editor && <Suspense fallback={null}>{resource === 'questions' ? <QuestionEditor key={editor} id={editor} onSaved={saved} onDirty={setDirty} onClose={() => void navigate(resource)} /> : <CategoryEditor key={editor} id={editor} onSaved={saved} onDirty={setDirty} />}</Suspense>}
       </EditorPopup>
       </>}
     </>}
@@ -171,7 +171,7 @@ function ResourceList({ headerTransfer, onCloseTransfer, resource, onEdit, onRes
     </tbody></table></div>}
     <Pagination page={page} limit={limit} total={query.data?.pagination.total} totalPages={query.data?.pagination.totalPages} loading={query.isFetching} disabled={action.busy} label={t(names[resource])} onPageChange={setPage} onLimitChange={value => { setLimit(value); setPage(1); }} />
     </>}
-    {(transfer || headerTransfer) && <QuestionTransfer mode={(transfer || headerTransfer)!} selectedIds={selectedOwn} onClose={() => { setTransfer(null); onCloseTransfer(); }} />}
+    {(transfer || headerTransfer) && <Suspense fallback={null}><QuestionTransfer mode={(transfer || headerTransfer)!} selectedIds={selectedOwn} onClose={() => { setTransfer(null); onCloseTransfer(); }} /></Suspense>}
     <ConfirmDialog {...dialogProps} />
   </>;
 }
