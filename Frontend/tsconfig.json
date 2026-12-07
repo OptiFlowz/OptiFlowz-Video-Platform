@@ -40,11 +40,6 @@
   ],
   "exclude": [
     "node_modules",
-    "build",
-    ".react-router",
-    "app/routes.ts",
-    "app/routes/**/*",
-    "vite.config.ts",
-    "react-router.config.ts"
+    "build"
   ]
 }
