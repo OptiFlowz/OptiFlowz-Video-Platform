@@ -686,8 +686,9 @@ svg{
   width: 100vw;
   z-index: 1000;
   background-color: var(--background3);
-  transition: all .2 ease-in-out;
+  transition: opacity .2s ease-in-out;
   opacity: 0;
+  pointer-events: none;
 }
 .fetchLoader.show{
   opacity: 1;

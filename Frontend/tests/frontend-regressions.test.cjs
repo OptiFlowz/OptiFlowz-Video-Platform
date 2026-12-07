@@ -2102,3 +2102,87 @@ test('replacing a video requires confirmation before sending the selected file a
   assert.equal(completions, 1);
   assert.equal(container.querySelector('button').disabled, false);
 });
+
+test('PageLoader shows immediately on Link/useNavigate route transitions and settles when pathname updates', async t => {
+  const container = dom(t);
+  window.history.replaceState(null, '', '/my-videos');
+  let pathname = '/my-videos';
+  const pushed = [];
+  const NextLink = React.forwardRef(function FakeNextLink({ href, onNavigate, onClick, children, ...props }, ref) {
+    return React.createElement('a', {
+      ...props, ref, href,
+      onClick: event => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        let cancelled = false;
+        onNavigate?.({ preventDefault: () => { cancelled = true; } });
+        if (!cancelled) pushed.push(href);
+      },
+    }, children);
+  });
+  const routerApi = modules({
+    'next/navigation': {
+      usePathname: () => pathname,
+      useRouter: () => ({ push: href => pushed.push(href), replace: href => pushed.push(href), back: () => {} }),
+      useParams: () => ({}),
+      useSearchParams: () => new URLSearchParams(),
+    },
+    'next/link': { default: NextLink },
+  })('next/react-router.tsx');
+  const PageLoader = modules({
+    '@tanstack/react-query': { useIsFetching: () => 0 },
+    'react-router': routerApi,
+  })('app/components/loaders/pageLoader.tsx').default;
+  let triggerNavigate;
+  function App() {
+    triggerNavigate = routerApi.useNavigate();
+    return React.createElement(React.Fragment, null,
+      React.createElement(PageLoader),
+      React.createElement(routerApi.Link, { to: '/my-posts', id: 'to-posts' }, 'Posts'),
+      React.createElement(routerApi.Link, { to: '/my-videos', id: 'to-same' }, 'Same'),
+    );
+  }
+  const root = createRoot(container); container.mountedRoot = root;
+  const render = () => act(async () => root.render(React.createElement(App)));
+  const wait = ms => act(() => new Promise(resolve => setTimeout(resolve, ms)));
+  await render();
+  const loader = () => container.querySelector('.fetchLoader');
+  assert.equal(loader().classList.contains('displayNone'), true);
+
+  // Clicking the current page does not start the loader.
+  await act(async () => container.querySelector('#to-same').click());
+  await wait(20);
+  assert.equal(loader().classList.contains('displayNone'), true);
+
+  // Clicking a different route starts the loader before pathname changes.
+  await act(async () => container.querySelector('#to-posts').click());
+  assert.equal(loader().classList.contains('displayNone'), false);
+  await wait(20);
+  assert.equal(loader().classList.contains('show'), true);
+  assert.equal(loader().querySelector('span').style.transform, 'scaleX(0.7)');
+
+  // When pathname changes, navigation finishes: loader hits 100%, then fades and hides.
+  pathname = '/my-posts';
+  window.history.replaceState(null, '', '/my-posts');
+  await render();
+  assert.equal(loader().querySelector('span').style.transform, 'scaleX(1)');
+  await wait(600);
+  assert.equal(loader().classList.contains('displayNone'), true);
+
+  // Programmatic navigation starts the loader; shallow navigation does not.
+  await act(async () => triggerNavigate('/my-posts?tab=1', { shallow: true }));
+  await wait(20);
+  assert.equal(loader().classList.contains('displayNone'), true);
+  await act(async () => triggerNavigate('/my-collections'));
+  await wait(20);
+  assert.equal(loader().classList.contains('show'), true);
+
+  // Clicking the current route while pending cancels the loading state cleanly.
+  pathname = '/my-posts';
+  window.history.replaceState(null, '', '/my-posts');
+  await act(async () => triggerNavigate('/my-posts'));
+  assert.equal(loader().querySelector('span').style.transform, 'scaleX(1)');
+  await wait(600);
+  assert.equal(loader().classList.contains('displayNone'), true);
+});

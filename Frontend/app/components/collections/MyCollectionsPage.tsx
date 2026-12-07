@@ -116,8 +116,8 @@ export default function MyCollectionsPage() {
             </div>
             <div className="collectionMobileStatus"><CollectionVisibility collection={item} disabled={busy} /></div>
           </span></span></span></td><td><div><CollectionVisibility collection={item} disabled={busy} /></div></td><td><p>{formatDate(item.created_at)}</p></td><td><p>{formatDate(item.updated_at)}</p></td></tr>)}
-          {query.isPending && <tr><td colSpan={4}><CollectionState /></td></tr>}
-          {query.data && !query.data.collections.length && <tr><td colSpan={4}><p className="collectionState">{t(search ? 'noResultsTitle' : 'collectionsEmpty')}</p></td></tr>}
+          {query.isPending && <tr><td colSpan={4} className="p-6 text-center text-(--text2)" role="status">{t('collectionsLoading')}</td></tr>}
+          {query.data && !query.data.collections.length && <tr><td colSpan={4} className="p-6 text-center text-(--text2)">{t(search ? 'noResultsTitle' : 'collectionsEmpty')}</td></tr>}
         </tbody>
       </table></div>}
       <Pagination page={page} limit={limit} total={query.data?.pagination.total} totalPages={totalPages} loading={query.isFetching} disabled={query.isError || !user || busy} label={t('navMyCollections')} onPageChange={setPage} onLimitChange={n => { setLimit(n); setPage(1); }} />

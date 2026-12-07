@@ -3,13 +3,69 @@
 import NextLink from "next/link";
 import { useParams as useNextParams, usePathname, useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
-import { forwardRef, useEffect, useMemo, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+type NavigationState = "idle" | "loading" | "submitting";
+type OnNavigateEventHandler = (event: { preventDefault: () => void }) => void;
+
+let navigationState: NavigationState = "idle";
+let navigationTimeout: ReturnType<typeof setTimeout> | null = null;
+const navigationListeners = new Set<() => void>();
+
+function subscribeNavigation(listener: () => void) {
+  navigationListeners.add(listener);
+  return () => {
+    navigationListeners.delete(listener);
+  };
+}
+
+function getNavigationState() {
+  return navigationState;
+}
+
+function getServerNavigationState(): NavigationState {
+  return "idle";
+}
+
+function setNavigationState(next: NavigationState) {
+  if (navigationTimeout) {
+    clearTimeout(navigationTimeout);
+    navigationTimeout = null;
+  }
+  if (next === "loading") {
+    // Safety reset if a navigation is cancelled or fails without changing pathname.
+    navigationTimeout = setTimeout(() => setNavigationState("idle"), 15000);
+  }
+  if (navigationState === next) return;
+  navigationState = next;
+  navigationListeners.forEach((listener) => listener());
+}
+
+function normalizePathname(value: string) {
+  return value.replace(/\/+$/, "") || "/";
+}
+
+function startNavigation(href: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const target = new URL(href, window.location.href);
+    if (target.origin !== window.location.origin) return;
+    if (normalizePathname(target.pathname) === normalizePathname(window.location.pathname)) {
+      setNavigationState("idle");
+      return;
+    }
+  } catch {
+    return;
+  }
+  setNavigationState("loading");
+}
 
 type LinkProps = Omit<ComponentProps<"a">, "href"> & {
   to: string;
   prefetch?: boolean;
   preventScrollReset?: boolean;
   replace?: boolean;
+  onNavigate?: OnNavigateEventHandler;
 };
 
 type NavLinkProps = Omit<LinkProps, "className" | "children"> & {
@@ -23,7 +79,7 @@ function isExternalHref(href: string) {
 }
 
 export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
-  { to, children, prefetch, preventScrollReset, replace, ...props },
+  { to, children, prefetch, preventScrollReset, replace, onNavigate, ...props },
   ref,
 ) {
   if (isExternalHref(to)) {
@@ -35,7 +91,23 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   }
 
   return (
-    <NextLink ref={ref} href={to} prefetch={prefetch} replace={replace} {...props}>
+    <NextLink
+      ref={ref}
+      href={to}
+      prefetch={prefetch}
+      replace={replace}
+      onNavigate={(event) => {
+        let prevented = false;
+        onNavigate?.({
+          preventDefault: () => {
+            prevented = true;
+            event.preventDefault();
+          },
+        });
+        if (!prevented) startNavigation(to);
+      }}
+      {...props}
+    >
       {children}
     </NextLink>
   );
@@ -90,6 +162,8 @@ export function useNavigate() {
       else window.history.pushState(null, "", href);
       return;
     }
+
+    startNavigation(href);
 
     if (options?.replace) {
       router.replace(href, { scroll: !options?.preventScrollReset });
@@ -163,7 +237,24 @@ export function useSearchParams() {
 }
 
 export function useNavigation() {
-  return { state: "idle" as "idle" | "loading" | "submitting" };
+  const pathname = usePathname();
+  const state = useSyncExternalStore(subscribeNavigation, getNavigationState, getServerNavigationState);
+  const previousPathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    if (previousPathnameRef.current !== pathname) {
+      previousPathnameRef.current = pathname;
+      setNavigationState("idle");
+    }
+  }, [pathname]);
+
+  useEffect(() => {
+    const onPopState = () => setNavigationState("idle");
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  return useMemo(() => ({ state }), [state]);
 }
 
 export function Outlet() {

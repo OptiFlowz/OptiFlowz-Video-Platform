@@ -1,16 +1,14 @@
 import { useIsFetching } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigation } from "react-router";
-import { usePathname } from "next/navigation";
-import { changeElementClass } from "~/functions";
 
 function PageLoader({ active = false }: { active?: boolean }){
     const isFetching = useIsFetching({ predicate: query => !query.state.data });
     const navigation = useNavigation();
-    const pathname = usePathname();
 
+    const [mounted, setMounted] = useState(false);
+    const [shown, setShown] = useState(false);
     const [progress, setProgress] = useState(0);
-    const loaderRef = useRef<HTMLDivElement>(null);
     const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -29,33 +27,32 @@ function PageLoader({ active = false }: { active?: boolean }){
         setProgress(number);
     }, []);
 
-    useEffect(() => {
-        clearAllTimers();
-        changeProgress(0);
-        changeElementClass({element: loaderRef.current, timeout: 0});
-    }, [pathname, clearAllTimers, changeProgress]);
+    const isLoading = active || isFetching > 0 || navigation.state === "loading";
 
     useEffect(() => {
         if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
-
-        const isLoading = active || isFetching > 0 || navigation.state === "loading";
 
         if (isLoading) {
             if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
             if (postLoaderRef.current) { clearTimeout(postLoaderRef.current); postLoaderRef.current = null; }
 
-            if (progressRef.current === 0) {
-                changeElementClass({element: loaderRef.current, show: true});
-                // Delay initial jump slightly to avoid flashing on very fast fetches.
+            if (progressRef.current === 0 || progressRef.current >= 100) {
+                setMounted(true);
+                if (progressRef.current >= 100) changeProgress(0);
+                // Paint the 0% frame first so opacity and scale transitions run cleanly.
                 if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
                 startTimeoutRef.current = setTimeout(() => {
                     startTimeoutRef.current = null;
+                    setShown(true);
                     changeProgress(70);
                 }, 10);
+            } else {
+                setMounted(true);
+                setShown(true);
             }
 
             intervalRef.current = setInterval(() => {
-                if (progressRef.current <= 85) {
+                if (progressRef.current > 0 && progressRef.current <= 85) {
                     changeProgress(progressRef.current + 5);
                 }
             }, 400);
@@ -68,20 +65,26 @@ function PageLoader({ active = false }: { active?: boolean }){
 
             timeoutRef.current = setTimeout(() => {
                 timeoutRef.current = null;
-                changeElementClass({element: loaderRef.current, timeout: 200});
+                setShown(false);
 
                 postLoaderRef.current = setTimeout(() => {
                     postLoaderRef.current = null;
+                    setMounted(false);
                     changeProgress(0);
                 }, 200);
-            }, 500);
+            }, 350);
+        } else if (startTimeoutRef.current) {
+            clearTimeout(startTimeoutRef.current);
+            startTimeoutRef.current = null;
+            setShown(false);
+            setMounted(false);
         }
-    }, [active, isFetching, navigation.state, changeProgress]);
+    }, [isLoading, changeProgress]);
 
     useEffect(() => clearAllTimers, [clearAllTimers]);
 
     return (
-        <div ref={loaderRef} className="fetchLoader displayNone">
+        <div className={`fetchLoader${mounted ? "" : " displayNone"}${shown ? " show" : ""}`}>
             <span style={{ transform: `scaleX(${progress / 100})` }}></span>
         </div>
     );
