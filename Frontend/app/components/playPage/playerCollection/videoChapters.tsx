@@ -22,6 +22,53 @@ import type { OpenNotesDetail } from "../notes/videoNotes";
 export type PanelView = "chapters" | "transcript" | "notes";
 type TranscriptStatus = "loading" | "ready" | "empty";
 
+function findActiveChapterIndex(chapters: { startTime: number }[], seconds: number): number {
+  if (!chapters.length) return -1;
+  for (let index = chapters.length - 1; index >= 0; index -= 1) {
+    if (seconds >= Number(chapters[index]?.startTime ?? 0)) return index;
+  }
+  return 0;
+}
+
+function findActiveCueIndex(cues: TranscriptCue[], seconds: number): number {
+  // Binary search sorted cues first, falling back to linear scan if unsorted.
+  let lo = 0;
+  let hi = cues.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const cue = cues[mid];
+    if (seconds < cue.startTime) {
+      hi = mid - 1;
+    } else if (seconds >= cue.endTime) {
+      lo = mid + 1;
+    } else {
+      return mid;
+    }
+  }
+  return cues.findIndex((cue) => seconds >= cue.startTime && seconds < cue.endTime);
+}
+
+const TranscriptCueRow = memo(function TranscriptCueRow({
+  cue,
+  isActive,
+  onSeek,
+}: {
+  cue: TranscriptCue;
+  isActive: boolean;
+  onSeek: (seconds: number) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`playCard chapterCard transcriptCue ${isActive ? "active" : ""}`}
+      onClick={() => onSeek(cue.startTime)}
+    >
+      <span className="chapterStartTime transcriptTimestamp">{formatDuration(Math.floor(cue.startTime))}</span>
+      <span className="transcriptText">{cue.text}</span>
+    </button>
+  );
+});
+
 function VideoChapters({
   props,
   onClose,
@@ -34,7 +81,15 @@ function VideoChapters({
   notesRequest?: OpenNotesDetail;
 }) {
   const { t } = useI18n();
-  const [playerTime, setPlayerTime] = useState(0);
+  const chapters = useMemo(() => {
+    return (props?.chapters ?? []).map((chapter) => ({
+      ...chapter,
+      startTime: Number(
+        chapter?.startTime ?? (chapter as any)?.start_time ?? (chapter as any)?.time ?? 0,
+      ),
+    }));
+  }, [props?.chapters]);
+  const playerTimeRef = useRef(0);
   const [requestedView, setActiveView] = useState<PanelView>(initialView === "chapters" && !props.chapters?.length ? "transcript" : initialView);
   const hasTranscript = useTranscriptAvailable(props.id);
   const activeView = requestedView === "transcript" && !hasTranscript
@@ -42,6 +97,20 @@ function VideoChapters({
   const [transcriptCues, setTranscriptCues] = useState<TranscriptCue[]>([]);
   const [transcriptStatus, setTranscriptStatus] = useState<TranscriptStatus>("loading");
   const [transcriptLanguage, setTranscriptLanguage] = useState("en");
+  const [activeChapterIndex, setActiveChapterIndex] = useState(() => findActiveChapterIndex(chapters, 0));
+  const [activeCueIndex, setActiveCueIndex] = useState(-1);
+  const chaptersRef = useRef(chapters);
+  const transcriptCuesRef = useRef(transcriptCues);
+  chaptersRef.current = chapters;
+  transcriptCuesRef.current = transcriptCues;
+
+  useEffect(() => {
+    setActiveChapterIndex(findActiveChapterIndex(chapters, playerTimeRef.current));
+  }, [chapters]);
+
+  useEffect(() => {
+    setActiveCueIndex(findActiveCueIndex(transcriptCues, playerTimeRef.current));
+  }, [transcriptCues]);
 
   useEffect(() => { if (notesRequest) setActiveView("notes"); }, [notesRequest]);
 
@@ -67,7 +136,11 @@ function VideoChapters({
     const handlePlayerTime = (event: Event) => {
       const detail = (event as CustomEvent<{ seconds: number }>).detail;
       const seconds = Number(detail?.seconds);
-      if (Number.isFinite(seconds)) setPlayerTime(seconds);
+      if (!Number.isFinite(seconds)) return;
+      playerTimeRef.current = seconds;
+      // Only trigger React renders when the active chapter or transcript cue actually changes.
+      setActiveChapterIndex(findActiveChapterIndex(chaptersRef.current, seconds));
+      setActiveCueIndex(findActiveCueIndex(transcriptCuesRef.current, seconds));
     };
 
     const handleTranscript = (event: Event) => {
@@ -142,30 +215,6 @@ function VideoChapters({
     return () => window.clearTimeout(timeout);
   }, [activeView, transcriptCues.length]);
 
-  const chapters = useMemo(() => {
-    return (props?.chapters ?? []).map((chapter) => ({
-      ...chapter,
-      startTime: Number(
-        chapter?.startTime ?? (chapter as any)?.start_time ?? (chapter as any)?.time ?? 0,
-      ),
-    }));
-  }, [props?.chapters]);
-
-  const activeChapterIndex = useMemo(() => {
-    if (!chapters.length) return -1;
-
-    for (let index = chapters.length - 1; index >= 0; index -= 1) {
-      if (playerTime >= Number(chapters[index]?.startTime ?? 0)) return index;
-    }
-    return 0;
-  }, [chapters, playerTime]);
-
-  const activeCueIndex = useMemo(() => {
-    return transcriptCues.findIndex(
-      (cue) => playerTime >= cue.startTime && playerTime < cue.endTime,
-    );
-  }, [playerTime, transcriptCues]);
-
   const updateFollowingFromScroll = useCallback(() => {
     const holder = holderRef.current;
     if (!manualScrollingRef.current || !holder || activeView === "notes") return;
@@ -212,21 +261,14 @@ function VideoChapters({
   }, [updateFollowingFromScroll]);
 
   const chaptersArray = useMemo(() => {
-    return chapters.map((chapter, index) => {
-      const nextStartTime = Number(
-        chapters[index + 1]?.startTime ?? props?.duration_seconds ?? Infinity,
-      );
-
-      return (
-        <ChapterCard
-          key={`chapter-${index}`}
-          props={chapter}
-          nextStartTime={nextStartTime}
-          playerTime={playerTime}
-        />
-      );
-    });
-  }, [chapters, props?.duration_seconds, playerTime]);
+    return chapters.map((chapter, index) => (
+      <ChapterCard
+        key={`chapter-${index}`}
+        props={chapter}
+        isActive={index === activeChapterIndex}
+      />
+    ));
+  }, [chapters, activeChapterIndex]);
 
   useLayoutEffect(() => {
     const holder = holderRef.current;
@@ -275,9 +317,9 @@ function VideoChapters({
     if (view === "transcript") window.dispatchEvent(new Event(TRANSCRIPT_REQUEST_EVENT));
   };
 
-  const seekTo = (seconds: number) => {
+  const seekTo = useCallback((seconds: number) => {
     window.dispatchEvent(new CustomEvent("player:seek", { detail: { seconds } }));
-  };
+  }, []);
 
   return (
     <PlayerSheet label={t("inThisVideo")} className={`sideChapters ${activeView === "notes" ? "notesView" : ""}`} onClose={onClose} header={handleClose => (<>
@@ -325,15 +367,14 @@ function VideoChapters({
               <p className="transcriptMessage">{t("transcriptUnavailable")}</p>
             ) : (
               <div className="transcriptList">
-                {transcriptCues.map((cue, index) => {
-                  const isActive = index === activeCueIndex;
-                  return (
-                    <button type="button" key={cue.id} className={`playCard chapterCard transcriptCue ${isActive ? "active" : ""}`} onClick={() => seekTo(cue.startTime)}>
-                      <span className="chapterStartTime transcriptTimestamp">{formatDuration(Math.floor(cue.startTime))}</span>
-                      <span className="transcriptText">{cue.text}</span>
-                    </button>
-                  );
-                })}
+                {transcriptCues.map((cue, index) => (
+                  <TranscriptCueRow
+                    key={cue.id}
+                    cue={cue}
+                    isActive={index === activeCueIndex}
+                    onSeek={seekTo}
+                  />
+                ))}
               </div>
             )}
           </div>

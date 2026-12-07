@@ -529,15 +529,37 @@ export function useFloatingMiniPlayer(active: boolean) {
     if (appHeader) resizeObserver.observe(appHeader);
     window.addEventListener("resize", handleViewportResize);
 
-    // The chat widget is injected asynchronously, so periodically re-check its
-    // actual visible geometry while the floating player is open.
-    const chatCheckInterval = window.setInterval(scheduleReposition, 750);
+    // The chat widget is injected asynchronously. Observe it once present instead
+    // of polling layout geometry every 750ms indefinitely.
+    let chatMutationObserver: MutationObserver | null = null;
+    let chatCheckInterval: number | null = null;
+    const attachChatObservers = () => {
+      const chatButton = document.getElementById("optiflowz-chat-open");
+      if (!chatButton) return false;
+      resizeObserver.observe(chatButton);
+      chatMutationObserver = new MutationObserver(scheduleReposition);
+      chatMutationObserver.observe(chatButton, { attributes: true, attributeFilter: ["style", "class"] });
+      const chatRoot = document.getElementById("optiflowz-chat");
+      if (chatRoot) chatMutationObserver.observe(chatRoot, { attributes: true, attributeFilter: ["style", "class"] });
+      scheduleReposition();
+      return true;
+    };
+    if (!attachChatObservers()) {
+      chatCheckInterval = window.setInterval(() => {
+        if (document.visibilityState === "hidden") return;
+        if (attachChatObservers() && chatCheckInterval !== null) {
+          window.clearInterval(chatCheckInterval);
+          chatCheckInterval = null;
+        }
+      }, 750);
+    }
 
     return () => {
       cancelAnimationFrame(scheduledFrame);
       resizeObserver.disconnect();
+      chatMutationObserver?.disconnect();
       window.removeEventListener("resize", handleViewportResize);
-      window.clearInterval(chatCheckInterval);
+      if (chatCheckInterval !== null) window.clearInterval(chatCheckInterval);
       stopAnimation();
     };
   }, [active, getLayout, resolveSnapPoint, stopAnimation, updatePosition]);

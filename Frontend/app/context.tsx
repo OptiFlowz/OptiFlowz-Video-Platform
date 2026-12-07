@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 
 type NavContextType = {
@@ -19,9 +19,10 @@ export const CurrentNavProvider = ({children}: {children: React.ReactNode}) => {
     const pathname = usePathname();
   
     const [currentNav, setCurrentNav] = useState(pathname === "/" ? 0 : pathname === "/library" ? 1 : pathname === "/events" ? 2 : -1);
+    const value = useMemo(() => ({ currentNav, setCurrentNav }), [currentNav]);
 
     return (
-        <CurrentNavContext.Provider value={{currentNav, setCurrentNav}}>
+        <CurrentNavContext.Provider value={value}>
             {children}
         </CurrentNavContext.Provider>
     )

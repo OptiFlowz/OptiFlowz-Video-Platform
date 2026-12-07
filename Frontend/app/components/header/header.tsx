@@ -126,7 +126,7 @@ function Header({ onMenuToggle, menuExpanded = false }: HeaderProps){
         const handleUpdate = () => {
             const newUser = getStoredUser();
 
-            if(newUser && headerUserData){
+            if(newUser && authUser){
                 queryClient.setQueriesData<AuthFetchT>(
                       { queryKey: ["accountInfo", token] },
                       (old) => {
@@ -147,7 +147,7 @@ function Header({ onMenuToggle, menuExpanded = false }: HeaderProps){
         window.addEventListener("update-header", handleUpdate);
 
         return () => window.removeEventListener("update-header", handleUpdate);
-    }, [headerUserData]);
+    }, [authUser, token, queryClient]);
     //
 
     useEffect(() => {

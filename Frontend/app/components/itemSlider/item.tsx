@@ -5,7 +5,7 @@ import { getVideoThumbnail } from "~/components/shared/videoMedia";
 import { isRoleLocked } from "~/authorization/videoAudience";
 import { VideoCardLink } from "~/components/shared/videoCardLink";
 import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
-import { useContext, useState } from "react";
+import { useCallback, useContext, useState } from "react";
 import ContentInfo from "~/components/contentInfo";
 import { formatDuration } from "~/functions";
 import type { PlaylistVideoT } from "~/types";
@@ -27,6 +27,9 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
     const [loadedThumbnail, setLoadedThumbnail] = useState<string>();
     const isLoading = loadedThumbnail !== newThumbnailUrl;
     const [loadedPreview, setLoadedPreview] = useState<string>();
+    const thumbnailRef = useCallback((image: HTMLImageElement | null) => {
+        if (image?.complete && image.naturalWidth > 0) setLoadedThumbnail(newThumbnailUrl);
+    }, [newThumbnailUrl]);
 
     const {setCurrentNav} = useContext(CurrentNavContext);
     const params = new URLSearchParams();
@@ -65,7 +68,7 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
                     alt={t("thumbnail")}
                     loading="lazy"
                     decoding="async"
-                    ref={image => { if (image?.complete && image.naturalWidth > 0) setLoadedThumbnail(newThumbnailUrl); }}
+                    ref={thumbnailRef}
                     onLoad={() => setLoadedThumbnail(newThumbnailUrl)}
                     onError={() => { setFailedThumbnail(requestedThumbnail); setLoadedThumbnail(newThumbnailUrl); }}
                 />

@@ -168,6 +168,37 @@ for (const view of ['chapters', 'transcript']) {
   });
 }
 
+test('VideoChapters skips ChapterCard re-renders on intra-chapter player:time ticks', async t => {
+  const container = dom(t);
+  window.matchMedia = () => ({ matches: false });
+  window.HTMLElement.prototype.scrollTo = () => {};
+  const cardRenders = new Map();
+  const SpyChapterCard = React.memo(({ props, isActive }) => {
+    cardRenders.set(props.title, (cardRenders.get(props.title) ?? 0) + 1);
+    return React.createElement('div', { className: `chapterCard ${isActive ? 'active' : ''}` }, props.title);
+  });
+  const load = modules({
+    '~/i18n': i18n,
+    '~/constants': {},
+    '~/functions': { getToken: () => '', formatDuration: s => String(s) },
+    './chapterCard': { default: SpyChapterCard },
+    './playerSheet': { default: ({ children, header, onClose }) => React.createElement('div', { className: 'playerSheet' }, header(onClose), children) },
+    '../notes/notesPanel': { default: () => null },
+    './transcript': { TRANSCRIPT_EVENT: 'player:transcript', TRANSCRIPT_REQUEST_EVENT: 'player:transcript-request', parseVttTranscript: () => [], useTranscriptAvailable: () => false },
+  });
+  const VideoChapters = load('app/components/playPage/playerCollection/videoChapters.tsx').default;
+  const root = createRoot(container); container.mountedRoot = root;
+  const chapters = [{ title: 'Intro', startTime: 0 }, { title: 'Part 2', startTime: 60 }, { title: 'Part 3', startTime: 120 }];
+  await act(async () => root.render(React.createElement(VideoChapters, { props: { id: 'v1', duration_seconds: 180, chapters }, onClose: () => {} })));
+  assert.deepEqual([...cardRenders.values()], [1, 1, 1]);
+  for (const seconds of [1, 5, 10, 25, 59.5]) {
+    await act(async () => window.dispatchEvent(new CustomEvent('player:time', { detail: { seconds } })));
+  }
+  assert.deepEqual([...cardRenders.values()], [1, 1, 1], 'intra-chapter timeupdate ticks must not re-render any ChapterCard');
+  await act(async () => window.dispatchEvent(new CustomEvent('player:time', { detail: { seconds: 61 } })));
+  assert.deepEqual([...cardRenders.values()], [2, 2, 1], 'only the old and new active chapters should re-render on transition');
+});
+
 for (const kind of ['video', 'playlist']) {
   test(`editor ${kind} deletion respects permissions, confirmation, failures and pending requests`, async t => {
     const container = dom(t);
