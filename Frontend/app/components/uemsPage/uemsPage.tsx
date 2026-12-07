@@ -1,3 +1,4 @@
+import "~/styles/home.css";
 import { useI18n } from "~/i18n";
 import HeroLarge from "../../../assets/Slider1.webp";
 import HeroMedium from "../../../assets/Slider2.webp";

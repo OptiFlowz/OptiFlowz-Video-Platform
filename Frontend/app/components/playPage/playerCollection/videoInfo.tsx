@@ -1,3 +1,4 @@
+import "~/styles/play.css";
 import { useTranscriptAvailable } from "./transcript";
 import DefaultThumbnail from "../../../../assets/DefaultThumbnail.webp";
 import { useAuthorization } from "~/authorization/authorization";

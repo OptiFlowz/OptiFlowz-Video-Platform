@@ -1,3 +1,4 @@
+import "~/styles/playlist.css";
 import { useAuthorization } from "~/authorization/authorization";
 import { isRoleLocked } from "~/authorization/videoAudience";
 import { P } from "~/authorization/permissions";

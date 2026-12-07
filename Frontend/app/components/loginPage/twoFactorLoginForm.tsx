@@ -1,3 +1,4 @@
+import "~/styles/auth.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "~/i18n";
 import type { AuthFetchT } from "~/types";

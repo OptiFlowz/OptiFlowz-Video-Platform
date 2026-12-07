@@ -1,3 +1,4 @@
+import "~/styles/play.css";
 import { scrollWithinPlayerSheet } from "../playerCollection/sheetScroll";
 import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";

@@ -1,0 +1,146 @@
+
+
+main.playlist:not(.playlistDetailsPage) > div:first-child {
+  padding: 28px;
+  border-radius: 30px;
+}
+
+main.playlist .buttonHolder button {
+  background: color-mix(in srgb, var(--borderWhite) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--borderWhite) 10%, transparent);
+  padding: 0.7rem 1rem;
+}
+
+main.playlist .videoHolder {
+  gap: var(--video-grid-row-gap) var(--video-grid-gap);
+}
+main.playlist {
+  margin-bottom: 30px;
+}
+
+main.playlist .plBanner {
+  box-shadow: 0px 10px 28px color-mix(in srgb, var(--background1) 30%, transparent);
+}
+
+main.playlist .buttonHolder {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  font-weight: 500;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+main.playlist .description {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+}
+main.playlist .description.open {
+  display: block;
+  overflow: visible;
+}
+main.playlist .buttonHolder button {
+  padding: 6px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accentOrange);
+  color: var(--text1);
+  border-radius: 30px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+main.playlist .buttonHolder button.play{
+  padding-right: 22px;
+}
+main.playlist .buttonHolder button svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+}
+main.playlist .buttonHolder button svg path{
+  stroke: var(--text1);
+  stroke-width: 2;
+}
+main.playlist .buttonHolder button.play svg {
+  width: 23px;
+  height: 23px;
+}
+
+main.playlist .buttonHolder button:hover {
+  filter: brightness(0.85);
+}
+
+main.playlist .channelPlaylistsSection {
+  margin-top: 2.5rem;
+}
+
+main.playlist .channelPlaylistsSection .collection.notscrollable {
+  margin-top: 1.25rem;
+}
+
+main.playlist .videoHolder {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--video-grid-row-gap) var(--video-grid-gap);
+  margin-top: 2rem;
+  border-radius: 0 0 20px 20px;
+}
+
+main.playlist .videoHolder .playlistOrderNumber {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 3;
+  background-color: var(--accentOrange);
+  color: var(--text1);
+  border-radius: 12px;
+  box-shadow: 0px 0px 20px color-mix(in srgb, var(--background1) 30%, transparent);
+  font-size: 1.45rem;
+  font-weight: 600;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-content: center;
+}
+
+@media screen and (max-width: 1300px) {
+  main.playlist .videoHolder {
+    gap: var(--video-grid-row-gap) var(--video-grid-gap);
+  }
+}
+
+@media screen and (max-width: 1075px) {
+  main.playlist .videoHolder {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--video-grid-row-gap) var(--video-grid-gap);
+  }
+}
+
+@media screen and (max-width: 800px) {
+  main.playlist > div:nth-child(1) {
+    flex-direction: column;
+  }
+}
+
+@media screen and (max-width: 570px) {
+  main.playlist .videoHolder {
+    grid-template-columns: 1fr;
+    gap: var(--video-grid-row-gap) var(--video-grid-gap);
+  }
+  main.playlist .plBanner {
+    width: 100%;
+  }
+}
+
+@media screen and (max-width: 350px) {
+  main.playlist .videoHolder {
+    gap: var(--video-grid-row-gap) var(--video-grid-gap);
+  }
+}
+main.playlist .channelSortSelect { width: 220px; max-width: 100%; min-width: 0; }
+main.playlist .channelSortSelect .customSelectTrigger { width: 100%; background: var(--background2); border: 0; color: var(--text1); }

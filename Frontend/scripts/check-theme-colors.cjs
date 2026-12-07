@@ -16,7 +16,7 @@ function report(file, line, value) {
 function checkCss(file, css) {
   postcss.parse(css.replace(/\$\{[^}]*\}/g, "inherit"), { from: file }).walkDecls((declaration) => {
     // The existing central palette is the only source of literal colors.
-    if (file === 'app/app.css' && declaration.parent.selector === ':root' && declaration.prop.startsWith('--')) return;
+    if (file === 'app/theme/tokens.css' && declaration.parent.selector === ':root' && declaration.prop.startsWith('--')) return;
     const matches = [...declaration.value.matchAll(literals), ...declaration.value.matchAll(named)];
     if (matches.length) report(file, declaration.source.start.line, declaration.toString());
   });

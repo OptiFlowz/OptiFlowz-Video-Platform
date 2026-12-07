@@ -1,3 +1,4 @@
+import "~/styles/account.css";
 import { useLocation, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { getToken } from "~/functions";

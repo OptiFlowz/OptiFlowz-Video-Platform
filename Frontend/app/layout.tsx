@@ -1,3 +1,4 @@
+import "./theme/tokens.css";
 import "./app.css";
 import type { Metadata, Viewport } from "next";
 import Providers from "./providers";
@@ -7,17 +8,10 @@ import { SITE_URL } from "./metadata";
 import { themeColor } from "./theme/serverColors";
 
 const outfit = localFont({
-  src: "./fonts/outfit/Outfit-Variable.ttf",
+  src: "./fonts/outfit/Outfit-Variable.woff2",
   weight: "100 900",
   style: "normal",
   variable: "--font-outfit",
-  display: "swap",
-});
-
-const solitreo = localFont({
-  src: "./fonts/solitreo/Solitreo-Regular.ttf",
-  weight: "400",
-  variable: "--font-solitreo",
   display: "swap",
 });
 
@@ -49,7 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   };
 
   return (
-    <html lang="en" dir="ltr" className={`${outfit.variable} ${solitreo.variable}`}>
+    <html lang="en" dir="ltr" className={outfit.variable}>
       <body>
         <script
           type="application/ld+json"

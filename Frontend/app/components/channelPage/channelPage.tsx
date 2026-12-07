@@ -1,3 +1,4 @@
+import '~/styles/playlist.css';
 import InfiniteScroll from '../library/infiniteScroll';
 import { nextResultsPage, uniqueResults } from '../library/infiniteResults';
 import { useAuthorization } from "~/authorization/authorization";

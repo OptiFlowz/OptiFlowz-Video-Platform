@@ -1,0 +1,1182 @@
+
+
+main.play{
+  overscroll-behavior: contain;
+}
+main.play {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+}
+@media screen and (min-width: 1076px){
+  main.play { column-gap: 20px; }
+  main.play .relevant > .similar .playCard .banner,
+  main.play .relevant > .similar .skeleton-playcard-thumbnail {
+    width: min(210px, 48%);
+    min-width: 0;
+    flex-shrink: 0;
+    aspect-ratio: 16 / 9;
+  }
+  main.play .relevant > .similar .skeleton-playcard-thumbnail { height: auto; align-self: start; }
+  main.play:not(.theater) {
+    /* Desktop header (73px) plus the same 20px gutter used at the sides. */
+    padding-top: 93px;
+  }
+}
+
+main.play > div:nth-child(1) {
+  flex-grow: 1;
+  min-width: 0;
+}
+main.play > div:nth-child(2) {
+  min-width: 400px;
+  max-width: 30%;
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+main.play > div:nth-child(2).relevant--compact,
+main.play .relevant.relevant--compact {
+  min-width: 240px;
+  max-width: 18%;
+}
+main.play.playWatchLayout {
+  --watch-player-ratio: 427 / 240;
+  --watch-player-max-height: calc(100dvh - 150px);
+}
+main.play.playWatchLayout > .player:not(.theater) {
+  aspect-ratio: var(--watch-player-ratio);
+  max-height: var(--watch-player-max-height);
+}
+main.play.playWatchLayout > .watchDetails {
+  min-width: 0;
+  max-width: none;
+}
+:root:has(.persistent-video-player--full.is-visible) main.play.playWatchLayout > .player {
+  background: transparent;
+}
+:root:has(.persistent-video-player--full.is-visible) main.play.playWatchLayout > .player .player-skeleton {
+  visibility: hidden;
+  animation: none;
+}
+@media (min-width: 1076px){
+  main.play.playWatchLayout {
+    --watch-sidebar-width: max(400px, 30%);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--watch-sidebar-width);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    overflow-anchor: none;
+  }
+  main.play.playWatchLayout:not(.theater) {
+    grid-template-columns: minmax(0, calc(var(--watch-player-max-height) * var(--watch-player-ratio))) var(--watch-sidebar-width);
+    justify-content: center;
+  }
+  main.play.playWatchLayout.has-compact-relevant {
+    --watch-sidebar-width: max(240px, 18%);
+  }
+  main.play.playWatchLayout > .player {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  main.play.playWatchLayout > .watchDetails {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  main.play.playWatchLayout > .relevant {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    max-width: none;
+  }
+  main.play.playWatchLayout.theater > .player {
+    grid-column: 1 / -1;
+  }
+  main.play.playWatchLayout.theater > .relevant {
+    grid-row: 2;
+  }
+  :root:has(main.playWatchLayout.is-theater-transitioning) .persistent-video-player--full {
+    transition:
+      top 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@media (1076px <= width <= 1420px){
+  main.play.playWatchLayout:not(.has-compact-relevant) {
+    --watch-sidebar-width: max(395px, 30%);
+  }
+}
+@media (prefers-reduced-motion: reduce){
+  :root:has(main.playWatchLayout.is-theater-transitioning) .persistent-video-player--full {
+    transition: none;
+  }
+}
+
+main.play .backToQuizButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1.35rem;
+  border-radius: 999px;
+  background-color: var(--accentBlue);
+  color: var(--text1);
+  font-weight: 800;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accentBlue2) 20%, transparent);
+  transition: 0.2s ease;
+}
+
+main.play .backToQuizButton:hover {
+  background-color: var(--accentBlue2);
+  transform: translateY(-1px);
+}
+
+main.play .player {
+  background-color: var(--background1);
+  border-radius: 1rem;
+  position: relative;
+  overflow: hidden;
+}
+main.play .player.theater{
+  width: 100%;
+  height: calc(100dvh - 150px);
+  max-height: calc(100dvh - 150px);
+}
+
+main.play .player.theater .persistent-video-slot {
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+main.play #playerCanvas {
+  position: relative;
+  width: 100%;
+}
+main.play .player.theater #playerCanvas{
+  width: 100%;
+  height: 100%;
+  margin-inline: auto;
+}
+
+main.play .player.theater mux-player {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+main.play .player.theater mux-player::part(video) {
+  width: auto !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  margin-inline: auto;
+  display: block;
+}
+
+.player-skeleton {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  background: var(--backgroundGradient1);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.sidePlaylists {
+  display: flex;
+  flex-direction: column;
+  max-height: 600px;
+  overflow: hidden;
+  border-radius: 20px;
+  transition: all 0.2s ease;
+  transform: translate3d(0, 0, 0);
+}
+
+.sidePlaylists.sideChapters{
+  max-height: 400px;
+}
+
+.sidePlaylists.sideChapters.notesView .similar { padding: 0; min-height: 0; flex: 1 1 auto; overflow-y: auto; }
+.sideChapters .inVideoTabs .tags { flex-wrap: wrap; }
+
+.sideChapters .transcriptList {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * 0.25rem);
+}
+
+.sideChapters .transcriptCue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.sideChapters .transcriptText {
+  color: var(--text3);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.sidePlaylists .similar .playCard.active .transcriptText {
+  color: var(--text1);
+}
+
+.sideChapters .transcriptMessage {
+  padding: 1.25rem 0.75rem;
+  color: var(--text2);
+  text-align: center;
+}
+.sidePlaylists .playlistHeader {
+  background: var(--background2);
+  color: var(--text1);
+  padding: 16px;
+  border-bottom: 1px solid var(--border1);
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.sidePlaylists .playlistHeader .titleBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sidePlaylists .playlistHeader .titleBar a {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 6px;
+  transition: color 160ms ease;
+}
+
+.sidePlaylists .playlistHeader .titleBar a:hover h2 {
+  color: var(--accentBlue2);
+}
+
+.sidePlaylists .playlistHeader h2 {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sidePlaylists .playlistHeader .titleBar a p {
+  color: var(--text2);
+  font-weight: 400;
+  font-size: .8rem;
+  line-height: 1.4;
+}
+
+.sidePlaylists .playlistHeader button {
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.sidePlaylists .playlistHeader .titleBar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--background2);
+  color: var(--text2);
+}
+
+.sidePlaylists .playlistHeader .titleBar > button:hover {
+  background: var(--background15);
+  color: var(--text1);
+}
+
+.sidePlaylists .playlistHeader .titleBar > button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sidePlaylists .tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidePlaylists .playlistHeader .tags :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--background2);
+  color: var(--text2);
+  font-size: .8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  width: fit-content;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.sidePlaylists .playlistHeader .tags :is(button, a):hover {
+  background: var(--background15);
+  color: var(--text1);
+}
+
+.sidePlaylists .playlistHeader .tags .whiteTag,
+.sidePlaylists .playlistHeader .tags .whiteTag:hover {
+  background: var(--accentBlue3);
+  color: var(--borderWhite);
+}
+
+.sidePlaylists .playlistHeader .tags .saved {
+  color: var(--accentBlue2);
+}
+
+.sidePlaylists .playlistHeader .tags .saved svg {
+  fill: currentColor;
+}
+
+.sidePlaylists .playlistHeader .tags svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.sidePlaylists .playlistHeader svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor;
+}
+
+.sidePlaylists .playlistHeader svg [fill]:not([fill="none"]) {
+  fill: currentColor;
+}
+
+.sidePlaylists .playlistHeader :is(button, a):focus-visible {
+  outline: 2px solid var(--accentBlue2);
+  outline-offset: 2px;
+}
+
+.sidePlaylists .playlistHeader button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.sidePlaylists .similar {
+  padding: 1rem;
+  overflow-x: hidden;
+  overflow-y: scroll;
+  background-color: var(--background2);
+  border-radius: 0 0 20px 20px;
+}
+
+.sidePlaylists .similar .playCard {
+  position: relative;
+}
+
+.sidePlaylists .similar .playCard:hover {
+  background-color: var(--background2);
+}
+
+.sidePlaylists .similar .playCard.active .info p,
+.sidePlaylists .similar .playCard.active .info h2 {
+  color: var(--text1);
+}
+
+.sidePlaylists .similar .playCard.active::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: -15px;
+  right: -15px;
+  background-color: var(--background2);
+  z-index: -2;
+}
+
+.sidePlaylists .similar .playCard.active::after {
+  content: attr(data-playing-label);
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  padding: 4px 20px;
+  background-color: var(--foreground);
+  color: var(--accentBlue);
+  border: 1px solid var(--accentBlue);
+  font-weight: 600;
+  border-radius: 999px;
+  z-index: 2;
+}
+
+.sidePlaylists .similar .chapterCard.active::after {
+  display: none;
+}
+
+.videoInfo .videoTitleHolder h2 {
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+
+.videoInfo .functional button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  background-color: var(--background2);
+  border-radius: 20px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease-in-out;
+}
+.videoInfo .functional button.aiButton {
+  background-image: var(--blueButtonGradient);
+  color: var(--text1);
+}
+.videoInfo .functional button:enabled:hover {
+  background-color: var(--background3);
+}
+.videoInfo .functional button.aiButton:hover{
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accentBlue2) 30%, transparent);
+}
+.videoInfo .functional button svg {
+  width: 20px;
+  height: 20px;
+}
+.videoInfo .functional button svg path {
+  stroke: var(--text1);
+}
+.videoInfo .functional button.aiButton svg path{
+  stroke: var(--text1);
+}
+.videoInfo .functional button.aiButton .aiIconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.videoInfo .functional button.bookmarked svg {
+  fill: var(--accentBlue2);
+}
+
+.videoInfo .functional button.bookmarked svg path {
+  stroke: var(--text2);
+  stroke-width: 1;
+}
+
+.videoInfo .functional button.aiButton.ai-bubbly-animate {
+  animation: aiButtonChime 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.videoInfo .functional button.aiButton.ai-bubbly-animate svg path:first-child,
+.videoInfo .functional button.aiButton.ai-bubbly-animate svg path:nth-child(3) {
+  transform-origin: 42% 42%;
+  animation: aiSparklePop 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.videoInfo .functional button.aiButton.ai-bubbly-animate svg path:nth-child(2),
+.videoInfo .functional button.aiButton.ai-bubbly-animate svg path:nth-child(4) {
+  transform-origin: 73% 74%;
+  animation: aiMiniSparkle 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.06s;
+}
+
+.videoInfo .author > span {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+.videoInfo .author img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid var(--background1);
+}
+.videoInfo .author img:nth-child(n + 2) {
+  margin-left: -15px;
+}
+
+.videoInfo .author p {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-grow: 0;
+  margin-left: 10px;
+}
+
+.videoInfo .other .tag {
+  background-color: var(--accentOrange);
+  border-radius: 20px;
+  padding: 7px 16px;
+  color: var(--text1);
+  font-weight: 500;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+.videoInfo .other .tag:hover {
+  filter: brightness(0.8);
+}
+
+.videoInfo .videoTagsBar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.videoInfo .videoTagsBar .tags {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.videoInfo .videoTagsBar .tags.isCollapsed {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.videoInfo .videoTagsBar .tags.isExpanded {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.videoInfo .videoTagsToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 999px;
+  background-color: var(--background2);
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.videoInfo .videoTagsToggle:hover {
+  background-color: var(--background3);
+}
+
+.videoInfo .videoTagsToggle svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+}
+
+.videoInfo .videoTagsToggle svg path {
+  stroke: var(--accentBlue2);
+}
+
+.videoInfo .videoTagsToggle.isExpanded svg {
+  transform: rotate(-90deg);
+}
+
+.videoInfo .viewVideoChapters{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 500;
+  background-color: var(--background2);
+  cursor: pointer;
+  margin-top: 10px;
+  padding: 15px 20px;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+
+.videoInfo .videoPanelActions{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 0.75rem;
+  margin-top: 10px;
+}
+
+.videoInfo .videoPanelActions .viewVideoChapters{
+  width: 100%;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.videoInfo .viewVideoChapters span{
+  display: flex;
+}
+
+.videoInfo .viewVideoTranscript .descriptionActionIcon{
+  width: 55px;
+  height: 35px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--accentBlue2);
+  background-color: var(--background3);
+}
+
+.videoInfo .viewVideoTranscript .descriptionActionIcon svg{
+  width: 24px;
+  height: 24px;
+}
+
+.videoInfo .viewVideoChapters span img{
+  width: 55px;
+  height: 35px;
+  border-radius: 8px;
+  border: 2px solid var(--background1);
+  margin-left: -25px;
+  z-index: 2;
+}
+
+.videoInfo .viewVideoChapters span img:nth-child(1){
+  margin-left: 0px;
+  z-index: 1;
+}
+
+.videoInfo .viewVideoChapters p{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.videoInfo .viewVideoChapters p svg path{
+  stroke: var(--accentBlue2);
+}
+
+.videoInfo .viewVideoChapters:hover{
+  background-color: var(--background3);
+}
+
+.videoInfo .viewVideoComments{
+  background-color: var(--background2);
+  padding: 15px 20px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.videoInfo .viewVideoComments p{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.videoInfo .viewVideoComments p svg path{
+  stroke: var(--accentBlue2);
+}
+
+.videoInfo .viewVideoComments:hover{
+  background-color: var(--background3);
+}
+
+.playCard:hover {
+  background-color: color-mix(in srgb, var(--borderWhite) 5%, transparent);
+}
+
+.playCard .banner {
+  position: relative;
+  flex-shrink: 0;
+  width: 195px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.chapterCard .banner {
+  width: 140px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.chapterCard .chapterStartTime{
+  width: fit-content;
+  padding: 4px 8px;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  border-radius: 999px;
+  border: 1px solid var(--background3);
+  color: var(--text2);
+  font-weight: 500;
+  background-color: var(--background2);
+}
+.sidePlaylists .similar .chapterCard.active .chapterStartTime{
+  color: var(--text1);
+  background-color: color-mix(in srgb, var(--borderWhite) 20%, transparent);
+  border: 1px solid var(--borderWhite);
+}
+.playCard .banner img {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.playCard .banner img:nth-child(2) {
+  transition: opacity 0.2s ease;
+}
+.playCard .banner p.watched {
+  z-index: 3;
+  bottom: 13px;
+}
+.playCard:hover .banner p {
+  opacity: 0;
+}
+.playCard .banner .bottomShadow {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 30%;
+  border-radius: 0px 0px 8px 8px;
+  background-image: linear-gradient(180deg, transparent, color-mix(in srgb, var(--background1) 80%, transparent));
+}
+
+.playCard .banner .progressWrapper {
+  position: absolute;
+  bottom: 0px;
+  left: 0px;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  background-color: var(--border2);
+}
+.playCard .banner .progressWrapper span {
+  display: block;
+  height: 100%;
+  background-color: var(--progressAccentOrange);
+}
+
+.playCard .info {
+  width: 100%;
+  overflow: hidden;
+  min-width: 0;
+}
+.playCard .playCardMetadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.65rem;
+  min-width: 0;
+}
+
+.playCard .playCardMetadata > p {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.playCard .info h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.playCard .info .author {
+  font-size: 0.75rem;
+}
+.similar .playCard .info .author {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.playCard .info > span p {
+  font-size: 0.8rem;
+}
+
+.comment-actions{
+  display: flex;
+  gap: 0.4rem;
+}
+.comment-actions button.replying{
+  background-color: var(--accentBlue);
+  color: var(--text1);
+}
+
+.comment-actions button svg{
+  width: 15px;
+  height: 15px;
+}
+
+.comment-actions button svg path{
+  stroke: var(--text1);
+}
+
+.comment-actions button.bookmarked svg{
+  fill: var(--accentBlue2);
+}
+
+.comment-actions button.bookmarked svg path{
+  stroke: var(--text2);
+  stroke-width: 1;
+}
+.videoAside .background{
+  z-index: 1;
+}
+
+.videoAside{
+  width: 300px;
+  height: calc(100dvh - 73px - 2rem);
+  margin-block: 1rem;
+  flex-shrink: 0;
+}
+
+.videoAside section{
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.95rem;
+  max-width: 300px;
+  overflow: hidden;
+  padding: 22px 18px 18px;
+  z-index: 2;
+}
+.videoAside section img{
+  border-radius: 50%;
+  object-fit: cover;
+  width: 104px;
+  min-width: 104px;
+  aspect-ratio: 1 / 1;
+  border: 3px solid color-mix(in srgb, var(--borderWhite) 12%, transparent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--background1) 28%, transparent);
+}
+.videoAside section h3{
+  margin: 0;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 1.32rem;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--text1);
+  word-break: break-word;
+}
+.videoAside section p{
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  width: 100%;
+  text-align: center;
+  font-size: .82rem;
+  font-weight: 500;
+  color: var(--text2);
+  max-width: 100%;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.videoAside nav{
+  position: relative;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--borderWhite) 5%, transparent), color-mix(in srgb, var(--borderWhite) 3%, transparent));
+  border: 1px solid color-mix(in srgb, var(--borderWhite) 8%, transparent);
+  border-radius: 24px;
+  margin: 0px 12px 12px;
+  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  z-index: 2;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px color-mix(in srgb, var(--background1) 22%, transparent);
+}
+.videoAside nav a{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  line-height: 1.2rem;
+  padding: 1rem 1.15rem;
+  margin-inline: 12px;
+  border-radius: 16px;
+  color: var(--text1);
+  font-weight: 600;
+}
+.videoAside nav a svg path{
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: transparent;
+}
+.videoAside nav a:hover{
+  background-color: color-mix(in srgb, var(--borderWhite) 8%, transparent);
+}
+.videoAside nav a.active{
+  background-color: var(--accentBlue);
+  color: var(--text1);
+  text-decoration: none;
+}
+.videoAside nav a.active svg path{
+  stroke: currentColor;
+}
+.videoAside nav a.active:hover{
+  background-color: var(--accentBlue2);
+}
+@media (max-width: 1075px){
+    main.play .relevant > .similar .skeleton-playcard { flex-direction: column; }
+    main.play .relevant > .similar .skeleton-playcard-thumbnail {
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        aspect-ratio: 16 / 9;
+    }
+}
+@media screen and (max-width: 1420px){
+  main.play > div:nth-child(2) {
+    min-width: 395px;
+    max-width: 30%;
+    flex-shrink: 0;
+    flex-grow: 0;
+  }
+  .playCard {
+    gap: 0.75rem;
+  }
+  .playCard .info {
+    gap: 0.1rem;
+  }
+  .playCard .info h2 {
+    font-size: 0.9rem;
+  }
+  .playCard .info .author {
+    font-size: 0.7rem;
+  }
+  .playCard .info > span p {
+    font-size: 0.75rem;
+  }
+  .playCard .banner {
+    width: 180px;
+  }
+}
+@media screen and (max-width: 1075px){
+  main.play {
+    flex-direction: column;
+  }
+  .sidePlaylists .holder {
+    display: flex;
+  }
+  .relevant .holder .playCard {
+    flex-direction: column;
+  }
+  .sidePlaylists .holder .playCard {
+    flex-direction: row;
+  }
+  .relevant .holder .playCard .banner {
+    width: 100%;
+  }
+  .sidePlaylists .holder .playCard .banner {
+    width: 180px;
+  }
+  .sidePlaylists {
+    max-height: 500px;
+  }
+}
+@media screen and (max-width: 900px){
+  .videoAside{
+    display: none;
+  }
+}
+@media screen and (max-width: 800px){
+  .videoInfo .other .tag {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 670px){
+  .videoInfo .videoPanelActions{
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media screen and (max-width: 500px){
+  main.play {
+    padding-top: calc(110px + 56.25dvw);
+  }
+
+  main.play .player {
+    position: fixed;
+    top: 90px;
+    left: 0;
+    right: 0;
+    border-radius: 0px;
+    border-bottom: 2px solid var(--background1);
+    box-shadow: 0px 0px 20px color-mix(in srgb, var(--background1) 30%, transparent);
+    z-index: 5;
+  }
+  main.play .player::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 120px;
+    background-color: var(--background1);
+    z-index: -1;
+  }
+  .sidePlaylists {
+    position: fixed;
+    max-height: 100vh !important;
+    background-color: var(--background1);
+    height: calc(100dvh - 90px - 56.25dvw);
+    bottom: 0;
+    right: 0;
+    left: 0;
+    border-radius: 0px;
+    z-index: 5;
+    will-change: transform;
+    animation: mobileDrawerEnter 0.18s ease-out;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sidePlaylists .similar {
+    background-color: transparent;
+  }
+  .sidePlaylists.playerSheet > .playlistHeader {
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+    padding-top: 4px;
+    gap: 6px;
+  }
+  .sidePlaylists.closed {
+    transform: translate3d(0, calc(100% + 16px), 0);
+  }
+  .sidePlaylists.closed .similar {
+    display: block;
+  }
+  .sidePlaylists .playlistHeader {
+    border-radius: 0px;
+    padding: 10px;
+    padding-bottom: 15px;
+    margin-inline: 0;
+    transition: all 0.2s ease;
+  }
+  .sidePlaylists.closed .playlistHeader {
+    padding-bottom: 15px;
+    border-radius: 0px;
+    margin-inline: 0;
+  }
+  .sidePlaylists.closed .tagsHolder {
+    display: block;
+  }
+  .sidePlaylists .tags button,
+  .sidePlaylists .tags a {
+    font-size: 0.8rem;
+    padding: 5px 15px;
+  }
+  .sidePlaylists .tags button svg {
+    width: 20px;
+    height: 20px;
+  }
+  main.play > div:nth-child(2) {
+    min-width: 100%;
+  }
+  .comment-actions {
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+  }
+  .videoInfo .other .tag {
+    flex-shrink: 0;
+  }
+  .videoInfo .videoTagsBar {
+    display: block;
+    gap: 0.5rem;
+  }
+  .videoInfo .videoTagsBar .tags,
+  .videoInfo .videoTagsBar .tags.isCollapsed,
+  .videoInfo .videoTagsBar .tags.isExpanded {
+    gap: 7px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+  .videoInfo .videoTagsBar .tags::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .videoInfo .videoTagsToggle {
+    display: none;
+  }
+}
+@media screen and (max-width: 450px){
+  main.play .item .info span{
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+}
+@media screen and (max-width: 420px){
+
+  .videoInfo .viewVideoChapters{
+    padding: 15px;
+  }
+  .videoInfo .viewVideoTranscript .descriptionActionIcon{
+    width: 42px;
+    height: 30px;
+  }
+  .videoInfo .viewVideoChapters span img{
+    width: 42px;
+    height: 30px;
+  }
+}
+@media screen and (max-width: 500px){
+  main.play {
+    --playResponsiveTopOffset: 73px;
+    padding-top: calc(var(--playResponsiveTopOffset) + 20px + 56.25dvw);
+  }
+
+  main.play .player {
+    top: var(--playResponsiveTopOffset);
+  }
+}
+@media screen and (max-width: 350px){
+
+  .videoInfo .viewVideoChapters span img:nth-child(3){
+    display: none;
+  }
+}
+.sidePlaylists .playlistHeader button.sheetFollowButton { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); right: 1rem; max-width: calc(100% - 2rem); z-index: 1; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--border1); padding: 6px 12px; border-radius: var(--bR); background: var(--background2); color: var(--text1); }

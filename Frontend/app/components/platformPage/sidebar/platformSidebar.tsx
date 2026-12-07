@@ -1,3 +1,4 @@
+import "~/styles/management.css";
 import "~/styles/admin.css";
 import "~/styles/analytics.css";
 import { useAuthorization } from "~/authorization/authorization";

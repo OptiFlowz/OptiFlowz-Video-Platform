@@ -3,7 +3,7 @@ import path from "node:path";
 
 // Metadata and generated images cannot inherit CSS custom properties. Read the
 // existing palette so those surfaces share the stylesheet's source of truth.
-const stylesheet = readFileSync(path.join(process.cwd(), "app/app.css"), "utf8");
+const stylesheet = readFileSync(path.join(process.cwd(), "app/theme/tokens.css"), "utf8");
 const root = stylesheet.match(/:root\s*\{([^}]+)\}/)?.[1] ?? "";
 const variables = new Map(
   Array.from(root.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g), ([, name, value]) => [name, value.trim()]),

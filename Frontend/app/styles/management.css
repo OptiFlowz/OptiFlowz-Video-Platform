@@ -1,0 +1,720 @@
+
+
+.createPersonPopup {
+  max-height: calc(100dvh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.createPersonPopup form,
+.createPersonPopup label,
+.createPersonPopup input,
+.createPersonPopup textarea {
+  min-width: 0;
+}
+
+.createPersonPopup textarea {
+  max-width: 100%;
+  overflow-x: hidden;
+  resize: vertical;
+}
+
+.createPersonPopup .personCropEditor { margin-top: 20px; }
+.createPersonPopup .personCropEditor .editButtons { display: flex; justify-content: flex-end; gap: 12px; }
+.createPersonPopup .personCropEditor .editButtons button { padding: 10px 20px; border-radius: 999px; background: var(--background2); color: var(--text1); cursor: pointer; }
+.createPersonPopup .personCropEditor .editButtons button:nth-child(2) { background: var(--accentBlue); color: var(--text1); }
+
+.createPersonPopup .userPictureInput {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  flex-shrink: 0;
+}
+
+.createPersonPopup .userPictureInput label {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.createPersonPopup .userPictureInput label img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+  box-shadow: 0 5px 30px var(--background2);
+  transition: opacity 0.15s ease;
+}
+
+.createPersonPopup .userPictureInput label span {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  background-color: var(--background1);
+  padding: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 30px var(--background3);
+  will-change: transform;
+  transition: transform 0.15s ease;
+}
+
+.createPersonPopup .userPictureInput label span svg path {
+  stroke: var(--text1);
+}
+
+.createPersonPopup .userPictureInput .remove {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  padding: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 30px var(--background3);
+  background-color: var(--accentRed);
+  will-change: transform;
+  transition: transform 0.15s ease;
+  cursor: pointer;
+}
+
+.createPersonPopup .userPictureInput .remove:hover {
+  transform: scale(1.1);
+}
+
+.createPersonPopup .userPictureInput .remove svg path {
+  stroke: var(--text1);
+}
+
+.createPersonPopup .userPictureInput label:hover span {
+  transform: scale(1.1);
+}
+
+.createPersonPopup .userPictureInput label span:hover {
+  transform: scale(1.2);
+}
+
+.createPersonPopup .userPictureInput label:hover img {
+  opacity: 0.85;
+}
+
+.createPersonPopup .userPictureInput input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+
+main.myVideos{
+  display: flex;
+  align-items: flex-start;
+  padding-top: 73px;
+  padding-bottom: 0;
+  min-height: 80dvh;
+  position: relative;
+}
+
+main.myVideos .content{
+  width: 100%;
+}
+main.myVideos .filter{
+  margin-top: 5px;
+  padding: 0px !important;
+  padding-left: 1.35rem !important;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border1);
+}
+main.myVideos .filter input{
+  width: 100%;
+  padding-block: 10px;
+}
+main.myVideos table{
+  width: 100%;
+  overflow-x: hidden;
+}
+main.myVideos table th{
+  border-bottom: 1px solid var(--border1);
+  text-align: left;
+  font-weight: 500;
+  cursor: pointer;
+}
+main.myVideos table th.notHoverable{
+  cursor: auto;
+}
+main.myVideos table th:hover{
+  background-color: var(--background2);
+}
+main.myVideos table th.notHoverable:hover{
+  background-color: transparent;
+}
+main.myVideos table th, main.myVideos table td{
+  padding: .75rem 1.5rem;
+  font-size: .8rem;
+  position: relative;
+}
+main.myVideos #selectedButtons{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  margin-left: 2rem;
+  gap: 0.5rem;
+}
+main.myVideos #selectedButtons button{
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+main.myVideos table th:first-child{
+  border-right: 1px solid var(--border1);
+}
+main.myVideos tr td:first-child{
+  border-right: 1px solid var(--border1);
+}
+main.myVideos tr:not(:last-child){
+  border-bottom: 1px solid var(--border1);
+}
+main.myVideos table th span{
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1rem;
+  font-size: .8rem;
+  font-weight: 500;
+}
+main.myVideos table td .videoInfo{
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+main.myVideos table td .videoInfo .mobileOptionsButton{
+  display: none;
+  position: absolute;
+  top: 10px;
+  right: 20px;
+  padding: 5px;
+  background-color: var(--background2);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color .2s ease;
+}
+main.myVideos table td .videoInfo .mobileOptionsButton:hover{
+  background-color: var(--background3);
+}
+main.myVideos table td .videoInfo .mobileOptionsButton svg{
+  opacity: 0.5;
+  width: 22px;
+  height: 22px;
+}
+main.myVideos table td .videoInfo .mobileOptionsButton svg path{
+  stroke-width: 2;
+  stroke: var(--accentBlue2);
+}
+main.myVideos table td .videoInfo > div{
+  flex-shrink: 0;
+}
+main.myVideos table td .videoInfo img{
+  width: 170px;
+  aspect-ratio: 16 / 9;
+  background-color: var(--background2);
+  border-radius: 12px;
+  object-fit: cover;
+  pointer-events: none;
+}
+main.myVideos table td .videoInfo .duration {
+  position: absolute;
+  font-size: 0.75rem;
+  font-weight: 500;
+  bottom: 5px;
+  right: 5px;
+  padding: 2px 6px;
+  background-color: var(--seethroughtBlack);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  border: 1px solid var(--border2);
+  color: var(--text1);
+  border-radius: var(--bR);
+  pointer-events: none;
+}
+main.myVideos table td .videoInfo .videoActions{
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+main.myVideos tr:hover td .videoInfo .videoActions{
+  opacity: 1;
+  pointer-events: all;
+}
+main.myVideos table td .videoInfo .videoActions button,
+main.myVideos table td .videoInfo .videoActions a{
+  padding: 10px;
+  background-color: var(--background2);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+main.myVideos table td .videoInfo .videoActions button:hover,
+main.myVideos table td .videoInfo .videoActions a:hover{
+  background-color: var(--background3);
+}
+main.myVideos table td .videoInfo .videoActions button svg,
+main.myVideos table td .videoInfo .videoActions a svg{
+  width: 18px;
+  height: 18px;
+}
+main.myVideos table td .videoInfo .videoActions button svg path,
+main.myVideos table td .videoInfo .videoActions a svg path{
+  stroke: var(--accentBlue2);
+  fill: transparent;
+  stroke-width: 2;
+}
+main.myVideos td h3{
+  font-size: 1rem;
+  line-height: 1.2;
+  font-weight: 500;
+  width: fit-content;
+  max-width: 400px;
+  overflow: hidden;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+}
+main.myVideos td .visibility{
+  display: flex;
+  padding: 0.45rem 0.85rem;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  border: 1px solid var(--border1);
+  cursor: pointer;
+  transition: background-color .2s ease;
+}
+main.myVideos td .visibility.public{
+  background-color: var(--background2);
+}
+main.myVideos td .visibility.public:hover{
+  background-color: var(--background3);
+}
+main.myVideos td .visibility svg{
+  width: 18px;
+  height: 18px;
+}
+main.myVideos td .visibility svg path{
+  stroke-width: 1;
+  stroke: var(--text1);
+}
+main.myVideos table input{
+  accent-color: var(--accentBlue1);
+  width: 16px;
+  height: 16px;
+}
+main.myVideos .libraryContent{
+  padding: 2rem 1.25rem 1rem 1rem;
+}
+main.myVideos .libraryShell{
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.35rem 0 0;
+}
+main.myVideos .libraryHeader{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0 0 0.1rem;
+}
+main.myVideos .libraryHeading{
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+main.myVideos .libraryHeading h1{
+  margin: 0;
+  font-size: 1.65rem;
+  line-height: 1.05;
+  font-weight: 700;
+  color: var(--text1);
+}
+main.myVideos .libraryHeading p{
+  margin: 0;
+  max-width: 560px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text2);
+}
+main.myVideos .filter svg path{
+  stroke: var(--text1);
+}
+main.myVideos .filter{
+  margin-top: 0;
+  padding: 0.72rem 1rem !important;
+  min-width: min(100%, 330px);
+  width: min(100%, 330px);
+  gap: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--borderWhite) 8%, transparent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--background4) 74%, transparent), color-mix(in srgb, var(--background4) 76%, transparent));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 60px color-mix(in srgb, var(--background1) 28%, transparent);
+}
+main.myVideos .filter svg{
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+main.myVideos .filter input{
+  padding-block: 0;
+  font-size: 0.95rem;
+  background: transparent;
+  color: var(--text1);
+}
+main.myVideos .filter input::placeholder{
+  color: var(--text2);
+}
+main.myVideos .playlistAddBtn{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  border: 1px solid color-mix(in srgb, var(--borderWhite) 8%, transparent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--background4) 74%, transparent), color-mix(in srgb, var(--background4) 76%, transparent));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 60px color-mix(in srgb, var(--background1) 28%, transparent);
+  color: var(--text1);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+main.myVideos .playlistAddBtn:hover{
+  background: linear-gradient(180deg, color-mix(in srgb, var(--background4) 84%, transparent), color-mix(in srgb, var(--background4) 88%, transparent));
+  border-color: color-mix(in srgb, var(--borderWhite) 12%, transparent);
+}
+main.myVideos .playlistAddBtn svg{
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+main.myVideos .playlistAddBtn:hover svg{
+  transform: rotate(90deg);
+}
+main.myVideos .playlistAddBtn.mobile{
+  display: none;
+}
+main.myVideos .libraryTableWrap{
+  border: 1px solid var(--border1);
+  border-radius: 20px;
+  background: var(--background1);
+  overflow: hidden;
+}
+main.myVideos table{
+  border-collapse: separate;
+  border-spacing: 0;
+}
+main.myVideos table thead tr{
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  overflow: hidden;
+}
+main.myVideos table th{
+  background: transparent;
+  color: var(--text2);
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+main.myVideos table th svg path{
+  stroke: var(--text2);
+  fill: var(--text2);
+}
+main.myVideos table th.sortable.active{
+  color: var(--text1);
+}
+main.myVideos table th.sortable.active svg path{
+  stroke: var(--text1);
+  fill: var(--text1);
+}
+main.myVideos table th.notHoverable:hover{
+  background: transparent;
+}
+main.myVideos table th, main.myVideos table td{
+  padding: 0.95rem 1.35rem;
+}
+main.myVideos table td{
+  color: var(--text2);
+  transition: color .2s ease;
+}
+main.myVideos table th:first-child{
+  border-right: 1px solid var(--border1);
+}
+main.myVideos tr td:first-child{
+  border-right: 1px solid var(--border1);
+}
+main.myVideos tbody tr{
+  transition: background-color .2s ease;
+}
+main.myVideos tbody tr:hover{
+  background-color: var(--background2);
+}
+main.myVideos tbody tr:hover td{
+  color: var(--text1);
+}
+main.myVideos tr:not(:last-child){
+  border-bottom: 1px solid var(--border1);
+}
+main.myVideos table th span{
+  gap: 0.8rem;
+}
+main.myVideos table td > span{
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+main.myVideos #selectedButtons{
+  margin-left: 1rem;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+main.myVideos #selectedButtons button{
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border1);
+  box-shadow: none;
+}
+main.myVideos table td .videoInfo{
+  gap: 1rem;
+}
+main.myVideos table td .videoInfo img{
+  width: 200px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+main.myVideos td h3{
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--text1);
+}
+main.myVideos td h5{
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  color: var(--text2);
+  max-width: 350px;
+  width: fit-content;
+}
+main.myVideos tbody tr:hover td > p{
+  color: var(--text1);
+}
+main.myVideos table td .videoInfo .videoActions{
+  margin-top: 0.65rem;
+  gap: 0.65rem;
+}
+main.myVideos table td .videoInfo .videoActions button,
+main.myVideos table td .videoInfo .videoActions a{
+  padding: 0.5rem;
+  border: 1px solid var(--border1);
+  background: var(--background2);
+  box-shadow: none;
+}
+main.myVideos table td .videoInfo .videoActions button:hover,
+main.myVideos table td .videoInfo .videoActions a:hover{
+  background: var(--background3);
+}
+main.myVideos td .visibility.private{
+  background: var(--accentRed);
+}
+main.myVideos td .visibility.private:hover{
+  filter: brightness(0.9);
+}
+main.myVideos td > p{
+  color: var(--text2);
+  font-weight: 500;
+}
+@media screen and (max-width: 1300px) {
+  main.myVideos table th:nth-child(5), main.myVideos table td:nth-child(5){
+    display: none;
+  }
+}
+@media screen and (max-width: 1160px) {
+
+  main.myVideos .libraryHeader{
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  main.myVideos .filter{
+    min-width: 0;
+    width: 100%;
+  }
+
+  main.myVideos table th:nth-child(4), main.myVideos table td:nth-child(4),
+  main.myVideos table th:nth-child(6), main.myVideos table td:nth-child(6){
+    display: none;
+  }
+}
+@media screen and (max-width: 570px) {
+  main.myVideos table th:nth-child(2), main.myVideos table td:nth-child(2),
+  main.myVideos table th:nth-child(3), main.myVideos table td:nth-child(3){
+    display: none;
+  }
+  main.myVideos table th, main.myVideos table td, main.myVideos table tr{
+    border: none !important;
+    padding: 0.25rem 1rem 1rem 0;
+    border-radius: 16px !important;
+  }
+  main.myVideos table input, main.myVideos table td .videoInfo .videoActions{
+    display: none;
+  }
+  main.myVideos table td .videoInfo img{
+    width: 140px;
+    aspect-ratio: 16 / 9.5;
+  }
+  main.myVideos{
+    padding-top: 83px;
+  }
+  main.myVideos .libraryContent{
+    padding: 0;
+  }
+  main.myVideos .libraryShell{
+    padding: 1rem;
+    border-radius: 22px;
+  }
+  main.myVideos .libraryHeader{
+    display: none;
+  }
+  main.myVideos table thead, main.myVideos .filter{
+    display: none;
+  }
+  main.myVideos .playlistAddBtn.mobile{
+    display: inline-flex;
+  }
+  main.myVideos .libraryTableWrap{
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+  main.myVideos table td .videoInfo{
+    align-items: flex-start;
+  }
+  main.myVideos table td > span{
+    padding-right: 40px;
+  }
+  main.myVideos table td .videoInfo .mobileOptionsButton{
+    display: block;
+  }
+}
+@media screen and (max-width: 350px) {
+
+  main.myVideos table td .videoInfo img{
+    width: 120px;
+    aspect-ratio: 16 / 10;
+  }
+}
+.roleActionsCell{gap:.55rem}
+.roleActionsCell button{display:grid;width:38px;height:38px;place-items:center;border-radius:var(--bR);background:var(--background2);cursor:pointer;transition:background-color 180ms ease,transform 180ms ease}
+.roleActionsCell button:hover{background:var(--background3);transform:translateY(-1px)}
+.roleActionsCell button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.roleActionsCell button.edit{background:var(--background2);color:var(--accentBlue2)}
+.roleActionsCell button.delete{position:relative;background:var(--background2);color:var(--accentRed3)}
+.roleActionsCell button.delete::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--accentRed);opacity:.22;transition:opacity 180ms ease}
+.roleActionsCell button.delete:hover::before{opacity:.3}
+.roleActionsCell button.delete svg{position:relative;z-index:1}
+.roleActionsCell svg{width:19px;height:19px;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width: 600px) {
+  .roleActionsCell{gap:.35rem}
+  .roleActionsCell button{width:34px;height:34px}
+}
+main.managementPage .libraryShell { gap: 1.25rem; }
+main.managementPage .libraryHeader { display: flex; }
+main.managementPage .managementToolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+main.managementPage .filter { display: flex; flex: 1 1 280px; width: auto; min-width: 0; max-width: 460px; border-color: var(--border1); background: var(--background2); box-shadow: none; }
+main.managementPage .filter input { width: 100%; min-width: 0; }
+main.managementPage .filter:focus-within { border-color: var(--accentBlue2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accentBlue2) 16%, transparent); }
+main.managementPage .filter input:focus-visible { outline: none; }
+main.managementPage .playlistAddBtn { width: 46px; min-width: 46px; height: 46px; border-radius: 50%; border-color: var(--border1); background: var(--background2); box-shadow: none; }
+main.managementPage .playlistAddBtn:hover { background: var(--background3); }
+main.managementPage .playlistAddBtn svg path { stroke: var(--accentBlue2); }
+main.managementPage table th { background: var(--background3); text-transform: none; letter-spacing: normal; font-size: .76rem; }
+main.managementPage table th.notHoverable:hover { background: var(--background3); }
+main.managementPage table th, main.managementPage table td { padding: 1rem 1.25rem; }
+main.managementPage table td { font-size: .88rem; }
+main.managementPage table th:first-child, main.managementPage table td:first-child { border-right: none; }
+main.managementPage table tbody tr + tr > td { border-top: 1px solid var(--border1); }
+main.managementPage tbody tr:hover { background: var(--background3); }
+main.managementPage table th.sortable.active { color: var(--accentBlue2); }
+main.managementPage table th .platformUsersSortArrow path, main.managementPage table th.sortable.active .platformUsersSortArrow path { stroke: currentColor; fill: none; }
+main.managementPage table th.sortable { position: relative; white-space: nowrap; }
+main.managementPage table th.sortable .platformUsersSortButton::after { content: ""; position: absolute; inset: 0; }
+main.managementPage table th.sortable:has(.platformUsersSortButton:focus-visible) { outline: 2px solid var(--accentBlue2); outline-offset: -2px; }
+main.managementPage table th.sortable .platformUsersSortButton:focus-visible { outline: none; }
+main.myVideos.managementPage table th > span {
+  min-height: 2.5rem;
+  flex-wrap: nowrap;
+  font-size: inherit;
+}
+main.myVideos.managementPage #selectedButtons { flex-wrap: nowrap; }
+main.myVideos.managementPage #selectedButtons button {
+  box-sizing: border-box;
+  height: 2.5rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+main.managementPage table th p { padding-block: .25rem; }
+main.managementPage table td > span, main.managementPage table td .videoInfo { gap: .75rem; }
+main.managementPage table td .videoInfo > span { min-width: 0; }
+main.managementPage table td .videoInfo img { width: 150px; border-radius: 8px; }
+main.managementPage td .videoInfo h3 { font-size: .88rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+main.managementPage td .videoInfo h3 { -webkit-line-clamp: 1; line-clamp: 1; }
+main.managementPage td .videoInfo h5 { font-size: .8rem; line-height: 1.35; }
+main.managementPage table td .videoInfo .videoActions { margin-top: .35rem; gap: .4rem; opacity: 1; pointer-events: auto; }
+main.managementPage table td .videoInfo .videoActions button, main.managementPage table td .videoInfo .videoActions a { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: none; background: var(--background2); }
+main.managementPage table td .videoInfo .videoActions button:hover, main.managementPage table td .videoInfo .videoActions a:hover { background: var(--background3); }
+main.managementPage td .visibility { padding: .35rem .6rem; font-size: .76rem; border: 0; border-radius: 6px; background: var(--background3); color: var(--accentBlue2); }
+main.managementPage td .visibility.private { background: color-mix(in srgb, var(--accentRed) 14%, var(--background2)); color: var(--accentRed3); }
+main.managementPage td .visibility svg path { stroke: currentColor; }
+.managementRowActions { display: flex; align-items: center; gap: .55rem; }
+.managementRowActions button, .managementRowActions a { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; background: var(--background2); color: var(--accentBlue2); cursor: pointer; transition: background-color .2s; }
+.managementRowActions button:hover, .managementRowActions a:hover { background: var(--background3); }
+.managementRowActions .danger { color: var(--accentRed3); }
+.managementRowActions .danger:hover { background: color-mix(in srgb, var(--accentRed) 14%, var(--background3)); }
+.managementRowActions button:disabled { opacity: .45; cursor: not-allowed; }
+.managementRowActions svg { width: 19px; height: 19px; }
+.managementRowActions svg path { stroke: currentColor; }
+@media (max-width: 1160px) {
+  main.managementPage table td .videoInfo img { width: 140px; }
+}
+@media (max-width: 800px) {
+  .managementPeopleRow .managementRowActions { grid-column: 2; grid-row: 1 / 4; align-self: start; }
+  main.managementPage .filter { max-width: none; }
+}
+@media (max-width: 570px) {
+  main.managementPage .libraryHeading h1 { font-size: 1.4rem; }
+  main.managementPage .libraryHeading p { font-size: .85rem; }
+  main.managementPage table td { padding: 1rem !important; border-radius: 0 !important; }
+  main.managementPage table tbody tr + tr > td { border-top: 1px solid var(--border1) !important; }
+  main.managementPage table td > span { padding-right: 28px; }
+  main.managementPage table td .videoInfo img { width: 100px; }
+  main.managementPage table td .videoInfo .videoActions { display: none; }
+  main.managementPage table td .videoInfo .mobileOptionsButton { right: 8px; }
+  .managementRowActions { gap: .35rem; }
+  .managementRowActions button, .managementRowActions a { width: 34px; height: 34px; }
+}

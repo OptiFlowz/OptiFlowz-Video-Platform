@@ -1,3 +1,4 @@
+import "~/styles/home.css";
 import ItemSlider from "../itemSlider/itemSlider";
 import HomeBanner from "./HomeBanner";
 import { useEffect, useRef, useState } from "react";

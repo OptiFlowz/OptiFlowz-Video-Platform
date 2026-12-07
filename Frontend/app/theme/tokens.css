@@ -1,0 +1,132 @@
+
+
+:root {
+  /* Question bank type colors, shared by badges and item icons. */
+  --questionSingleChoiceColor: color-mix(in srgb, var(--accentBlue2) 65%, var(--text2));
+  --questionMultipleChoiceColor: color-mix(in srgb, var(--accentGreen2) 65%, var(--text2));
+  --questionMatchingColor: color-mix(in srgb, var(--analyticsActiveUsersOverTime) 65%, var(--text2));
+
+  /* Expanded desktop sidebar: fit up to three columns with a 340px card minimum. */
+  --video-grid-columns: repeat(auto-fill, minmax(min(100%, max(340px, calc((100% - 2 * var(--video-grid-gap)) / 3))), 1fr));
+  --background: #090a0b;
+  --foreground: #ededed;
+
+  --outfit: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+
+  --contentWidth: 1480px;
+  --video-grid-gap: 1rem;
+  --video-grid-row-gap: 1rem;
+
+  --bR: calc(infinity * 1px);
+
+  --backgroundC1: rgba(49, 52, 63, 0.4);
+  --backgroundC2: rgba(28, 30, 40, 0.6);
+
+  --blueAccent1: #003e8e;
+  --blueAccent2: #338cff;
+  --blueAccent3: #4c9aff;
+
+  --blueButtonGradient: linear-gradient(-45deg, var(--blueAccent1), var(--blueAccent2), var(--blueAccent3));
+
+  --background1: var(--background);
+  --background2: var(--backgroundC1);
+  --background15: rgba(39, 41, 53, 0.15);
+  --background3: var(--background15);
+  --background4: #11141a;
+
+  --backgroundGradient1: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.04) 75%);
+
+  --seethroughtBlack: rgba(0, 0, 0, 0.6);
+  --seeThroughtWhite: rgba(255, 255, 255, 0.92);
+
+  --borderC1: rgba(255, 255, 255, 0.14);
+  --borderC2: rgba(255, 255, 255, 0.035);
+
+  --border1: var(--borderC1);
+  --border2: var(--borderC2);
+  --border3: rgba(255, 255, 255, 0.06);
+  --borderWhite: rgba(255, 255, 255, 1);
+
+  --textC1: rgba(255, 255, 255, 0.6);
+  --textC2: rgba(255, 255, 255, 0.7);
+
+  --text1: var(--foreground);
+  --text2: var(--textC1);
+  --text3: var(--textC2);
+
+  --threadC1: #495153;
+
+  --accentRedC1: rgb(255, 46, 46, 0.5);
+
+  --accentBlue: var(--blueAccent1);
+  --accentBlue2: var(--blueAccent2);
+  --accentBlue3: var(--blueAccent3);
+  --accentOrange: var(--blueAccent2);
+  --accentOrange2: var(--blueAccent3);
+  --accentGray: rgba(255, 255, 255, 0.5);
+  --accentRed: rgb(188, 57, 57);
+  --accentRed2: rgba(188, 57, 57, 0.5);
+  --accentRed3: rgb(241, 57, 57);
+  --accentGreen1: rgb(208, 250, 229);
+  --accentGreen2: rgb(126, 184, 75);
+  --progressAccentOrange: var(--blueAccent2);
+
+  --analyticsChart1: #2148ad;
+  --analyticsChart2: #2859df;
+  --analyticsChart3: #4d75e5;
+  --analyticsChart4: #7093e8;
+  --analyticsChart5: #9bb4dc;
+  --analyticsChart6: #c5d1e5;
+  --analyticsWatchTimeOverTime: #3f78f0;
+  --analyticsViewsOverTime: #f59e0b;
+  --analyticsSignupsOverTime: #10b981;
+  --analyticsActiveUsersOverTime: #a855f7;
+  --analyticsCompletionBuckets: #ef4444;
+
+  --playButtonBg1: rgba(0, 0, 0, 0.6);
+
+  --headerSurface: rgba(5, 7, 11, 0.72);
+  --headerBorderColor: rgba(255, 255, 255, 0.08);
+  --headerShadowColor: rgba(0, 0, 0, 0.28);
+
+  --privacyBannerSurface: linear-gradient(135deg, rgba(7, 10, 16, 0.88), rgba(3, 5, 9, 0.84));
+  --privacyDialogSurface: linear-gradient(145deg, rgba(6, 9, 15, 0.96), rgba(2, 4, 8, 0.94));
+  --privacyBackdropSurface: rgba(2, 5, 10, 0.58);
+  --privacyBorderColor: rgba(255, 255, 255, 0.16);
+  --privacyActionBorderColor: rgba(255, 255, 255, 0.15);
+  --privacyRowBorderColor: rgba(255, 255, 255, 0.1);
+  --privacyActionSurface: rgba(255, 255, 255, 0.07);
+  --privacyActionHoverSurface: rgba(255, 255, 255, 0.11);
+  --privacyMutedActionSurface: rgba(255, 255, 255, 0.035);
+  --privacyRowSurface: rgba(255, 255, 255, 0.055);
+  --privacyInsetHighlight: rgba(255, 255, 255, 0.08);
+  --privacySoftInsetHighlight: rgba(255, 255, 255, 0.04);
+  --privacyStrongInsetHighlight: rgba(255, 255, 255, 0.25);
+  --privacyStrongInsetHighlightHover: rgba(255, 255, 255, 0.28);
+  --privacyAccentGlow: rgba(51, 140, 255, 0.16);
+  --privacyAccentBorderColor: rgba(88, 157, 255, 0.82);
+  --privacyAccentHoverBorderColor: rgba(105, 169, 255, 0.65);
+  --privacyAccentFocusColor: rgba(105, 169, 255, 0.95);
+  --privacyAccentShadowColor: rgba(51, 140, 255, 0.3);
+  --privacyAccentShadowHoverColor: rgba(51, 140, 255, 0.38);
+  --privacyBannerShadowColor: rgba(0, 0, 0, 0.58);
+  --privacyDialogShadowColor: rgba(0, 0, 0, 0.68);
+  --privacyActionShadowColor: rgba(0, 0, 0, 0.2);
+  --privacyPrimarySurface: linear-gradient(135deg, var(--accentBlue2), var(--accentBlue));
+  --privacyPrimaryHoverSurface: linear-gradient(135deg, var(--accentBlue3), var(--accentBlue2));
+
+  --footerSurface: linear-gradient(
+    180deg,
+    var(--background1) 0%,
+    var(--background4) 50%,
+    color-mix(in srgb, var(--accentBlue) 58%, var(--background1)) 100%
+  );
+
+  --headerHeight: 90px;
+}
+:root {
+  --popup-enter-duration: 320ms;
+  --popup-exit-duration: 200ms;
+  --popup-enter-ease: cubic-bezier(.16, 1, .3, 1);
+  --popup-exit-ease: cubic-bezier(.4, 0, 1, 1);
+}
