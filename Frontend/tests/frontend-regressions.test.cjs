@@ -6,7 +6,8 @@ const ts = require('typescript');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 const { act } = React;
-const { createRoot } = require('react-dom/client');
+const { createRoot, hydrateRoot } = require('react-dom/client');
+const { renderToString } = require('react-dom/server');
 const { useQuery, useQueryClient, QueryClient, QueryClientProvider } = require('@tanstack/react-query');
 const project = path.resolve(__dirname, '..');
 
@@ -538,6 +539,51 @@ test('switching accounts replaces legacy caches, aborts in-flight work and reset
   await act(async () => root.unmount());
   container.mountedRoot = null;
   await waitForUpdates(); // Drain cancellation notifications before removing the test DOM.
+});
+
+test('hydrating a stored session preserves SSR DOM nodes and mounts once, then remounts on account switch', async t => {
+  const load = modules();
+  const auth = load('app/auth/session.ts');
+  const Boundary = load('app/auth/sessionBoundary.tsx').default;
+  let mounts = 0;
+  let queryCalls = 0;
+  function Consumer() {
+    const token = auth.getToken();
+    React.useEffect(() => { mounts++; }, []);
+    const result = useQuery({
+      queryKey: ['legacy-private-list'],
+      queryFn: async () => { queryCalls++; return token ?? 'anonymous'; },
+      staleTime: Infinity,
+    });
+    return React.createElement('p', { 'data-shell': 'hero' }, result.data ?? 'ssr-shell');
+  }
+  const html = renderToString(React.createElement(Boundary, null, React.createElement(Consumer)));
+  const container = dom(t);
+  container.innerHTML = html;
+  const ssrNode = container.querySelector('[data-shell="hero"]');
+  auth.saveSession(session('A'), true);
+  const errors = [];
+  let root;
+  await act(async () => {
+    root = hydrateRoot(container, React.createElement(Boundary, null, React.createElement(Consumer)), {
+      onRecoverableError: error => errors.push(error),
+    });
+    container.mountedRoot = root;
+  });
+  await waitForUpdates();
+  assert.deepEqual(errors, []);
+  assert.equal(container.querySelector('[data-shell="hero"]'), ssrNode, 'hydration must preserve SSR DOM nodes for a stored session');
+  assert.equal(mounts, 1, 'hydration must mount providers and page once');
+  assert.equal(queryCalls, 1, 'initial query must not be cancelled and refired during hydration');
+  assert.equal(container.textContent, 'A');
+  await act(async () => { auth.clearSession(); auth.saveSession(session('B'), false); });
+  await waitForUpdates();
+  assert.notEqual(container.querySelector('[data-shell="hero"]'), ssrNode, 'real account switch must remount the tree');
+  assert.equal(mounts, 2);
+  assert.equal(container.textContent, 'B');
+  await act(async () => root.unmount());
+  container.mountedRoot = null;
+  await waitForUpdates();
 });
 
 test('connection failures and retry keep the active form mounted with its draft', async t => {

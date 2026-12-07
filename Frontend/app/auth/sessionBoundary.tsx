@@ -6,6 +6,9 @@ import { getToken, subscribeToSession, isRedirectingToLogin } from "./session";
 
 import Loader from "~/components/loaders/loader";
 
+const UNHYDRATED = Symbol("unhydrated");
+type SessionSnapshot = string | null | typeof UNHYDRATED;
+
 function SessionQueries({ children }: { children: React.ReactNode }) {
   // A fresh cache and component tree for each session, including legacy query keys.
   const [client] = useState(() => new QueryClient());
@@ -18,9 +21,18 @@ function SessionQueries({ children }: { children: React.ReactNode }) {
 
 export default function SessionBoundary({ children }: { children: React.ReactNode }) {
   const redirecting = useSyncExternalStore(subscribeToSession, isRedirectingToLogin, () => false);
-  const token = useSyncExternalStore(subscribeToSession, getToken, () => null);
-  // The server/first hydration snapshot is anonymous. Public content can render
-  // immediately; a stored session receives its own fresh cache after hydration.
+  const token = useSyncExternalStore<SessionSnapshot>(subscribeToSession, getToken, () => UNHYDRATED);
+  const [session, setSession] = useState<{ token: SessionSnapshot; key: number }>(() => ({ token, key: 0 }));
+
+  // Preserve the hydrated DOM and QueryClient on the initial SSR -> stored session handoff;
+  // only remount when the client session actually changes (login, logout, account switch).
+  if (token !== UNHYDRATED && session.token !== token) {
+    setSession(current => ({
+      token,
+      key: current.token === UNHYDRATED ? current.key : current.key + 1,
+    }));
+  }
+
   if (redirecting) return <Loader />;
-  return <SessionQueries key={token ?? "anonymous"}>{children}</SessionQueries>;
+  return <SessionQueries key={session.key}>{children}</SessionQueries>;
 }
