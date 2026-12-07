@@ -480,7 +480,7 @@ main.videoAnalyticsPage .channelAnalyticsBestVideoRank{
   place-items: center;
   border: 1px solid var(--border1);
   border-radius: calc(16px - 0.55rem);
-  background-color: var(--background1);
+  background-color: var(--background2);
   color: var(--text2);
   font-size: 1.1rem;
   font-weight: 700;
