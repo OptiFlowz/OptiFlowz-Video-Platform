@@ -1,4 +1,3 @@
-import '~/styles/account.css';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getToken } from '~/functions';

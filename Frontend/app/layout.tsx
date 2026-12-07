@@ -1,4 +1,3 @@
-import "./theme/tokens.css";
 import "./app.css";
 import type { Metadata, Viewport } from "next";
 import Providers from "./providers";

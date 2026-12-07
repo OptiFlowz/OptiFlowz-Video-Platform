@@ -1,4 +1,3 @@
-import "~/styles/auth.css";
 import { ArrowForwardSVG, passwordHideSVG, passwordShowSVG } from "~/constants";
 import {
   useContext,

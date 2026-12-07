@@ -1,4 +1,3 @@
-import "~/styles/play.css";
 import { useParams, useLocation, useNavigate } from "react-router";
 import PlayPageSkeleton from "./PlayPageSkeleton";
 import PlayerCollection from "./playerCollection/playerCollection";

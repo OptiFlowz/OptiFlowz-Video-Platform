@@ -1,4 +1,3 @@
-import '~/styles/playlist.css';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getToken } from '~/functions';

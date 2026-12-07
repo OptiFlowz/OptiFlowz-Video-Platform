@@ -1,4 +1,3 @@
-import "~/styles/auth.css";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import Loader from "~/components/loaders/loader";

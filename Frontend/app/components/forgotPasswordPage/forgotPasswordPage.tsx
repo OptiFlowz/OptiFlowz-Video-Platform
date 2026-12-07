@@ -1,4 +1,3 @@
-import "~/styles/auth.css";
 import { passwordHideSVG, passwordShowSVG } from "~/constants";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router";

@@ -1,4 +1,3 @@
-import "~/styles/management.css";
 import { useAuthorization } from "~/authorization/authorization";
 import { Link, NavLink } from "react-router";
 import DefaultProfile from "../../../../assets/DefaultProfile.webp";

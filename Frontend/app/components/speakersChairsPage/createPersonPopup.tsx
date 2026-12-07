@@ -1,4 +1,3 @@
-import "~/styles/management.css";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import DefaultProfile from "../../../assets/DefaultProfile.webp";
