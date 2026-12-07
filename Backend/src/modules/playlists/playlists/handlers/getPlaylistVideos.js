@@ -3,8 +3,11 @@ import { readPool } from '../../../../database/index.js';
 import {
   buildVideoCardSelect,
   buildVideoCardJoins,
-  buildVideoCardVisibilityWhere,
 } from '../../../../database/sql/videoCardFragments.js';
+import {
+  visibleVideoWhere,
+  videoCardAudienceWhere,
+} from '../../../../common/videoAccess.js';
 import { z } from 'zod';
 import { validateOrThrow } from '../../../../common/input.validation.js';
 
@@ -44,7 +47,8 @@ export async function getPlaylistVideosInternal(object, userId = null) {
     JOIN playlist_items pi ON pi.video_id = v.id
     JOIN playlists pl ON pi.playlist_id = pl.id
     WHERE
-      ${buildVideoCardVisibilityWhere('$4')}
+      ${visibleVideoWhere({ userParam: '$4' })}
+      AND ${videoCardAudienceWhere('$4')}
       AND pi.playlist_id = $1
       AND (
         pl.status = 'public'
@@ -63,7 +67,8 @@ export async function getPlaylistVideosInternal(object, userId = null) {
     JOIN playlist_items pi ON pi.video_id = v.id
     JOIN playlists pl ON pi.playlist_id = pl.id
     WHERE
-      ${buildVideoCardVisibilityWhere('$2')}
+      ${visibleVideoWhere({ userParam: '$2' })}
+      AND ${videoCardAudienceWhere('$2')}
       AND pi.playlist_id = $1
       AND (
         pl.status = 'public'
