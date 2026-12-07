@@ -24,7 +24,7 @@ test('a downward select stays below its trigger and focuses options without scro
   });
   const compiled = ts.transpileModule(fs.readFileSync('app/components/customSelect/customSelect.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(require, loaded, loaded.exports);
+  new Function('require', 'module', 'exports', compiled)(id => id === '~/constants' ? { CheckSVG: React.createElement('svg') } : require(id), loaded, loaded.exports);
   const Select = loaded.exports.default;
   const selected = [];
   await act(async () => root.render(React.createElement(Select, {
@@ -59,6 +59,18 @@ test('a downward select stays below its trigger and focuses options without scro
   await act(async () => options[1].click());
   assert.deepEqual(selected, ['multiple']);
   assert.equal(document.querySelector('.customSelectTrigger').getAttribute('aria-expanded'), 'false');
+
+  await act(async () => root.render(React.createElement(Select, {
+    ariaLabel: 'Captions', value: 'ja', onChange: () => {},
+    options: [
+      { value: 'en', label: 'English', completionLabel: 'Complete' },
+      { value: 'ja', label: 'Japanese', completionLabel: null },
+    ],
+  })));
+  const [ready, draft] = document.querySelectorAll('[role="option"]');
+  assert.ok(ready.querySelector(':scope > :last-child[aria-label="Complete"] svg'));
+  assert.equal(draft.getAttribute('aria-selected'), 'true');
+  assert.equal(draft.querySelector('svg'), null);
 
   const categoryProps = {
     ariaLabel: 'Question category', value: '',

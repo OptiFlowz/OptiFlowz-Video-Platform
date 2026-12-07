@@ -1,10 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { CheckSVG } from "~/constants";
+
 export type CustomSelectOption = {
   value: string | number;
   label: string;
   disabled?: boolean;
   hidden?: boolean;
+  completionLabel?: string | null;
 };
 
 type CustomSelectProps = {
@@ -78,7 +81,12 @@ function CustomSelect({
         className={`customSelectOption ${selected ? "isSelected" : ""}`}
       >
         <span>{option.label}</span>
-        {selected ? (
+        {option.completionLabel && (
+          <span className="customSelectCompletion" role="img" aria-label={option.completionLabel} title={option.completionLabel}>
+            {CheckSVG}
+          </span>
+        )}
+        {selected && option.completionLabel === undefined ? (
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d="m4.5 10.5 3.4 3.4 7.6-7.8" />
           </svg>

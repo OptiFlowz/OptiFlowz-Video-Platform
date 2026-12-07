@@ -1294,6 +1294,7 @@ header .primaryNavigation .primaryNavigationBrand::before {
 	background: color-mix(in srgb, var(--accentBlue2) 16%, var(--background1));
 }
 
+.customSelectCompletion { display: inline-flex; flex: none; }
 .customSelectOption > span {
 	min-width: 0;
 	overflow-wrap: anywhere;
@@ -2995,13 +2996,15 @@ mux-player::part(menu-item) {
 .sidePlaylists .similar .playCard.active::after {
   content: attr(data-playing-label);
   position: absolute;
-  top: -2px;
-  left: -2px;
-  padding: 4px 20px;
+  top: 7px;
+  left: 7px;
+  padding: 3px 9px;
   background-color: var(--foreground);
   color: var(--accentBlue);
   border: 1px solid var(--accentBlue);
+  font-size: 0.8125rem;
   font-weight: 600;
+  line-height: 1.25;
   border-radius: 999px;
   z-index: 2;
 }
@@ -3240,22 +3243,15 @@ mux-player::part(menu-item) {
 
 .videoInfo .videoTagsBar .tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.5rem;
   flex: 1;
   min-width: 0;
 }
 
-.videoInfo .videoTagsBar .tags.isCollapsed {
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.videoInfo .videoTagsBar .tags.isExpanded {
-  flex-wrap: wrap;
-  overflow: visible;
-}
+.videoInfo .videoTagsBar .expandableRowsViewport { flex: 1; }
+.videoInfo .videoTagsBar .tag { white-space: nowrap; }
 
 .videoInfo .videoTagsToggle {
   display: inline-flex;
@@ -9845,9 +9841,7 @@ footer > span.footerCopyright {
     display: block;
     gap: 0.5rem;
   }
-  .videoInfo .videoTagsBar .tags,
-  .videoInfo .videoTagsBar .tags.isCollapsed,
-  .videoInfo .videoTagsBar .tags.isExpanded {
+  .videoInfo .videoTagsBar .tags {
     gap: 7px;
     flex-wrap: nowrap;
     white-space: nowrap;

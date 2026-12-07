@@ -1,3 +1,4 @@
+import ExpandableRows from "../shared/ExpandableRows";
 import "flag-icons/css/flag-icons.min.css";
 import { WorldMapSVG, type WorldMapCountry } from "./lazyWorldMap";
 import {
@@ -166,15 +167,10 @@ function GeographicBreakdownSection({
   const mapPanFrameRef = useRef<number | null>(null);
   const pendingMapViewRef = useRef<MapView | null>(null);
   const countryPopupRef = useRef<CountryPopupHandle | null>(null);
-  const [showAllCountries, setShowAllCountries] = useState(false);
 
   const geographicCountries = Object.entries(breakdown)
     .filter(([, country]) => country.totalViews > 0)
     .sort(([, a], [, b]) => b.totalViews - a.totalViews);
-  const visibleGeographicCountries = showAllCountries
-    ? geographicCountries
-    : geographicCountries.slice(0, 16);
-  const hasMoreGeographicCountries = geographicCountries.length > 16;
   const maxCountryViews = Math.max(
     1,
     ...geographicCountries
@@ -406,8 +402,9 @@ function GeographicBreakdownSection({
               </div>
             </div>
 
-            <div className="videoAnalyticsCountryGrid">
-              {visibleGeographicCountries.map(([code, country]) => (
+            <ExpandableRows className="videoAnalyticsCountryGrid" buttonClassName="videoAnalyticsCountriesToggle"
+                more={t("readMore")} less={t("readLess")} collapsedCount={16}>
+              {geographicCountries.map(([code, country]) => (
                 <button
                   type="button"
                   key={code}
@@ -419,17 +416,7 @@ function GeographicBreakdownSection({
                   <b>{ArrowSVG}</b>
                 </button>
               ))}
-            </div>
-            {hasMoreGeographicCountries ? (
-              <button
-                type="button"
-                className="videoAnalyticsCountriesToggle"
-                aria-expanded={showAllCountries}
-                onClick={() => setShowAllCountries((current) => !current)}
-              >
-                {t(showAllCountries ? "readLess" : "readMore")}
-              </button>
-            ) : null}
+            </ExpandableRows>
           </>
         )}
       </section>

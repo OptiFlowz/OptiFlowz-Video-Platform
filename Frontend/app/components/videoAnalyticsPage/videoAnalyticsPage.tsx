@@ -1,3 +1,4 @@
+import ExpandableRows from "../shared/ExpandableRows";
 import "~/styles/analytics.css";
 import "flag-icons/css/flag-icons.min.css";
 import { WorldMapSVG, type WorldMapCountry } from "../analytics/lazyWorldMap";
@@ -590,7 +591,6 @@ function VideoAnalyticsPage({ mode = "video" }: { mode?: "video" | "channel" }) 
     views: true,
   });
   const [isCompletionBucketsActive, setIsCompletionBucketsActive] = useState(true);
-  const [showAllCountries, setShowAllCountries] = useState(false);
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapViewRef = useRef<MapView>({ zoom: MIN_MAP_ZOOM, x: 0, y: 0 });
   const mapDragRef = useRef<MapDrag | null>(null);
@@ -953,10 +953,6 @@ function VideoAnalyticsPage({ mode = "video" }: { mode?: "video" | "channel" }) 
   const geographicCountries = Object.entries(geographicBreakdown)
     .filter(([, country]) => country.totalViews > 0)
     .sort(([, a], [, b]) => b.totalViews - a.totalViews);
-  const visibleGeographicCountries = showAllCountries
-    ? geographicCountries
-    : geographicCountries.slice(0, 16);
-  const hasMoreGeographicCountries = geographicCountries.length > 16;
   const maxCountryViews = Math.max(
     1,
     ...geographicCountries
@@ -1629,8 +1625,9 @@ function VideoAnalyticsPage({ mode = "video" }: { mode?: "video" | "channel" }) 
                   </div>
                 </div>
 
-                <div className="videoAnalyticsCountryGrid">
-                  {visibleGeographicCountries.map(([code, country]) => (
+                <ExpandableRows className="videoAnalyticsCountryGrid" buttonClassName="videoAnalyticsCountriesToggle"
+                more={t("readMore")} less={t("readLess")} collapsedCount={16}>
+                  {geographicCountries.map(([code, country]) => (
                     <button
                       type="button"
                       key={code}
@@ -1642,17 +1639,7 @@ function VideoAnalyticsPage({ mode = "video" }: { mode?: "video" | "channel" }) 
                       <b>{ArrowSVG}</b>
                     </button>
                   ))}
-                </div>
-                {hasMoreGeographicCountries ? (
-                  <button
-                    type="button"
-                    className="videoAnalyticsCountriesToggle"
-                    aria-expanded={showAllCountries}
-                    onClick={() => setShowAllCountries((current) => !current)}
-                  >
-                    {t(showAllCountries ? "readLess" : "readMore")}
-                  </button>
-                ) : null}
+                </ExpandableRows>
               </>
             )}
           </section>

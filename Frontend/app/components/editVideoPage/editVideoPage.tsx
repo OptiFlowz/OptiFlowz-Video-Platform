@@ -33,6 +33,7 @@ import ContributorSearch from "~/components/uploadPage/contributorSearch";
 import { fetchFn, fetchApiResponse } from "~/API";
 import { getToken } from "~/functions";
 import { PlaybackProtectionCard, VideoVisibilityCard } from "../shared/videoAccessCards";
+import { usePublishedCaptions } from "../shared/usePublishedCaptions";
 import { captionLanguageName } from "../shared/captionLanguage";
 import { useDraftCaptionTrack } from "../shared/useDraftCaptionTrack";
 import { CAPTION_LANGUAGES } from "../shared/captionLanguages";
@@ -229,6 +230,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const savedThumbnailTime = useRef(0);
 
   // Caption status tracking
+  const [isGeneratingCaptionDraft, setIsGeneratingCaptionDraft] = useState(false);
   const [captionStatus, setCaptionStatus] = useState<CaptionStatus>("loading");
   const [captionsModified, setCaptionsModified] = useState(false);
   const [speakersOrChairsModified, setSpeakersOrChairsModified] =
@@ -685,24 +687,31 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
 
   // Captions load independently of the video form and its cached metadata.
-  const generatedCaptions = useGeneratedCaptions(videoId, token);
-  const generatedTrack = generatedCaptions.data?.find(track => captionLanguage === `track:${track.id}`);
+  const captionTracks = useGeneratedCaptions(videoId, token);
+  const generatedTrack = captionTracks.data?.find(track => captionLanguage === `track:${track.id}`);
   const isGenerated = captionLanguage.startsWith("track:");
+  const captionQuery = useEditorCaptions(videoId, captionLanguage, token);
+  const published = usePublishedCaptions(activeTab === "captions" ? videoId : null, previewRevision);
   const captionLanguageOptions = useMemo(() => {
-    const options = CAPTION_LANGUAGES.map(lang => ({
-      value: lang.code,
-      label: captionLanguageName(languageNames, lang.code, lang.name),
-    }));
+    const ready = new Set(published?.map(track => captionLanguageName(languageNames, track.language, track.name)));
+    if (captionQuery.data?.status === "available") {
+      ready.add(captionLanguageName(languageNames, generatedTrack?.language ?? captionLanguage, generatedTrack?.name));
+    }
+    const completion = (name: string) => ready.has(name) ? t("quizRequirementComplete") : null;
+    const options = CAPTION_LANGUAGES.map(lang => {
+      const label = captionLanguageName(languageNames, lang.code, lang.name);
+      return { value: lang.code, label, completionLabel: completion(label) };
+    });
     const known = new Set(options.map(option => option.label));
-    for (const track of generatedCaptions.data ?? []) {
+    for (const track of captionTracks.data ?? []) {
       const label = captionLanguageName(languageNames, track.language, track.name);
       if (!known.has(label)) {
-        options.push({ value: `track:${track.id}`, label });
+        options.push({ value: `track:${track.id}`, label, completionLabel: completion(label) });
         known.add(label);
       }
     }
     return options;
-  }, [generatedCaptions.data, languageNames]);
+  }, [captionTracks.data, published, captionQuery.data, captionLanguage, generatedTrack, languageNames, t]);
   const captionLabel = captionLanguageName(languageNames,
     isGenerated ? generatedTrack?.language ?? "und" : captionLanguage, generatedTrack?.name);
   const [timelineMedia, setTimelineMedia] = useState<HTMLVideoElement | null>(null);
@@ -712,7 +721,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     timelineMedia.currentTime = seconds;
     void timelineMedia.play().catch(() => { /* The player controls remain available. */ });
   }
-  const captionQuery = useEditorCaptions(videoId, captionLanguage, token);
   useEffect(() => {
     if (captionQuery.isError) {
       setCaptionStatus("error");
@@ -747,6 +755,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     if (!selectedLang) return;
 
     if (captionsModified && !window.confirm(t("qeDiscard"))) return;
+    setIsGeneratingCaptionDraft(true);
     setCaptionStatus("generating");
 
     try {
@@ -775,6 +784,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
       console.error("Error generating captions:", err);
       setError(t("videoGenerateCaptionsFailed"));
       setCaptionStatus(captionStatus);
+    } finally {
+      setIsGeneratingCaptionDraft(false);
     }
   };
 
@@ -845,6 +856,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
       );
 
       if (response.ok) {
+        queryClient.setQueryData(["editor-captions", videoId, captionLanguage, token], { status: "available", text: captions });
         await queryClient.invalidateQueries({ queryKey: ["generated-captions", videoId] });
         await refreshVideoPreview();
         setCaptionStatus("available");
@@ -891,6 +903,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         setOldCaptions("");
         setCaptionStatus("not_available");
         setCaptionsModified(false);
+        queryClient.setQueryData(["editor-captions", videoId, captionLanguage, token], { status: "not_available", text: "" });
         if (isGenerated) setCaptionLanguage("en");
         await queryClient.invalidateQueries({ queryKey: ["generated-captions", videoId] });
         await refreshVideoPreview();
@@ -1695,8 +1708,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                             ariaLabel={t("spokenLanguage")}
                             triggerClassName="languageSelect"
                             disabled={
-                              captionStatus === "loading" ||
-                              (!isGenerated && captionStatus === "generating") ||
+                              isGeneratingCaptionDraft ||
                               isSavingCaptions ||
                               isDeletingCaptions
                             }
@@ -1715,12 +1727,12 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                       </div>
                     </div>
 
-                    {generatedCaptions.isError && (
+                    {captionTracks.isError && (
                       <CaptionStatusMessage
                         status="error"
                         language={t("autoGeneratedCaptions")}
-                        onRetry={() => void generatedCaptions.refetch()}
-                        retrying={generatedCaptions.isFetching}
+                        onRetry={() => void captionTracks.refetch()}
+                        retrying={captionTracks.isFetching}
                       />
                     )}
                     {!manualCaptionsOpen && <CaptionStatusMessage key={captionKey}

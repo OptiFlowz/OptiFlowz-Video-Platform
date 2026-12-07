@@ -17,9 +17,15 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   const root = createRoot(document.getElementById("root"));
   t.after(async () => { await React.act(() => root.unmount()); client.clear(); dom.window.close(); });
   const video = { id: "v", title: "Demo", chapters: [{ startTime: 5, title: "Intro" }], visibility: "private", tags: [], people: [] };
-  const source = "\uFEFFWEBVTT\r\n\r\nNOTE metadata\r\n\r\nid-1\r\n00:01.100 --> 00:02.250 align:start\r\n<i>First</i>\r\nline two\r\n\r\n00:03.500 --> 00:04.000\r\nSecond\r\n";
-  const captionData = { status: "available", text: source };
-  const emptyTrack = { status: "not_available", text: "" };
+  const source = "WEBVTT\r\n\r\nNOTE metadata\r\n\r\nid-1\r\n00:01.100 --> 00:02.250 align:start\r\n<i>First</i>\r\nline two\r\n\r\n00:03.500 --> 00:04.000\r\nSecond\r\n";
+  const savedCaptions = new Map([["en", "\uFEFF" + source], ["zh", source]]);
+  const stream = "https://media.example/video.m3u8?token=signed";
+  t.mock.method(globalThis, "fetch", async url => {
+    assert.equal(url, stream);
+    const renditions = [...savedCaptions.keys()].map(lang =>
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Captions, ' + lang + '",LANGUAGE="' + lang + '",URI="' + lang + '.m3u8"');
+    return new Response(["#EXTM3U", '#EXT-X-MEDIA:TYPE=AUDIO,LANGUAGE="sq",NAME="Audio"', ...renditions].join("\n"));
+  });
   const aiDraft = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nAI draft";
   const audioTracks = [
     { id: "en", name: "Original", language_code: "en", primary: true, can_delete: false, status: "ready" },
@@ -39,6 +45,7 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
     "~/env": { env: { apiBaseUrl: "https://api.example" } },
     "~/API": {
       fetchFn: async request => {
+        if (request.route === "api/videos/v/playback") return { video_id: "v", mux_playback_id: "id", playback_policy: "signed", stream_url: stream, expires_at: Date.now() + 3600000 };
         if (request.route.endsWith("/audio-tracks")) return { mux_asset_id: "asset", mux_status: "ready", tracks: audioTracks };
         if (request.options.method === "PATCH" && request.route.includes("/audio-tracks/")) {
           const changes = JSON.parse(request.options.body);
@@ -59,14 +66,31 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
           generationRequests.push([new URL(url).searchParams.get("lang"), options.method]);
           return { ok: generationSucceeds, text: async () => aiDraft };
         }
-        requests.push(JSON.parse(options.body)); return { ok: true }; },
+        const query = new URL(url).searchParams;
+        if (query.has("list")) {
+          assert.equal(query.get("list"), "generated");
+          return Response.json([{ id: "generated-en", language: "en", name: "En" }]);
+        }
+        const lang = query.get("lang");
+        if (options.method === "POST") {
+          const body = JSON.parse(options.body);
+          requests.push(body);
+          savedCaptions.set(lang, body.vtt);
+          return Response.json({ success: true });
+        }
+        if (options.method === "DELETE") {
+          savedCaptions.delete(lang);
+          return Response.json({ success: true });
+        }
+        if (lang === "ja") return Response.json({ code: "CAPTIONS_PROCESSING" }, { status: 202 });
+        return savedCaptions.has(lang) ? new Response(savedCaptions.get(lang)) : Response.json({ code: "NO_CAPTIONS" }, { status: 404 });
+      },
     },
     "../shared/roleRestrictionSection": { default: hidden, useRoleRestrictionDraft: () => React.useState({ enabled: false, roleIds: [], hideBanner: true }) },
     "../shared/videoEditorPreview": { VideoEditorPreview: ({ onMediaChange }) => {
       React.useEffect(() => { onMediaChange?.(media); return () => onMediaChange?.(null); }, [onMediaChange]);
       return React.createElement("video");
-    }, useVideoPreviewRefresh: () => ({ refreshVideoPreview: async () => {} }) },
-    "./useEditorCaptions": { useEditorCaptions: (_, lang) => ({ data: lang === "sq" ? emptyTrack : captionData }), useGeneratedCaptions: () => ({ data: [{ id: "generated-en", language: "en", name: "En" }] }) },
+    }, useVideoPreviewRefresh: () => { const [previewRevision, refresh] = React.useReducer(n => n + 1, 0); return { previewRevision, refreshVideoPreview: refresh }; } },
     "../shared/useDraftCaptionTrack": { useDraftCaptionTrack: () => {} },
     "../shared/editorHeader": { EditorHeader: hidden },
     "../shared/thumbnailDropZone": { ThumbnailDropZone: hidden },
@@ -79,8 +103,8 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
     "../myVideosPage/sidebar/sidebar": { default: hidden },
     "./replaceVideoFile": { ReplaceVideoFile: hidden },
     "~/components/customSelect/customSelect": { default: props => props.id !== "captionLanguageEdit" ? null :
-      React.createElement("select", { id: props.id, value: props.value, onChange: e => props.onChange(e.target.value) },
-        props.options.map(o => React.createElement("option", { key: o.value, value: o.value }, o.label))) },
+      React.createElement("select", { id: props.id, value: props.value, disabled: props.disabled, onChange: e => props.onChange(e.target.value) },
+        props.options.map(o => React.createElement("option", { key: o.value, value: o.value, "data-completion": o.completionLabel }, o.label))) },
   };
   function load(file) {
     if (!path.extname(file)) file += fs.existsSync(file + ".ts") ? ".ts" : ".tsx";
@@ -151,7 +175,9 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   assert.ok(chapterSave.disabled);
 
   await click(tab("captions"));
+  await React.act(() => new Promise(resolve => setTimeout(resolve, 25)));
   assert.deepEqual(Array.from(document.querySelector("#captionLanguageEdit").options, option => option.textContent), ["English", "Albanian", "Chinese", "Japanese"]);
+  assert.deepEqual(Array.from(document.querySelector("#captionLanguageEdit").options, option => option.hasAttribute("data-completion")), [true, false, true, false]);
   assert.equal(panel("chapters").hidden, true);
   assert.equal(panel("captions").hidden, false);
   assert.ok(panel("captions").querySelector("video"));
@@ -265,11 +291,14 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
 
   const generate = () => section.querySelector(".generateAIBtn");
   const captionText = () => section.querySelector('textarea[aria-label="captions 1"]');
-  const pickLanguage = lang => React.act(async () => {
-    const select = section.querySelector("select");
-    select.value = lang;
-    select.dispatchEvent(new window.Event("change", { bubbles: true }));
-  });
+  const pickLanguage = async lang => {
+    await React.act(async () => {
+      const select = section.querySelector("select");
+      select.value = lang;
+      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
+    await React.act(() => new Promise(resolve => setTimeout(resolve, 15)));
+  };
   assert.equal(generate().textContent, "editorRegenerateAI");
   window.confirm = () => false;
   await click(generate());
@@ -307,8 +336,13 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   assert.equal(requests.length, beforeImport);
   await click(section.querySelector(".saveCaptionsBtn"));
   assert.deepEqual(requests.pop(), { vtt: imported });
-  await pickLanguage("en");
+  await pickLanguage("ja");
+  assert.equal(section.querySelector("select").disabled, false);
   await pickLanguage("sq");
+  assert.equal(captionText().value, "From file");
+  await click(section.querySelector(".deleteCaptionsBtn"));
+  await React.act(() => new Promise(resolve => setTimeout(resolve, 20)));
+  assert.equal(section.querySelector('option[value="sq"]').hasAttribute("data-completion"), false);
   await click(section.querySelector(".manualCaptionBtn"));
   assert.equal(captionText().value, "");
   assert.equal(section.querySelector(".deleteCaptionsBtn"), null);

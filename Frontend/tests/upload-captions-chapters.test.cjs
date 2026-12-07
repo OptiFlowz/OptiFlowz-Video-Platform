@@ -54,7 +54,7 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
     "~/API": {
       fetchApiResponse: async (url, options) => {
         if (options.method === "POST") { captionSaveUrls.push(new URL(url, document.baseURI)); saved.push(JSON.parse(options.body)); return new Response(null, {status: 200}); }
-        return url.includes("list=generated") ? Response.json([]) : new Response(null, {status: 404});
+        return url.includes("list=") ? Response.json([]) : new Response(null, {status: 404});
       },
       fetchFn: async ({route, options}) => {
         if (route === "api/people/create") {

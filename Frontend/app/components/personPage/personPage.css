@@ -1,85 +1,161 @@
 main.personPage {
-  --personSpacing: 20px;
-  width: calc(100% - var(--personSpacing) - var(--personSpacing));
-  max-width: var(--contentWidth);
+  width: calc(100% - 40px);
+  max-width: min(1240px, var(--contentWidth));
   margin-inline: auto;
-  padding-top: calc(var(--headerHeight, 90px) + var(--personSpacing));
-  padding-bottom: 56px;
+  padding-block: 94px 56px;
   color: var(--text1);
-}
-.personPage .personLayout {
-  display: grid;
-  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--personSpacing);
-}
-.personPage .personProfile {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 0;
-  position: relative;
-  align-self: stretch;
+  container: person-page / inline-size;
 }
 
+.personLayout {
+  display: grid;
+  gap: clamp(24px, 3vw, 40px);
+}
+
+/* Keep the portrait anchored to the name when a long biography expands. */
+.personPage .personProfile {
+  display: grid;
+  grid-template-columns: clamp(145px, 17cqi, 210px) minmax(0, 1fr) auto;
+  grid-template-areas: "portrait identity actions" "portrait about about";
+  align-content: center;
+  align-items: start;
+  column-gap: clamp(20px, 3cqi, 42px);
+  row-gap: 12px;
+  padding: clamp(20px, 2.5cqi, 32px);
+  border-radius: 24px;
+  background: linear-gradient(105deg, var(--background2), color-mix(in srgb, var(--accentBlue) 5%, var(--background1)));
+}
 .personPage .personPortrait {
+  grid-area: portrait;
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
+  object-position: center 30%;
   border-radius: 16px;
-  background: var(--background1);
+  background-color: var(--background2);
+  align-self: start;
 }
-.personPage .personIdentity { min-width: 0; }
-.personPage .personEyebrow { color: var(--accentBlue2); font-size: .8rem; font-weight: 600; margin-bottom: 8px; }
-.personPage .personIdentity h1 { font-size: clamp(1.6rem, 2.3vw, 2.1rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.personPage .personVideoCount { margin-top: 12px; font-size: .9rem; color: var(--text2); }
-.personPage .personAbout { padding-top: 20px; border-top: 1px solid var(--border1); }
-.personPage .personDescription { line-height: 1.7; font-size: .95rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.personPage .personDescription.isExpanded { display: block; }
-.personPage .personDescription a, .personPage .personReadMore { color: var(--accentBlue2); }
-.personPage .personReadMore { margin-top: 10px; font-weight: 600; cursor: pointer; }
-.personPage .personShare { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--border1); background: var(--background1); color: var(--text1); font-weight: 600; cursor: pointer; }
+.personPage .personIdentity { grid-area: identity; min-width: 0; align-self: end; }
+.personPage .personRole {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 8px;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--text2);
+}
+.personPage .personRole::before {
+  content: "";
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accentOrange);
+}
+.personPage .personIdentity h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3.8cqi, 3.25rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.personPage .personAbout { grid-area: about; min-width: 0; }
+.personPage .personAbout .expandableDescription { max-width: 72ch; }
+.personPage .personAbout .expandableDescriptionContent { font-size: .98rem; line-height: 1.65; }
+.personPage .personAbout .expandableDescriptionToggle { margin-top: 6px; font-weight: 600; }
+.personPage .personActions {
+  grid-area: actions;
+  justify-self: end;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: 16rem;
+}
+.personPage .personShare {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid var(--border1);
+  border-radius: 99px;
+  background: var(--background1);
+  color: var(--text1);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
 .personPage .personShare:hover { background: var(--background2); }
-.personPage .personShare svg { width: 20px; height: 20px; }
+.personPage .personShare svg { width: 17px; height: 17px; }
 .personPage .personShare svg [stroke]:not([stroke="none"]) { stroke: currentColor; }
 .personPage .personShare svg [fill]:not([fill="none"]) { fill: currentColor; }
 .personPage .personShareStatus { font-size: .85rem; color: var(--text2); }
 .personPage .personVideos { min-width: 0; }
-.personPage .personVideosToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-bottom: var(--personSpacing); margin-bottom: var(--personSpacing); border-bottom: 1px solid var(--border1); }
-.personPage .personVideosToolbar h2 { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; font-size: 1.4rem; font-weight: 700; }
-.personPage .personVideosToolbar h2 span { flex-shrink: 0; padding: 4px 10px; border-radius: 8px; background: var(--background2); color: var(--text2); font-size: .85rem; font-weight: 600; }
-.personPage .personSortSelect { width: 200px; max-width: 100%; }
-.personPage .personSortSelect .customSelectTrigger { background: var(--background2); color: var(--text1); border-color: var(--border1); }
-.personPage .personVideoGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--video-grid-row-gap) var(--video-grid-gap); }
-.personPage .personVideoGrid > .item { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.personPage .personVideosToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.personPage .personVideosToolbar h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(1.25rem, 2.3cqi, 1.65rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.personPage .personVideosToolbar h2 span {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--background2);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.personPage .personSortSelect { width: max-content; max-width: 100%; }
+.personPage .personSortSelect .customSelectTrigger {
+  min-height: 42px;
+  gap: 16px;
+  padding: 8px 14px;
+  background: var(--background1);
+  color: var(--text1);
+  border: 1px solid var(--border1);
+  font-size: .9rem;
+}
+.personPage .personVideoGrid {
+  display: grid;
+  grid-template-columns: var(--video-grid-columns);
+  gap: var(--video-grid-row-gap) var(--video-grid-gap);
+}
+.personPage .personVideoGrid > .item { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .personPage .personVideoGrid .info > span { flex-wrap: wrap; }
-.personPage .personEmpty { padding-block: 32px; color: var(--text2); }
-.personPage .personProfileSkeleton { display: flex; flex-direction: column; gap: 20px; }
-.personPage .personProfileSkeleton .skeleton-thumbnail { aspect-ratio: 1; }
-.personPage .personStatus { padding-block: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; color: var(--text1); }
-.personPage .personStatus button, .personPage .personStatus a { padding: 10px 18px; border-radius: 12px; background: var(--background2); color: var(--text1); cursor: pointer; }
-.personPage button:focus-visible, .personPage a:focus-visible { outline: 2px solid var(--accentBlue2); outline-offset: 4px; }
-@media (max-width: 1000px) {
-  .personPage .personLayout { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: var(--personSpacing); }
-  .personPage .personVideoGrid { grid-template-columns: minmax(0, 1fr); }
+.personPage .personEmpty { padding-block: 24px; color: var(--text2); }
+.personPage .personStatus { padding-block: 32px; display: grid; justify-items: start; gap: 16px; }
+.personPage .personStatus button, .personPage .personStatus a {
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: var(--background2);
+  color: var(--text1);
+  cursor: pointer;
 }
-@media (max-width: 760px) {
-  main.personPage { padding-top: calc(var(--headerHeight, 90px) + var(--personSpacing)); }
-  .personPage .personLayout { grid-template-columns: minmax(0, 1fr); gap: var(--personSpacing); }
-  .personPage .personProfile { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 18px; }
+.personPage button:focus-visible, .personPage a:focus-visible { outline: 2px solid var(--accentBlue2); outline-offset: 3px; }
 
-  .personPage .personPortrait { grid-column: 1; grid-row: 1; }
+@container person-page (max-width: 640px) {
+  .personPage .personProfile {
+    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-areas: "portrait identity" "about about" "actions actions";
+    gap: 16px;
+    padding: 20px;
+    border-radius: 20px;
+  }
+  .personPage .personPortrait { border-radius: 12px; }
   .personPage .personIdentity { align-self: center; }
-  .personPage .personIdentity h1 { font-size: 1.5rem; }
-  .personPage .personVideoCount { margin-top: 8px; }
-  .personPage .personAbout, .personPage .personShareStatus, .personPage .personProfileSkeleton { grid-column: 1 / -1; }
-  .personPage .personShare { grid-column: 1 / -1; justify-self: start; }
-  .personPage .personProfileSkeleton .skeleton-thumbnail { width: 100px; }
-  .personPage .personVideoGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 540px) {
-  .personPage .personProfile { grid-template-columns: 80px minmax(0, 1fr); }
-  .personPage .personVideoGrid { grid-template-columns: minmax(0, 1fr); }
-  .personPage .personVideosToolbar { gap: 12px; }
-  .personPage .personSortSelect { width: 170px; }
+  .personPage .personRole { font-size: .78rem; margin-bottom: 6px; }
+  .personPage .personActions { justify-self: start; justify-items: start; }
+  .personPage .personVideoGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr)); }
 }

@@ -1,3 +1,4 @@
+import { parseAttributes, substituteVars } from "../shared/hlsAttributes";
 // A track URL points to HLS, so saving the URL directly would only save a playlist.
 // To make downloads fast, we resolve master playlists to the smallest audio-carrying
 // rendition (audio-only when available, otherwise lowest-bandwidth muxed variant) and
@@ -22,9 +23,6 @@ const MAX_RETRY_AFTER_MS = 5000;
 
 const VIDEO_CODEC_PREFIXES = ["avc1", "avc3", "hvc1", "hev1", "vp08", "vp09", "vp8", "vp9", "av01", "mp4v", "dvh1", "dvhe", "dva1", "dvav"];
 const AUDIO_CODEC_PREFIXES = ["mp4a", "ac-3", "ec-3", "opus", "flac", "mp3", "vorbis", "alac", "ulaw", "alaw", "mlpa"];
-const VARIABLE_REFERENCE = /\{\$([A-Za-z0-9_-]+)\}/g;
-
-type AttributeMap = Record<string, string>;
 
 type ResolvedMediaPlaylist = {
   playlistUrl: string;
@@ -54,50 +52,6 @@ function resolveHlsUrl(baseUrl: string, relativeUri: string): string {
   } catch {
     return relativeUri;
   }
-}
-
-function parseAttributes(raw: string, vars?: Map<string, string>): AttributeMap {
-  const attrs: AttributeMap = {};
-  let key = "";
-  let value = "";
-  let inValue = false;
-  let inQuotes = false;
-  let quoted = false;
-
-  const flush = () => {
-    const name = key.trim().toLowerCase();
-    if (name) {
-      const shouldSub = vars && (quoted || value.startsWith("0x") || value.startsWith("0X"));
-      attrs[name] = shouldSub ? substituteVars(value, vars) : value;
-    }
-    key = "";
-    value = "";
-    inValue = false;
-    quoted = false;
-  };
-
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '"') {
-      if (inValue && !inQuotes && value.length === 0) quoted = true;
-      inQuotes = !inQuotes;
-    } else if (ch === "=" && !inValue && !inQuotes) {
-      inValue = true;
-    } else if (ch === "," && !inQuotes) {
-      flush();
-    } else if (inValue) {
-      value += ch;
-    } else {
-      key += ch;
-    }
-  }
-  flush();
-  return attrs;
-}
-
-function substituteVars(text: string, vars: Map<string, string>): string {
-  if (!vars.size || !text.includes("{$")) return text;
-  return text.replaceAll(VARIABLE_REFERENCE, (match, name: string) => vars.get(name) ?? match);
 }
 
 function applyDefineTag(raw: string, playlistUrl: string, vars: Map<string, string>, imported?: Map<string, string> | null) {

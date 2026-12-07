@@ -1,3 +1,5 @@
+import ExpandableDescription from "../../shared/ExpandableDescription";
+import ExpandableRows from "../../shared/ExpandableRows";
 import { useTranscriptAvailable } from "./transcript";
 import DefaultThumbnail from "../../../../assets/DefaultThumbnail.webp";
 import { useAuthorization } from "~/authorization/authorization";
@@ -5,9 +7,9 @@ import { P } from "~/authorization/permissions";
 import { ShareSVG, ArrowSVG, LikeSVG, DislikeSVG, InfoSVG, CommentSVG, AIButtonSVG, TranscriptSVG, NotesSVG } from "~/constants";
 import { fetchApiResponse } from "~/API";
 import { env } from "~/env";
-import { formatDate, formatViews, formatDescription, getToken } from "~/functions";
+import { formatDate, formatViews, getToken } from "~/functions";
 import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from "react";
 import type { VideoT } from "~/types";
 import { Link, useLocation } from "react-router";
@@ -93,10 +95,6 @@ function VideoInfo({
     ))
 
 
-    const [isExpanded, setIsExpanded] = useState(false);
-    const [hasDescriptionOverflow, setHasDescriptionOverflow] = useState(false);
-    const [areTagsExpanded, setAreTagsExpanded] = useState(false);
-    const [isHoveringTags, setIsHoveringTags] = useState(false);
     const [userReaction, setUserReaction] = useState(props?.user_reaction);
     const [likeCount, setLikeCount] = useState<number>(props?.like_count ?? 0);
     const [isReacting, setIsReacting] = useState(false);
@@ -107,63 +105,6 @@ function VideoInfo({
     const [dislikeAnimation, setDislikeAnimation] = useState(false);
     const [aiButtonAnimation, setAiButtonAnimation] = useState(false);
     const token = getToken();
-
-    //REMOVE TOGGLE BUTTON FOR TAGS
-    const videoTagsButton = useRef<HTMLButtonElement>(null);
-    const videoTags = useRef<HTMLSpanElement>(null);
-    const descriptionRef = useRef<HTMLParagraphElement>(null);
-
-    useEffect(() => {
-        const videoTagsHolder = videoTags.current;
-        const videoTagsB = videoTagsButton.current;
-
-        const handleTagsOverflow = () => {           
-            if(videoTagsHolder && videoTagsB){
-                if(videoTagsHolder.classList.contains("isCollapsed") && videoTagsHolder.scrollWidth <= videoTagsHolder.clientWidth)
-                    videoTagsB.classList.add("displayNone");
-                else
-                    videoTagsB.classList.remove("displayNone");
-            }
-        }
-
-        handleTagsOverflow();
-
-        window.addEventListener("resize", handleTagsOverflow);
-
-        return () => window.removeEventListener("resize", handleTagsOverflow);
-    }, [props?.tags]);
-    //
-
-    useEffect(() => {
-        const descriptionElement = descriptionRef.current;
-        if (!descriptionElement) return;
-
-        const handleDescriptionOverflow = () => {
-            if (isExpanded) return;
-
-            const hasOverflow = descriptionElement.scrollHeight > descriptionElement.clientHeight + 1;
-            setHasDescriptionOverflow(hasOverflow);
-        };
-
-        handleDescriptionOverflow();
-
-        const resizeObserver = typeof ResizeObserver !== "undefined"
-            ? new ResizeObserver(handleDescriptionOverflow)
-            : null;
-
-        resizeObserver?.observe(descriptionElement);
-        window.addEventListener("resize", handleDescriptionOverflow);
-
-        return () => {
-            resizeObserver?.disconnect();
-            window.removeEventListener("resize", handleDescriptionOverflow);
-        };
-    }, [props?.description, isExpanded]);
-
-    const isClickOnTag = (target: EventTarget | null) => {
-        if (!(target instanceof HTMLElement)) return false;
-        return !!target.closest(".noHover");
-    };
 
     const toggleLike = async () => {
         const token = getToken();
@@ -390,47 +331,17 @@ function VideoInfo({
             : null}
 
             <span
-                className={`mt-3 p-3.75 rounded-2xl! bg-(--background2)! other flex flex-col transition-all ${
-                !isExpanded && hasDescriptionOverflow && !isHoveringTags ? "cursor-pointer hover:bg-(--background3)!" : ""
-                }`}
+                className="mt-3 p-3.75 rounded-2xl! bg-(--background2)! other flex flex-col transition-all"
             >
-                <div className="weakText description"
-                    onClick={(e) => {
-                    if (isExpanded || !hasDescriptionOverflow) return;
-                    if (isClickOnTag(e.target)) return;
-                    setIsExpanded(true);
-                    }}
-                >
-                    <h2 className="mb-2 text-lg font-semibold max-[500px]:text-sm">{t("description")}</h2>
-
-                    <p ref={descriptionRef} className={`max-[500px]:text-sm ${!isExpanded ? "line-clamp-4" : ""}`}>
-                        {formatDescription(props?.description) || t("noDescription")}
-                    </p>
-
-                    {!isExpanded && hasDescriptionOverflow ? (
-                        <span className="font-semibold mt-1 max-[500px]:text-sm">{t("more")}</span>
-                    ) : isExpanded ? (
-                        <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setIsExpanded(false);
-                        }}
-                        className="showLess font-semibold mt-2 mb-5 hover:opacity-80 transition-opacity cursor-pointer bg-(--accentBlue) px-4 py-1.5 rounded-full flex gap-3 items-center"
-                        >
-                        {ArrowSVG}
-                        <p className="text-(--text1)">{t("showLess")}</p>
-                        </button>
-                    ) : null}
+                <div className="weakText description">
+                  <h2 className="mb-2 text-lg font-semibold max-[500px]:text-sm">{t("description")}</h2>
+                  <ExpandableDescription text={props?.description} fallback={t("noDescription")} lines={4} fullHeight video />
                 </div>
 
                 {props && ready && (
                     <div className="videoPanelActions">
                         {props.chapters?.length > 0 && (
                         <button className="viewVideoChapters noHover"
-                            onMouseEnter={() => setIsHoveringTags(true)}
-                            onMouseLeave={() => setIsHoveringTags(false)}
-                            onPointerEnter={() => setIsHoveringTags(true)}
-                            onPointerLeave={() => setIsHoveringTags(false)}
                             onClick={onOpenChapter}
                         >
                             <span>
@@ -443,20 +354,12 @@ function VideoInfo({
 
                         )}
                         {hasTranscript && <button className="viewVideoChapters viewVideoTranscript noHover"
-                            onMouseEnter={() => setIsHoveringTags(true)}
-                            onMouseLeave={() => setIsHoveringTags(false)}
-                            onPointerEnter={() => setIsHoveringTags(true)}
-                            onPointerLeave={() => setIsHoveringTags(false)}
                             onClick={onOpenTranscript}
                         >
                             <span className="descriptionActionIcon">{TranscriptSVG}</span>
                             <p>{t("transcript")} {ArrowSVG}</p>
                         </button>}
                         {onOpenNotes && <button className="viewVideoChapters viewVideoTranscript noHover"
-                            onMouseEnter={() => setIsHoveringTags(true)}
-                            onMouseLeave={() => setIsHoveringTags(false)}
-                            onPointerEnter={() => setIsHoveringTags(true)}
-                            onPointerLeave={() => setIsHoveringTags(false)}
                             onClick={onOpenNotes}
                         >
                             <span className="descriptionActionIcon">{NotesSVG}</span>
@@ -468,10 +371,6 @@ function VideoInfo({
                 {onOpenComments && (
                     <button
                         className="viewVideoComments noHover"
-                        onMouseEnter={() => setIsHoveringTags(true)}
-                        onMouseLeave={() => setIsHoveringTags(false)}
-                        onPointerEnter={() => setIsHoveringTags(true)}
-                        onPointerLeave={() => setIsHoveringTags(false)}
                         onClick={onOpenComments}
                     >
                         <p>{CommentSVG} {t("commentCount", { count: props?.comment_count ?? 0 })} {ArrowSVG}</p>
@@ -479,33 +378,10 @@ function VideoInfo({
                 )}
 
                 {!!props?.tags?.length && (
-                    <div
-                        className="videoTagsBar mt-3"
-                        onMouseEnter={() => setIsHoveringTags(true)}
-                        onMouseLeave={() => setIsHoveringTags(false)}
-                        onPointerEnter={() => setIsHoveringTags(true)}
-                        onPointerLeave={() => setIsHoveringTags(false)}
-                    >
-                        <span
-                            ref={videoTags}
-                            className={`tags ${areTagsExpanded ? "isExpanded" : "isCollapsed"}`}
-                        >
-                            {tagsArray}
-                        </span>
-
-                        <button
-                            ref={videoTagsButton}
-                            type="button"
-                            className={`videoTagsToggle noHover ${areTagsExpanded ? "isExpanded" : ""}`}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setAreTagsExpanded((current) => !current);
-                            }}
-                            aria-label={areTagsExpanded ? t("showLess") : t("more")}
-                            title={areTagsExpanded ? t("showLess") : t("more")}
-                        >
-                            {ArrowSVG}
-                        </button>
+                    <div className="videoTagsBar mt-3">
+                      <ExpandableRows className="tags" buttonClassName="videoTagsToggle noHover" more={t("more")} less={t("showLess")} icon={ArrowSVG}>
+                        {tagsArray}
+                      </ExpandableRows>
                     </div>
                 )}
             </span>

@@ -4,9 +4,10 @@ import { Link, useParams } from "react-router";
 import { fetchFn } from "~/API";
 import { ShareSVG } from "~/constants";
 import { PLATFORM_NAME } from "~/changeables";
-import { formatDescription, getToken } from "~/functions";
+import { getToken } from "~/functions";
 import { useI18n } from "~/i18n";
 import type { SearchT } from "~/types";
+import ExpandableDescription from "../shared/ExpandableDescription";
 import CustomSelect from "../customSelect/customSelect";
 import Item from "../itemSlider/item";
 import InfiniteScroll from "../library/infiniteScroll";
@@ -31,9 +32,6 @@ function PersonProfile({ id }: { id: string }) {
   const headers = useMemo(() => new Headers(token ? { Authorization: `Bearer ${token}` } : {}), [token]);
   const limit = 12;
   const [sort, setSort] = useState("date");
-  const [descOpen, setDescOpen] = useState(false);
-  const [overflow, setOverflow] = useState(false);
-  const [description, setDescription] = useState<HTMLParagraphElement | null>(null);
   const [shareStatus, setShareStatus] = useState("");
   const validId = isPersonId(id);
   const personQuery = useQuery({
@@ -66,14 +64,6 @@ function PersonProfile({ id }: { id: string }) {
     if (person?.name) document.title = `${person.name} | ${PLATFORM_NAME}`;
   }, [person?.name]);
 
-  useEffect(() => {
-    if (!description) return;
-    const measure = () => setOverflow(description.scrollHeight > description.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(description);
-    return () => observer.disconnect();
-  }, [description, person?.description, descOpen]);
 
   const share = async () => {
     setShareStatus("");
@@ -100,29 +90,30 @@ function PersonProfile({ id }: { id: string }) {
 
   return <main className="personPage">
     <div className="personLayout">
-      <aside className="personProfile" aria-busy={personQuery.isPending} aria-labelledby="person-name">
+      <section className="personProfile" aria-busy={personQuery.isPending} aria-labelledby={person ? "person-name" : undefined}>
         {person ? <>
-          <img className="personPortrait" src={person.image_url || DefaultProfile} alt={person.name}
-            onError={(event) => { event.currentTarget.src = DefaultProfile; }} />
+          <img className="personPortrait" src={person.image_url || DefaultProfile} alt=""
+            onError={event => { if (event.currentTarget.getAttribute("src") !== DefaultProfile) event.currentTarget.src = DefaultProfile; }} />
           <div className="personIdentity">
-            <p className="personEyebrow">{t("contributorLabel")}</p>
+            <p className="personRole">{t("contributorLabel")}</p>
             <h1 id="person-name">{person.name}</h1>
-            <p className="personVideoCount">{total !== undefined ? t("appearsOnVideos", { count: total }) : "…"}</p>
           </div>
           {person.description && <div className="personAbout">
-            <p ref={setDescription} className={`personDescription ${descOpen ? "isExpanded" : ""}`}>{formatDescription(person.description)}</p>
-            {(overflow || descOpen) && <button type="button" className="personReadMore" aria-expanded={descOpen}
-              onClick={() => setDescOpen((value) => !value)}>{t(descOpen ? "readLess" : "readMore")}</button>}
+            <ExpandableDescription text={person.description} lines={3} fullHeight />
           </div>}
-          <button className="personShare" type="button" onClick={() => void share()}>{ShareSVG}{t("share")}</button>
-          {shareStatus && <p className="personShareStatus" role="status">{t(shareStatus)}</p>}
-        </> : <div className="personProfileSkeleton" role="status">
-          <div className="skeleton-thumbnail" /><div className="skeleton-title-large" /><div className="skeleton-text-small" /><div className="skeleton-description" />
-        </div>}
-      </aside>
+          <div className="personActions">
+            <button className="personShare" type="button" onClick={() => void share()}>{ShareSVG}{t("share")}</button>
+            {shareStatus && <p className="personShareStatus" role="status">{t(shareStatus)}</p>}
+          </div>
+        </> : <>
+          <div className="personPortrait skeleton-thumbnail" aria-hidden="true" />
+          <div className="personIdentity" aria-hidden="true"><div className="skeleton-text-small" /><div className="skeleton-title-large" /></div>
+          <div className="personAbout skeleton-description" aria-hidden="true" />
+        </>}
+      </section>
       <section className="personVideos" aria-labelledby="person-videos-heading" aria-busy={personQuery.isPending || videoQuery.isFetching}>
         <div className="personVideosToolbar">
-          <h2 id="person-videos-heading">{t("personVideosHeading")}{total !== undefined && <span>{total}</span>}</h2>
+          <h2 id="person-videos-heading">{t("videosTab")}{total !== undefined && <span>{total}</span>}</h2>
           <CustomSelect value={sort} options={[
             { value: "date", label: t("searchSortNewest") },
             { value: "views", label: t("searchSortViews") },

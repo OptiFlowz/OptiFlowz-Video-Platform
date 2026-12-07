@@ -178,7 +178,7 @@ test("downloading a muxed HLS track produces a standalone audio-only M4A", async
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
-  const { exportAudioTrack } = load("app/components/editVideoPage/downloadAudioTrack.ts", { mediabunny: await import("mediabunny") });
+  const { exportAudioTrack } = load("app/components/editVideoPage/downloadAudioTrack.ts", { mediabunny: await import("mediabunny"), "../shared/hlsAttributes": load("app/components/shared/hlsAttributes.ts", {}) });
   const url = "http://127.0.0.1:" + server.address().port + "/track.m3u8";
   await assert.rejects(exportAudioTrack(url, AbortSignal.abort(), () => {}), { name: "AbortError" });
   const progress = [];
@@ -265,7 +265,7 @@ test("audio export picks audio-only or lowest-bandwidth variant and fetches segm
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
 
   const base = "http://127.0.0.1:" + server.address().port + "/";
-  const { exportAudioTrack } = load("app/components/editVideoPage/downloadAudioTrack.ts", { mediabunny: await import("mediabunny") });
+  const { exportAudioTrack } = load("app/components/editVideoPage/downloadAudioTrack.ts", { mediabunny: await import("mediabunny"), "../shared/hlsAttributes": load("app/components/shared/hlsAttributes.ts", {}) });
 
   // 1. Muxed master playlist: must pick low.m3u8 (never high_forbidden.m3u8) and fetch segments concurrently
   const muxedProgress = [];
