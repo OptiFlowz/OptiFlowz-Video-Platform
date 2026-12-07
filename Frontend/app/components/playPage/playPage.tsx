@@ -16,6 +16,7 @@ import { OPEN_NOTES_EVENT, type OpenNotesDetail } from "./notes/videoNotes";
 import CommentsSection from "./commentsSection";
 import { useI18n } from "~/i18n";
 import { useTheaterTransition } from "./useTheaterTransition";
+import { useVideoPlayback } from "~/components/playback/useVideoPlayback";
 
 const VIDEO_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -154,6 +155,13 @@ function PlayPage(){
     }, [token]);
 
     const validVideoId = VIDEO_ID_PATTERN.test(videoId ?? "");
+    useEffect(() => {
+        if (!validVideoId) return;
+        // Overlap player and theme chunks with GET /api/videos/:id without mounting on unavailable videos.
+        void import("./playerCollection/muxPlayer").catch(() => {});
+        void import("./playerCollection/loadMediaTheme").then(mod => mod.loadMediaTheme()).catch(() => {});
+    }, [validVideoId]);
+
     const { data, isFetchedAfterMount, isLoading, isError, error, refetch } = useQuery<VideoT | null>({
         queryKey: ["video", videoId],
         enabled: validVideoId,
@@ -180,6 +188,9 @@ function PlayPage(){
     const videoStatus = (error as { status?: number } | null)?.status;
     const videoNotFound = !validVideoId || videoStatus === 404 || videoStatus === 410
         || (!isVideoLoading && !isError && !videoData?.id);
+
+    // Start playback token fetch as soon as video access is confirmed, in parallel with player mount.
+    useVideoPlayback(videoId, !!videoData?.id && !videoNotFound);
 
     useEffect(() => {
         return () => {

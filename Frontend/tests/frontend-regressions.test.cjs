@@ -989,6 +989,7 @@ for (const scenario of ['invalid-id', 'not-found', 'deleted-cached-video', 'empt
       assert.ok(container.querySelector('[data-control="player"]'));
       assert.ok(container.querySelector('[data-control="comments"]'));
       assert.ok(requests.includes(`api/videos/${videoId}/similar/vector`));
+      assert.ok(requests.includes(`api/videos/${videoId}/playback`));
     } else {
       assert.deepEqual(mounted, [], 'unavailable videos must never mount the player, comments or related panels');
       assert.equal(container.querySelector('.player-skeleton'), null);

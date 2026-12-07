@@ -1,6 +1,7 @@
 import { getVideoThumbnail } from "~/components/shared/videoMedia";
 import type { Metadata } from "next";
 import { cache } from "react";
+import { preconnect } from "react-dom";
 import type { VideoT } from "~/types";
 import { cleanMetaDescription, createPageMetadata, SITE_NAME, SITE_URL } from "~/metadata";
 import { fetchPublicApi, jsonLd, toIsoDuration } from "~/seo";
@@ -117,6 +118,8 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
 }
 
 export default async function VideoLayout({ children, params }: Props) {
+  preconnect("https://stream.mux.com", { crossOrigin: "anonymous" });
+  preconnect("https://image.mux.com", { crossOrigin: "anonymous" });
   const { videoId } = await params;
   const video = await getVideo(videoId);
 
