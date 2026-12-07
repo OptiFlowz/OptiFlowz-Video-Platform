@@ -17,6 +17,8 @@ import CommentsSection from "./commentsSection";
 import { useI18n } from "~/i18n";
 import { useTheaterTransition } from "./useTheaterTransition";
 import { useVideoPlayback } from "~/components/playback/useVideoPlayback";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
+import { isGuestAuthError, leaveGatedRouteForLoginPrompt } from "~/components/authPrompt/guestLoginGate";
 
 const VIDEO_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -133,6 +135,10 @@ function PlayPage(){
     }
 
     function openNotes(request?: OpenNotesDetail) {
+        if (!getToken()) {
+            promptLoginRequired();
+            return;
+        }
         setNotesRequest(request);
         setChapterPanelView("notes");
         setShowChapters(true);
@@ -177,6 +183,7 @@ function PlayPage(){
             fetchFn<VideoT | null>({
                 route: `api/videos/${videoId}`,
                 options: { method: "GET", headers: myHeaders, signal },
+                handleUnauthorizedLocally: !token,
             }),
     });
     const videoData = isFetchedAfterMount && !isError ? data ?? undefined : undefined;
@@ -186,11 +193,29 @@ function PlayPage(){
     );
     const isVideoLoading = validVideoId && !isError && (isLoading || !isFetchedAfterMount);
     const videoStatus = (error as { status?: number } | null)?.status;
+    const guestVideoUnauthorized = isGuestAuthError(error);
     const videoNotFound = !validVideoId || videoStatus === 404 || videoStatus === 410
         || (!isVideoLoading && !isError && !videoData?.id);
 
     // Start playback token fetch as soon as video access is confirmed, in parallel with player mount.
-    useVideoPlayback(videoId, !!videoData?.id && !videoNotFound);
+    const playback = useVideoPlayback(videoId, !!videoData?.id && !videoNotFound);
+    const guestPlaybackUnauthorized = isGuestAuthError(playback.error);
+    const guestPromptedRef = useRef(false);
+
+    useEffect(() => {
+        guestPromptedRef.current = false;
+    }, [videoId]);
+
+    useEffect(() => {
+        if (guestPromptedRef.current) return;
+        if (guestVideoUnauthorized) {
+            guestPromptedRef.current = true;
+            leaveGatedRouteForLoginPrompt({ back: () => navigate(-1), replace: to => navigate(to, { replace: true }) });
+        } else if (guestPlaybackUnauthorized) {
+            guestPromptedRef.current = true;
+            promptLoginRequired();
+        }
+    }, [guestVideoUnauthorized, guestPlaybackUnauthorized, navigate]);
 
     useEffect(() => {
         return () => {
@@ -288,7 +313,8 @@ function PlayPage(){
                 signal,
                 method: "GET",
                 headers: myHeaders
-            }
+            },
+            handleUnauthorizedLocally: !token,
         }),
         staleTime: 4 * 60 * 1000,
         refetchOnMount: false,
@@ -310,6 +336,10 @@ function PlayPage(){
         return <main className="videos"><div className="platformUsersState" role="status">
             <h1>{t("videoNotFound")}</h1>
         </div></main>;
+    }
+
+    if (guestVideoUnauthorized) {
+        return <main className="videos" />;
     }
 
     if (isError) {

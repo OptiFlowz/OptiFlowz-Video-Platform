@@ -1,6 +1,7 @@
 "use client";
 
 import { ToastHost } from '~/components/toast/Toast';
+import { LoginRequiredHost } from '~/components/authPrompt/loginRequiredModal';
 
 import { AuthorizationProvider } from "~/authorization/authorization";
 
@@ -135,6 +136,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       <PageLoader />
       <I18nProvider>
         <ToastHost />
+        <LoginRequiredHost />
         <ConnectionStatus />
         <AuthorizationProvider>
         <PrivacyPreferencesProvider>

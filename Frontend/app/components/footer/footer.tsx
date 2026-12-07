@@ -3,6 +3,8 @@ import { ArrowSVG, FacebookSVG, InstagramSVG, LinkedInSVG, XSVG, YoutubeSVG } fr
 import { Link } from "react-router";
 import { LOGO, BRAND_NAME, MARKETING_WEBSITE_URL, SOCIAL_LINKS, SUPPORT_EMAIL, POWERED_BY_NAME, POWERED_BY_LOGO } from "~/changeables";
 import { useI18n } from "~/i18n";
+import { getToken } from "~/auth/session";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
 import { usePrivacyPreferences } from "~/privacy/privacyPreferences";
 
 function Footer() {
@@ -39,7 +41,12 @@ function Footer() {
                             {ArrowSVG}
                             <p>{t("navHome")}</p>
                         </Link>
-                        <Link to="/account">
+                        <Link to="/account" onClick={event => {
+                            if (!getToken()) {
+                                event.preventDefault();
+                                promptLoginRequired("/account");
+                            }
+                        }}>
                             {ArrowSVG}
                             <p>{t("footerAccount")}</p>
                         </Link>

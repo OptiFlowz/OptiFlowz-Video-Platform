@@ -18,6 +18,7 @@ import {
 
 import NotesPanel from "../notes/notesPanel";
 import type { OpenNotesDetail } from "../notes/videoNotes";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
 
 export type PanelView = "chapters" | "transcript" | "notes";
 type TranscriptStatus = "loading" | "ready" | "empty";
@@ -310,6 +311,10 @@ function VideoChapters({
 
 
   const selectView = (view: PanelView) => {
+    if (view === "notes" && !getToken()) {
+      promptLoginRequired();
+      return;
+    }
     if (view === activeView) return;
     setActiveView(view);
     resumeFollowing();

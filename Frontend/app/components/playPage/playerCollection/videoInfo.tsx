@@ -6,6 +6,7 @@ import { ShareSVG, ArrowSVG, LikeSVG, DislikeSVG, InfoSVG, CommentSVG, AIButtonS
 import { fetchApiResponse } from "~/API";
 import { env } from "~/env";
 import { formatDate, formatViews, formatDescription, getToken } from "~/functions";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from "react";
 import type { VideoT } from "~/types";
@@ -165,6 +166,11 @@ function VideoInfo({
     };
 
     const toggleLike = async () => {
+        const token = getToken();
+        if (!token) {
+            promptLoginRequired();
+            return;
+        }
         if (!canReact || isReacting || !props) return;
         setIsReacting(true);
         setLikeAnimation(true);
@@ -199,6 +205,11 @@ function VideoInfo({
     };
 
     const toggleDislike = async () => {
+        const token = getToken();
+        if (!token) {
+            promptLoginRequired();
+            return;
+        }
         if (!canReact || isReacting || !props) return;
         setIsReacting(true);
         setDislikeAnimation(true);
@@ -306,7 +317,7 @@ function VideoInfo({
                     {!metadataOnly && <div className="flex bg-(--background2) rounded-full">
                         <button 
                             className={`${userReaction == 1 ? "bookmarked" : ""} ${likeAnimation ? "like-animate" : ""} bg-transparent! rounded-r-none! border-r! border-r-(--border1)! enabled:hover:bg-(--background3)! pl-3.5!`}
-                            onClick={toggleLike} disabled={!canReact || isReacting}
+                            onClick={toggleLike} disabled={(!!getToken() && !canReact) || isReacting}
                             title={t("likeVideo")}
                         >
                             {LikeSVG}
@@ -314,7 +325,7 @@ function VideoInfo({
                         </button>
                         <button 
                             className={`${userReaction == -1 ? "bookmarked" : ""} ${dislikeAnimation ? "dislike-animate" : ""} bg-transparent! rounded-l-none! enabled:hover:bg-(--background3)! pr-3.5!`}
-                            onClick={toggleDislike} disabled={!canReact || isReacting}
+                            onClick={toggleDislike} disabled={(!!getToken() && !canReact) || isReacting}
                             title={t("dislikeVideo")}
                         >
                             {DislikeSVG}

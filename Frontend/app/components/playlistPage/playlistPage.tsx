@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useState, useCallback, useMemo } from "react";
 import { env } from "~/env";
 import { getToken } from "~/functions";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
+import { isGuestAuthError, leaveGatedRouteForLoginPrompt, useSafeNavigate } from "~/components/authPrompt/guestLoginGate";
 import { useParams } from "react-router";
 import { fetchFn, fetchApiResponse } from "~/API";
 import { BookmarkSVG, PlaySVG, ShareSVG } from "~/constants";
@@ -49,6 +51,7 @@ function PlaylistPage(){
     const { t } = useI18n();
     const { can } = useAuthorization();
     const {id: playlistId} = useParams();
+    const navigate = useSafeNavigate();
     const token = getToken() ?? "";
     const [isSaved, setIsSaved] = useState(false);
     const [saveCount, setSaveCount] = useState(0);
@@ -81,14 +84,15 @@ function PlaylistPage(){
         return headers;
     }, [token]);
 
-    const {data: playlistResponse, isLoading: isLoadingPlaylist} = useQuery({
+    const {data: playlistResponse, isLoading: isLoadingPlaylist, error: playlistError} = useQuery({
         queryKey: [`playlist${playlistId}`, token],
         queryFn: () => fetchFn<FetchPlaylistT>({
             route: `api/playlists/${playlistId}`,
             options: {
                 method: "GET",
                 headers: myHeaders
-            }
+            },
+            handleUnauthorizedLocally: !token,
         }),
         enabled: !!playlistId
     });
@@ -97,21 +101,32 @@ function PlaylistPage(){
     const thumbnail = data?.thumbnail_url || DefaultThumbnail;
     const paletteStyle = useImagePalette(thumbnail);
 
-    const {data: playlistVideosResponse, isLoading: isLoadingVideos} = useQuery({
+    const {data: playlistVideosResponse, isLoading: isLoadingVideos, error: videosError} = useQuery({
         queryKey: [`playlist-videos${playlistId}`, token],
         queryFn: () => fetchFn<PlaylistVideosT>({
             route: `api/playlists/${playlistId}/videos?limit=100&page=1`,
             options: {
                 method: "GET",
                 headers: myHeaders
-            }
+            },
+            handleUnauthorizedLocally: !token,
         }),
         enabled: !!playlistId
     });
 
+    const guestPlaylistUnauthorized = isGuestAuthError(playlistError) || isGuestAuthError(videosError);
+    useLayoutEffect(() => {
+        if (!guestPlaylistUnauthorized) return;
+        leaveGatedRouteForLoginPrompt({ back: () => window.history.back(), replace: to => navigate(to) });
+    }, [guestPlaylistUnauthorized, navigate]);
+
     const toggleSave = async () => {
+        if (!token) {
+            promptLoginRequired();
+            return;
+        }
         if (!can(P.playlistsSave)) return;
-        if (!data?.id || !token) return;
+        if (!data?.id) return;
 
         const prevSaved = isSaved;
         const prevCount = saveCount;
@@ -182,7 +197,7 @@ function PlaylistPage(){
                     <span className="buttonHolder">
                         <button className="play" onClick={playPlaylist} disabled={!playlistVideos.some(video => !isRoleLocked(video))}>{PlaySVG}&nbsp;{t("playAll")}</button>
 
-                        <button className={`${isSaved ? "saved" : ""} clickable`} onClick={toggleSave} disabled={!can(P.playlistsSave)}>{BookmarkSVG}&nbsp;{isSaved ? t("saved") : t("save")}</button>
+                        <button className={`${isSaved ? "saved" : ""} clickable`} onClick={toggleSave} disabled={!!token && !can(P.playlistsSave)}>{BookmarkSVG}&nbsp;{isSaved ? t("saved") : t("save")}</button>
                         <button onClick={e => sharePlaylistLink(e)} className="clickable">{ShareSVG}&nbsp;{t("share")}</button>
                     </span>
 

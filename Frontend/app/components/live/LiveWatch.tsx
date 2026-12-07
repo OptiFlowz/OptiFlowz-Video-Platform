@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
+import { isGuestAuthError, leaveGatedRouteForLoginPrompt } from '~/components/authPrompt/guestLoginGate';
 import { useI18n } from '~/i18n';
 import { useAuthorization } from '~/authorization/authorization';
 import { P } from '~/authorization/permissions';
@@ -22,11 +23,21 @@ import './live.css';
 export default function LiveWatch() {
   useLocalizedPageTitle('liveTitle');
   const { videoId } = useParams();
+  const navigate = useNavigate();
   const { t } = useI18n();
   const query = useLiveDetails(videoId);
   const { stop } = usePersistentVideo();
+  const guestUnauthorized = isGuestAuthError(query.error);
+  const promptedRef = useRef(false);
   useEffect(() => { stop(); }, [stop, videoId]);
+  useEffect(() => { promptedRef.current = false; }, [videoId]);
+  useEffect(() => {
+    if (!guestUnauthorized || promptedRef.current) return;
+    promptedRef.current = true;
+    leaveGatedRouteForLoginPrompt({ back: () => navigate(-1), replace: to => navigate(to, { replace: true }) });
+  }, [guestUnauthorized, navigate]);
   if (query.isPending) return <main className="liveWatchPage"><p role="status">{t('videoLoadingData')}</p></main>;
+  if (guestUnauthorized) return <main className="liveWatchPage" />;
   if (!query.data || [401, 403, 404].includes(Number((query.error as { status?: number } | null)?.status))) return <main className="liveWatchPage"><div role="alert"><p>{query.error?.message || t('videoNotFound')}</p><button className="liveButton" onClick={() => void query.refetch()}>{t('usersRetry')}</button></div></main>;
   return <LiveWatchContent key={`${videoId}:${getToken()}`} live={query.data}/>;
 }

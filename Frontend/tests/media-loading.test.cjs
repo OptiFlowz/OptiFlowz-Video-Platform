@@ -29,6 +29,8 @@ function setup(t) {
     'react-router': { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) },
     '~/components/contentInfo': { __esModule: true, default: () => null },
     '~/functions': { formatDuration: () => '1:00' },
+    '~/auth/session': { getToken: () => 'token' },
+    '~/components/authPrompt/guestLoginGate': { useSafeNavigate: () => () => {}, navigateOrPromptOnAuthError: async () => {} },
     '~/context': { CurrentNavContext: React.createContext({ setCurrentNav() {} }) },
     '~/i18n': { useI18n: () => ({ t: key => require('../app/locales/en.json')[key] ?? key }) },
     'next/image': { __esModule: true, default: ({ fill, ...props }) => React.createElement('img', props) },

@@ -279,7 +279,7 @@ test('post reaction UI optimistically adds, switches and removes reactions, roll
     '~/i18n': { useI18n: () => ({ t: key => key }) },
     '~/functions': { getToken: () => token },
     '~/authorization/authorization': { useAuthorization: () => ({ user: token ? { id: 'me' } : null, can: () => allowed, loading: false }) },
-    '~/auth/session': { redirectToLogin: to => redirects.push(to) },
+    '~/components/authPrompt/promptLoginRequired': { promptLoginRequired: to => redirects.push(to) },
     '~/API': { fetchFn: request => { calls.push(request); return new Promise((resolve, reject) => { respond = { resolve, reject }; }); } },
   }).default;
   const post = { id: 'post', likeCount: 12, dislikeCount: 2, userReaction: 0 };

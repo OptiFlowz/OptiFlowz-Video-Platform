@@ -3,6 +3,8 @@ import { VideoCardLink } from "~/components/shared/videoCardLink";
 import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
 import { isRoleLocked, type VideoCardAccess } from "~/authorization/videoAudience";
 import { formatDate, formatDuration, formatViews } from "~/functions";
+import { getToken } from "~/auth/session";
+import { navigateOrPromptOnAuthError, useSafeNavigate } from "~/components/authPrompt/guestLoginGate";
 import { translateContentTitle, useI18n } from "~/i18n";
 import { SearchIcon } from "./searchIcons";
 import styles from "./searchPage.module.css";
@@ -26,6 +28,7 @@ export type SearchResult = VideoCardAccess & {
 
 export default function SearchResultCard({ result }: { result: SearchResult }) {
   const { t } = useI18n();
+  const navigate = useSafeNavigate();
   const { isActive: previewActive, requested: previewRequested, start: startPreview, cancel: cancelPreview } = useDelayedHoverPreview();
   const [imageFailed, setImageFailed] = useState(false);
   const [previewFailed, setPreviewFailed] = useState(false);
@@ -41,6 +44,16 @@ export default function SearchResultCard({ result }: { result: SearchResult }) {
     <VideoCardLink locked={locked}
       to={result.href}
       className={`${styles.card} ${result.kind === "people" ? styles.personCard : ""}`}
+      onClick={event => {
+        if (result.kind === "video" && !locked && !getToken() && result.id) {
+          event.preventDefault();
+          void navigateOrPromptOnAuthError({
+            apiRoute: `api/videos/${encodeURIComponent(result.id)}`,
+            targetHref: result.href,
+            navigate,
+          });
+        }
+      }}
       onMouseEnter={startPreview}
       onFocus={startPreview}
       onBlur={cancelPreview}

@@ -8,6 +8,8 @@ import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
 import { useCallback, useContext, useState } from "react";
 import ContentInfo from "~/components/contentInfo";
 import { formatDuration } from "~/functions";
+import { getToken } from "~/auth/session";
+import { navigateOrPromptOnAuthError, useSafeNavigate } from "~/components/authPrompt/guestLoginGate";
 import type { PlaylistVideoT } from "~/types";
 import { CurrentNavContext } from "~/context";
 import { useDelayedHoverPreview } from "~/components/shared/useDelayedHoverPreview";
@@ -32,21 +34,41 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
     }, [newThumbnailUrl]);
 
     const {setCurrentNav} = useContext(CurrentNavContext);
+    const navigate = useSafeNavigate();
     const params = new URLSearchParams();
     if (playlistId) {
         params.set("p", playlistId);
     }
     const videoHref = `/video/${props?.id || 0}${params.toString() ? `?${params.toString()}` : ""}`;
+    const targetHref = href || videoHref;
 
     return (
         <VideoCardLink locked={locked}
             className={`item ${playlistId ? "playlistVideo" : ""}`}
-            to={href || videoHref}
+            to={targetHref}
             onMouseEnter={() => { setIsHovered(true); startPreview(); }}
             onFocus={() => { setIsHovered(true); startPreview(); }}
             onBlur={() => { setIsHovered(false); cancelPreview(); }}
             onMouseLeave={() => { setIsHovered(false); cancelPreview(); }}
-            onClick={() => setCurrentNav(-1)}
+            onClick={event => {
+                if (!locked && !getToken()) {
+                    const liveMatch = targetHref.startsWith("/live/") ? targetHref.slice("/live/".length).split(/[?#]/, 1)[0] : null;
+                    const apiRoute = liveMatch
+                        ? `api/live-streams/${liveMatch}`
+                        : props?.id ? `api/videos/${encodeURIComponent(props.id)}` : null;
+                    if (apiRoute) {
+                        event.preventDefault();
+                        void navigateOrPromptOnAuthError({
+                            apiRoute,
+                            targetHref,
+                            navigate,
+                            onNavigate: () => setCurrentNav(-1),
+                        });
+                        return;
+                    }
+                }
+                setCurrentNav(-1);
+            }}
         >
             <span className="itemThumbnail" data-locked-banner={locked || undefined}>
                 {locked && <VideoLockOverlay />}

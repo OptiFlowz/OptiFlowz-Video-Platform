@@ -12,6 +12,7 @@ import { getToken } from "~/functions";
 import { useI18n } from "~/i18n";
 import { useRouter } from "next/navigation";
 import { usePrivacyPreferences } from "~/privacy/privacyPreferences";
+import { leaveGatedRouteForLoginPrompt } from "~/components/authPrompt/guestLoginGate";
 
 type VideoCollection = {
   videos: VideoT[];
@@ -73,8 +74,7 @@ function VideoCollectionPage({ type }: { type: string }) {
 
   useEffect(() => {
     if (!collection?.requiresAuth || token) return;
-    const target = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    router.replace(`/login?redirect=${encodeURIComponent(target)}`);
+    leaveGatedRouteForLoginPrompt(router);
   }, [collection, token, router]);
 
   if (!allowed) return null;

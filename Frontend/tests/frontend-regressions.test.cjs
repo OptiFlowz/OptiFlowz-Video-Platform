@@ -2186,3 +2186,105 @@ test('PageLoader shows immediately on Link/useNavigate route transitions and set
   await wait(600);
   assert.equal(loader().classList.contains('displayNone'), true);
 });
+
+test('LoginRequiredHost opens centered OptiFlowz account prompt, links to login with redirect, and closes on Cancel or Escape', async t => {
+  const container = dom(t);
+  const load = modules({
+    '~/i18n': i18n,
+    '~/constants': { CloseSVG: null },
+    '~/changeables': { BRAND_NAME: 'OptiFlowz', LOGO: '/logo.webp', LOGIN_BACKGROUND_IMAGE: '/bg.webp' },
+    'react-router': { Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) },
+  });
+  const { LoginRequiredHost, promptLoginRequired } = load('app/components/authPrompt/loginRequiredModal.tsx');
+  const root = createRoot(container);
+  container.mountedRoot = root;
+  await act(async () => root.render(React.createElement(LoginRequiredHost)));
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+
+  await act(async () => promptLoginRequired('/video/abc?time=30'));
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.ok(dialog);
+  assert.match(dialog.textContent, /OptiFlowz/);
+  assert.match(dialog.textContent, /loginRequiredTitle/);
+  const loginLink = [...dialog.querySelectorAll('a')].find(a => a.textContent === 'login');
+  assert.equal(loginLink.getAttribute('href'), '/login?redirect=%2Fvideo%2Fabc%3Ftime%3D30');
+
+  const cancelBtn = [...dialog.querySelectorAll('button')].find(b => b.textContent === 'cancel');
+  await act(async () => cancelBtn.click());
+  await waitForUpdates();
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+
+  await act(async () => promptLoginRequired('/videos/1'));
+  assert.ok(document.querySelector('[role="dialog"]'));
+  await act(async () => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' })));
+  await waitForUpdates();
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+});
+
+test('OptiFlowz guest video and live clicks check the API: 401/403 opens modal, 200 navigates without modal', async t => {
+  const container = dom(t);
+  const win = window;
+  const prompted = [];
+  const navigations = [];
+  const probed = [];
+  let apiStatus = 401;
+  const onPrompt = event => prompted.push(event.detail?.returnTo);
+  win.addEventListener('app:login-required', onPrompt);
+  t.after(() => win.removeEventListener('app:login-required', onPrompt));
+
+  const load = modules({
+    '~/i18n': i18n,
+    '~/API': {
+      fetchFn: async ({ route, handleUnauthorizedLocally }) => {
+        probed.push({ route, handleUnauthorizedLocally });
+        if (apiStatus >= 400) throw Object.assign(new Error('Unauthorized'), { status: apiStatus });
+        return { id: 'ok' };
+      },
+    },
+    '~/functions': { getToken: () => null, formatDuration: () => '1:00' },
+    '~/auth/session': { getToken: () => null },
+    '~/constants': { LibrarySVG: null, LockSVG: null },
+    '~/context': { CurrentNavContext: React.createContext({ setCurrentNav: () => {} }) },
+    '~/components/contentInfo': { default: () => null },
+    '~/components/shared/videoMedia': { getVideoThumbnail: v => v?.thumbnail_url },
+    '~/components/shared/useDelayedHoverPreview': { useDelayedHoverPreview: () => ({ isActive: false, requested: false, start: () => {}, cancel: () => {} }) },
+    '~/components/shared/videoLockOverlay': { VideoLockOverlay: () => null },
+    '~/authorization/videoAudience': { isRoleLocked: () => false },
+    '../live/LiveStatus': { default: () => null },
+    'react-router': {
+      Link: ({ to, children, onClick, preventScrollReset: _p, ...props }) => React.createElement('a', { href: to, onClick, ...props }, children),
+      useNavigate: () => to => navigations.push(to),
+    },
+  });
+  const Item = load('app/components/itemSlider/item.tsx').default;
+  const root = createRoot(container);
+  container.mountedRoot = root;
+
+  await act(async () => root.render(React.createElement(React.Fragment, null,
+    React.createElement(Item, { props: { id: 'v-1', title: 'Video 1', duration_seconds: 60, people: [], thumbnail_url: '/t.webp', view_count: 1, created_at: '2026-01-01', uploader_name: 'OptiFlowz', progress_seconds: 0, percentage_watched: 0 } }),
+    React.createElement(Item, { props: { id: 'l-1', title: 'Live 1', duration_seconds: 0, people: [], thumbnail_url: '/t.webp', view_count: 1, created_at: '2026-01-01', uploader_name: 'OptiFlowz', progress_seconds: 0, percentage_watched: 0 }, href: '/live/l-1', live: { status: 'live' } }),
+  )));
+  const links = container.querySelectorAll('a');
+
+  // When API requires auth (401/403), modal opens and no navigation happens.
+  await act(async () => { links[0].dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); });
+  await waitForUpdates();
+  assert.deepEqual(probed, [{ route: 'api/videos/v-1', handleUnauthorizedLocally: true }]);
+  assert.deepEqual(prompted, ['/video/v-1']);
+  assert.deepEqual(navigations, []);
+
+  apiStatus = 403;
+  await act(async () => { links[1].dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); });
+  await waitForUpdates();
+  assert.deepEqual(probed.at(-1), { route: 'api/live-streams/l-1', handleUnauthorizedLocally: true });
+  assert.deepEqual(prompted, ['/video/v-1', '/live/l-1']);
+  assert.deepEqual(navigations, []);
+
+  // When API allows anonymous access (200), navigates directly without opening the modal.
+  apiStatus = 200;
+  prompted.length = 0;
+  await act(async () => { links[0].dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); });
+  await waitForUpdates();
+  assert.deepEqual(prompted, []);
+  assert.deepEqual(navigations, ['/video/v-1']);
+});

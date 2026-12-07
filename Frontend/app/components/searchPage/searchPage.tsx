@@ -6,6 +6,7 @@ import { fetchFn } from "~/API";
 import { fetchVectorVideos } from "~/videoDiscovery";
 import type { SearchT, PlaylistSearchRes, PeopleSearchRes } from "~/types";
 import { getToken } from "~/functions";
+import { isGuestAuthError, leaveGatedRouteForLoginPrompt } from "~/components/authPrompt/guestLoginGate";
 import { useI18n } from "~/i18n";
 import CustomSelect from "~/components/customSelect/customSelect";
 import InfiniteScroll from "~/components/library/infiniteScroll";
@@ -21,13 +22,13 @@ type SearchContext = { query: string; category: string | null; tag: string | nul
 function SearchResults({ context }: { context: SearchContext }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [token, setToken] = useState<string>();
+  const [token, setToken] = useState<string | null>(() => getToken());
   const [input, setInput] = useState(context.label);
   const [selected, setSelected] = useState(0);
   const limit = 10;
   const [sort, setSort] = useState("relevance");
   const choseCategory = useRef(false);
-  useEffect(() => { setToken(getToken() || undefined); }, []);
+  useEffect(() => { setToken(getToken()); }, []);
   const headers = useMemo(() => new Headers(token ? { Authorization: `Bearer ${token}` } : {}), [token]);
   const hasSearch = !!(context.query || context.category || context.tag || context.person);
   const videoParams = new URLSearchParams();
@@ -44,27 +45,27 @@ function SearchResults({ context }: { context: SearchContext }) {
   const videoQ = useInfiniteQuery({
     queryKey: ["search-videos-infinite", token, videoRoute],
     initialPageParam: 1,
-    queryFn: ({ signal, pageParam }) => fetchVectorVideos<SearchT>({ route: `${videoRoute}&page=${pageParam}`, options: { headers, signal } }),
+    queryFn: ({ signal, pageParam }) => fetchVectorVideos<SearchT>({ route: `${videoRoute}&page=${pageParam}`, options: { headers, signal }, handleUnauthorizedLocally: !token }),
     getNextPageParam: (last, pages, page) => nextResultsPage(last, pages, page, limit, response => response.videos),
-    enabled: !!token && hasSearch && selected === 0,
+    enabled: hasSearch && selected === 0,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
   const playlistQ = useInfiniteQuery({
     queryKey: ["search-playlists-infinite", token, playlistRoute],
     initialPageParam: 1,
-    queryFn: ({ signal, pageParam }) => fetchFn<PlaylistSearchRes>({ route: `${playlistRoute}&page=${pageParam}`, options: { headers, signal } }),
+    queryFn: ({ signal, pageParam }) => fetchFn<PlaylistSearchRes>({ route: `${playlistRoute}&page=${pageParam}`, options: { headers, signal }, handleUnauthorizedLocally: !token }),
     getNextPageParam: (last, pages, page) => nextResultsPage(last, pages, page, limit, response => response.playlists),
-    enabled: !!token && !!context.label && selected === 1,
+    enabled: !!context.label && selected === 1,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
   const peopleQ = useInfiniteQuery({
     queryKey: ["search-people-infinite", token, peopleRoute],
     initialPageParam: 1,
-    queryFn: ({ signal, pageParam }) => fetchFn<PeopleSearchRes>({ route: `${peopleRoute}&page=${pageParam}`, options: { headers, signal } }),
+    queryFn: ({ signal, pageParam }) => fetchFn<PeopleSearchRes>({ route: `${peopleRoute}&page=${pageParam}`, options: { headers, signal }, handleUnauthorizedLocally: !token }),
     getNextPageParam: (last, pages, page) => nextResultsPage(last, pages, page, limit, response => response.people),
-    enabled: !!token && !!context.label && selected === 2,
+    enabled: !!context.label && selected === 2,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
@@ -73,9 +74,17 @@ function SearchResults({ context }: { context: SearchContext }) {
   const people = useMemo(() => uniqueResults(peopleQ.data?.pages.flatMap(page => page.people) ?? []), [peopleQ.data]);
   const queries = [videoQ, playlistQ, peopleQ];
   const activeQuery = queries[selected];
+  const guestSearchUnauthorized = isGuestAuthError(activeQuery.error);
+  const guestPromptedRef = useRef(false);
+  useEffect(() => { guestPromptedRef.current = false; }, [videoRoute, selected]);
+  useEffect(() => {
+    if (!guestSearchUnauthorized || guestPromptedRef.current) return;
+    guestPromptedRef.current = true;
+    leaveGatedRouteForLoginPrompt({ back: () => navigate(-1), replace: to => navigate(to, { replace: true }) });
+  }, [guestSearchUnauthorized, navigate]);
   // Existing search responses include totals. Fetch just one result for inactive
   // tabs, after the visible results settle, instead of downloading three full lists.
-  const canReadCounts = !!token && hasSearch && (activeQuery.isSuccess || activeQuery.isError);
+  const canReadCounts = hasSearch && (activeQuery.isSuccess || activeQuery.isError) && !guestSearchUnauthorized;
   const countRoute = (route: string) => {
     const [path, query] = route.split("?");
     const params = new URLSearchParams(query);
@@ -89,19 +98,19 @@ function SearchResults({ context }: { context: SearchContext }) {
   const peopleCountRoute = countRoute(peopleRoute);
   const videoCount = useQuery({
     queryKey: ["search-count", token, videoCountRoute],
-    queryFn: ({ signal }) => fetchVectorVideos<SearchT>({ route: videoCountRoute, options: { headers, signal } }),
+    queryFn: ({ signal }) => fetchVectorVideos<SearchT>({ route: videoCountRoute, options: { headers, signal }, handleUnauthorizedLocally: !token }),
     enabled: canReadCounts && selected !== 0 && !videoQ.data,
     staleTime: 30_000, refetchOnWindowFocus: false,
   });
   const playlistCount = useQuery({
     queryKey: ["search-count", token, playlistCountRoute],
-    queryFn: ({ signal }) => fetchFn<PlaylistSearchRes>({ route: playlistCountRoute, options: { headers, signal } }),
+    queryFn: ({ signal }) => fetchFn<PlaylistSearchRes>({ route: playlistCountRoute, options: { headers, signal }, handleUnauthorizedLocally: !token }),
     enabled: canReadCounts && !!context.label && selected !== 1 && !playlistQ.data,
     staleTime: 30_000, refetchOnWindowFocus: false,
   });
   const peopleCount = useQuery({
     queryKey: ["search-count", token, peopleCountRoute],
-    queryFn: ({ signal }) => fetchFn<PeopleSearchRes>({ route: peopleCountRoute, options: { headers, signal } }),
+    queryFn: ({ signal }) => fetchFn<PeopleSearchRes>({ route: peopleCountRoute, options: { headers, signal }, handleUnauthorizedLocally: !token }),
     enabled: canReadCounts && !!context.label && selected !== 2 && !peopleQ.data,
     staleTime: 30_000, refetchOnWindowFocus: false,
   });
@@ -111,7 +120,7 @@ function SearchResults({ context }: { context: SearchContext }) {
     peopleQ.data?.pages[0]?.pagination?.total ?? peopleCount.data?.pagination?.total ?? (peopleQ.data ? people.length : undefined),
   ];
   const countErrors = [videoQ.isError || videoCount.isError, playlistQ.isError || playlistCount.isError, peopleQ.isError || peopleCount.isError];
-  const fetching = hasSearch && (!token || activeQuery.isPending);
+  const fetching = hasSearch && activeQuery.isPending;
   const tabs = [
     { label: t("videosTab"), icon: "video" as const },
     { label: t("playlistsTab"), icon: "playlist" as const },

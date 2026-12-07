@@ -9,15 +9,27 @@ import {
     PlaylistSVG, PostSVG, QuizSVG, RecommendedMenuSVG, TrendingMenuSVG, UserSVG,
 } from "~/constants";
 import LanguageSelect from "~/components/languageSelect/languageSelect";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
+import { navigateOrPromptOnAuthError, useSafeNavigate } from "~/components/authPrompt/guestLoginGate";
+import { getToken } from "~/auth/session";
 import type { ReactNode } from "react";
 
 export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const { t, locale, setLocale } = useI18n();
     const { can, canAccess, user } = useAuthorization();
+    const navigate = useSafeNavigate();
     const hasChannelAccess = canAccess('videos') || canAccess('myLivestreams') || canAccess('playlists') || canAccess('collections') || canAccess('posts') || canAccess('quizzes') || canAccess('people') || canAccess('channelAnalytics') || canAccess('upload') || canAccess('createLive');
     const platformHome = canAccess('platformAnalytics') ? '/platform-analytics' : canAccess('platformUsers') ? '/platform-users' : canAccess('platformSettings') ? '/platform-settings?page=access' : null;
-    const item = (to: string, label: string, icon: ReactNode) => <NavLink key={to} to={to} end
-        className={({ isActive }) => `appSidebarItem${isActive ? ' isActive' : ''}`} onClick={onNavigate}>
+    const item = (to: string, label: string, icon: ReactNode, probeApiRoute?: string) => <NavLink key={to} to={to} end
+        className={({ isActive }) => `appSidebarItem${isActive ? ' isActive' : ''}`} onClick={event => {
+            if (probeApiRoute && !getToken()) {
+                event.preventDefault();
+                onNavigate?.();
+                void navigateOrPromptOnAuthError({ apiRoute: probeApiRoute, targetHref: to, navigate });
+                return;
+            }
+            onNavigate?.();
+        }}>
         <span className="appSidebarIcon" aria-hidden="true">{icon}</span><span>{label}</span>
     </NavLink>;
     const management = [
@@ -35,12 +47,20 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return <nav className="appSidebarNav" aria-label={t('menuAria')}>
         <div className="appSidebarGroup">
             {item('/', t('navHome'), HomeMenuSVG)}
-            {item('/videos/1', t('navRecommended'), RecommendedMenuSVG)}
+            {item('/videos/1', t('navRecommended'), RecommendedMenuSVG, 'api/videos/user/recommended?page=1&limit=1')}
             {item('/videos/2', t('navTrending'), TrendingMenuSVG)}
         </div>
         <section className="appSidebarGroup" aria-label={t('footerAccount')}>
             <h2 className="appSidebarSectionTitle">
-                <Link to={user ? '/account' : '/login'} className="appSidebarHeading" onClick={onNavigate}>
+                <Link to="/account" className="appSidebarHeading" onClick={event => {
+                    if (!getToken()) {
+                        event.preventDefault();
+                        onNavigate?.();
+                        promptLoginRequired('/account');
+                        return;
+                    }
+                    onNavigate?.();
+                }}>
                     {t('footerAccount')}<span className="appSidebarHeadingArrow" aria-hidden="true">{ArrowSVG}</span>
                 </Link>
             </h2>

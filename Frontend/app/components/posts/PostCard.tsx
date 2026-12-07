@@ -6,7 +6,8 @@ import { isRoleLocked } from "~/authorization/videoAudience";
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { getToken } from '~/functions';
-import { redirectToLogin } from '~/auth/session';
+import { promptLoginRequired } from '~/components/authPrompt/promptLoginRequired';
+import { navigateOrPromptOnAuthError, useSafeNavigate } from '~/components/authPrompt/guestLoginGate';
 import { useAuthorization } from '~/authorization/authorization';
 import { fromOptions, getPost, getChannelPosts, getRecommendedPosts, postRequest, type Participation } from './api';
 import { Link } from 'react-router';
@@ -65,7 +66,7 @@ function Poll({ block, postId, interactive, readOnly }: { block: PollBlock; post
     const optionId = optionIds[0];
     const remove = block.type === 'poll' && selectedIds.includes(optionId);
     if (!interactive) { setPreviewSelection(remove ? [] : optionIds); return; }
-    if (!user) { redirectToLogin(`${window.location.pathname}${window.location.search}${window.location.hash}`); return; }
+    if (!user) { promptLoginRequired(`${window.location.pathname}${window.location.search}${window.location.hash}`); return; }
     const previous = current;
     inFlight.current = true; setBusy(true); setError('');
     setOptimistic({ token, value: withOptimisticVote(previous, remove ? [] : optionIds) });
@@ -139,6 +140,7 @@ export function PostAuthorHeader({ author, createdAt, channelId, children }: { a
 
 export function PostVideoPreview({ video, linked = false }: { video?: ChannelVideoT | null; linked?: boolean }) {
   const { t } = useI18n();
+  const navigate = useSafeNavigate();
   if (!video) return <div className="postInset">{t('postVideoUnavailable')}</div>;
   const locked = isRoleLocked(video);
   const content = <>
@@ -148,7 +150,25 @@ export function PostVideoPreview({ video, linked = false }: { video?: ChannelVid
     </span>
     <div><strong>{video.title}</strong><small>{video.uploader_name}</small><div className="postVideoMeta"><span>{formatViews(video.view_count)}</span><span>{formatDate(video.created_at)}</span></div></div>
   </>;
-  return linked && !locked ? <Link className="postVideoMention" to={`/video/${video.id}`}>{content}</Link> : <div className="postVideoMention">{content}</div>;
+  const targetHref = `/video/${video.id}`;
+  return linked && !locked ? (
+    <Link
+      className="postVideoMention"
+      to={targetHref}
+      onClick={event => {
+        if (!getToken()) {
+          event.preventDefault();
+          void navigateOrPromptOnAuthError({
+            apiRoute: `api/videos/${encodeURIComponent(video.id)}`,
+            targetHref,
+            navigate,
+          });
+        }
+      }}
+    >
+      {content}
+    </Link>
+  ) : <div className="postVideoMention">{content}</div>;
 }
 
 export default function PostCard({ post, author, videos = [], interactive = false, readOnly = false, linkAuthor = false, sideComments = false }: { post: Post; author: PostAuthor; videos?: ChannelVideoT[]; interactive?: boolean; readOnly?: boolean; linkAuthor?: boolean; sideComments?: boolean }) {

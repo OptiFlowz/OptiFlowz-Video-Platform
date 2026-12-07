@@ -47,7 +47,7 @@ export function liveRequest<T>(route: string, method = 'GET', body?: unknown, si
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (body !== undefined && !(body instanceof FormData)) headers.set('Content-Type', 'application/json');
   return fetchFn<T>({ route: `api/${route}`, options: { method, headers, cache: 'no-store', signal,
-    ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }) } });
+    ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }) }, handleUnauthorizedLocally: !token && method === 'GET' });
 }
 export const liveStatusKey = (status: LiveStatus) => status === 'disconnected' ? 'reconnecting' : status;
 export const canPlayLive = (live?: LiveDetails) => !!live && ['live', 'disconnected'].includes(live.status) && live.mux_status === 'active';

@@ -4,7 +4,7 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 import { CommentSVG, ThumbIcon } from '~/constants';
 import { useAuthorization } from '~/authorization/authorization';
 import { P } from '~/authorization/permissions';
-import { redirectToLogin } from '~/auth/session';
+import { promptLoginRequired } from '~/components/authPrompt/promptLoginRequired';
 import { getToken } from '~/functions';
 import { useI18n } from '~/i18n';
 import { getPost, reactToPost } from './api';
@@ -54,7 +54,7 @@ export default function PostEngagement({ post, commentsOpen, commentsId, onToggl
   });
   const react = (reaction: 'like' | 'dislike') => {
     if (loading || client.isMutating({ mutationKey: key })) return;
-    if (!user || !token) { redirectToLogin(`${window.location.pathname}${window.location.search}${window.location.hash}`); return; }
+    if (!user || !token) { promptLoginRequired(`${window.location.pathname}${window.location.search}${window.location.hash}`); return; }
     if (!can(P.postsReact)) return;
     mutation.mutate({ reaction, previous: {
       likeCount: current.likeCount, dislikeCount: current.dislikeCount, userReaction: current.userReaction,
@@ -84,7 +84,7 @@ export function PostComments({ postId, open, id }: { postId: string; open: boole
   const { user } = useAuthorization();
   return <div id={id} hidden={!open} className="postComments" role="region" aria-label={t('comments')}>
       {open && <>
-        {!user && <button type="button" className="postSecondary" onClick={() => redirectToLogin(`${window.location.pathname}${window.location.search}${window.location.hash}`)}>{t('postSignInComment')}</button>}
+        {!user && <button type="button" className="postSecondary" onClick={() => promptLoginRequired(`${window.location.pathname}${window.location.search}${window.location.hash}`)}>{t('postSignInComment')}</button>}
         <Suspense fallback={<CommentsLoading />}><CommentsSection postId={postId} /></Suspense>
       </>}
     </div>;

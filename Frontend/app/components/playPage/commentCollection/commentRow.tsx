@@ -2,6 +2,7 @@ import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
 import { useEffect, useRef, useState } from "react";
 import { DeleteSVG, EditSVG, ReplySVG, ThumbIcon } from "~/constants";
+import { getToken } from "~/functions";
 import type { VideoCommentT } from "~/types";
 import DefaultProfile from "../../../../assets/DefaultProfile.webp";
 import { useI18n } from "~/i18n";
@@ -151,7 +152,7 @@ function CommentRow({
             aria-pressed={isLiked}
             onClick={() => handleReact("like")}
             className={`flex items-center transition ${isLiked ? "bookmarked" : ""}`}
-            disabled={isReactionPending || !can(P.commentsReact)}
+            disabled={isReactionPending || (!!getToken() && !can(P.commentsReact))}
           >
             <span className={`comment-reaction-icon ${likeAnimation ? "like-animate" : ""}`}>
               <ThumbIcon filled={isLiked} />
@@ -165,7 +166,7 @@ function CommentRow({
             aria-pressed={isDisliked}
             onClick={() => handleReact("dislike")}
             className={`flex items-center transition ${isDisliked ? "bookmarked" : ""}`}
-            disabled={isReactionPending || !can(P.commentsReact)}
+            disabled={isReactionPending || (!!getToken() && !can(P.commentsReact))}
           >
             <span className={`comment-reaction-icon rotated ${dislikeAnimation ? "dislike-animate" : ""}`}>
               <ThumbIcon filled={isDisliked} />
@@ -176,7 +177,7 @@ function CommentRow({
             type="button"
             onClick={e => onReply(comment, e.currentTarget as HTMLButtonElement)}
             className="flex items-center transition"
-            disabled={isEditing || !can(P.commentsCreate)}
+            disabled={isEditing || (!!getToken() && !can(P.commentsCreate))}
           >
             {ReplySVG}
             <span>{t("reply")}</span>

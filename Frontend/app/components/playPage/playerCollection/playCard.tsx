@@ -6,6 +6,8 @@ import { memo, useState } from "react";
 import { VideoCardLink } from "~/components/shared/videoCardLink";
 import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
 import { formatDate, formatDuration, formatViews } from "~/functions";
+import { getToken } from "~/auth/session";
+import { navigateOrPromptOnAuthError, useSafeNavigate } from "~/components/authPrompt/guestLoginGate";
 import type { PlaylistVideoT, SimilarVideoT } from "~/types";
 import { useDelayedHoverPreview } from "~/components/shared/useDelayedHoverPreview";
 
@@ -14,6 +16,7 @@ type PlayCardVideoT = SimilarVideoT | PlaylistVideoT;
 function PlayCard({props, playedVideoId, playlistId, nextVideo} : {props: PlayCardVideoT, playedVideoId: string, playlistId: string, nextVideo?: PlayCardVideoT}){
 
     const { t } = useI18n();
+    const navigate = useSafeNavigate();
 
     const viewsLabel = formatViews(props?.view_count);
     const dateLabel = formatDate(props?.created_at);
@@ -30,11 +33,27 @@ function PlayCard({props, playedVideoId, playlistId, nextVideo} : {props: PlayCa
     if (playlistId) {
         params.set("p", playlistId);
     }
-    const videoLink = `${props?.id}${params.toString() ? `?${params.toString()}` : ""}`;
+    const videoHref = `/video/${props?.id}${params.toString() ? `?${params.toString()}` : ""}`;
 
     return (
-        <VideoCardLink locked={locked} data-playing-label={t("playing")} to={`/video/${videoLink}`} className={`${props?.id == playedVideoId ? "active" : props?.id == nextVideo?.id ? "nextVideo" : ""} playCard flex gap-4 items-center rounded-xl transition-all hover:cursor-pointer`} onMouseEnter={() => { if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) startPreview(); }}
-            onMouseLeave={cancelPreview}>
+        <VideoCardLink
+            locked={locked}
+            data-playing-label={t("playing")}
+            to={videoHref}
+            className={`${props?.id == playedVideoId ? "active" : props?.id == nextVideo?.id ? "nextVideo" : ""} playCard flex gap-4 items-center rounded-xl transition-all hover:cursor-pointer`}
+            onClick={event => {
+                if (!locked && !getToken() && props?.id) {
+                    event.preventDefault();
+                    void navigateOrPromptOnAuthError({
+                        apiRoute: `api/videos/${encodeURIComponent(props.id)}`,
+                        targetHref: videoHref,
+                        navigate,
+                    });
+                }
+            }}
+            onMouseEnter={() => { if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) startPreview(); }}
+            onMouseLeave={cancelPreview}
+        >
             <span className="banner relative w-[50%]" data-locked-banner={locked || undefined}>
                 {locked && <VideoLockOverlay />}
                 {previewRequested && animGifUrl && <img className={previewActive ? "z-[-1] absolute top-0 left-0" : "z-0 absolute top-0 left-0 opacity-0"} src={animGifUrl} alt={t("thumbnailPreview")} loading="eager" decoding="async" onLoad={() => setLoadedPreview(animGifUrl)} onError={() => setLoadedPreview(undefined)} />}

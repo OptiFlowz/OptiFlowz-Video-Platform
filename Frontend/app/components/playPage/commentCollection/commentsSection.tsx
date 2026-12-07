@@ -6,6 +6,7 @@ import { useInfiniteQuery, useMutation, useQueries, useQueryClient, type Infinit
 import { fetchFn } from "~/API";
 import { CloseSVG, CommentSVG } from "~/constants";
 import { getStoredUser, getToken, getUserImageUrl } from "~/functions";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
 import type {
   CommentReactionResponseT,
   FetchCommentRepliesT,
@@ -93,7 +94,7 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
     initialPageParam: 1,
     queryFn: ({ signal, pageParam }) => fetchComments(contentId, headers, pageParam, COMMENT_PAGE_SIZE, signal, kind),
     getNextPageParam: nextCommentPage,
-    enabled: !!contentId && (!!postId || !!token) && !mobileThreadId,
+    enabled: !!contentId && !mobileThreadId,
     staleTime: 4 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
@@ -367,6 +368,10 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   //ENABLE TRACING BACK TO COMMENT
   const [scrollBackTo, setScrollBackTo] = useState<HTMLButtonElement | null>(null);
   const onReply = (comment: VideoCommentT, scrollBackTo: HTMLButtonElement) => {
+    if (!token) {
+      promptLoginRequired();
+      return;
+    }
     setEditingCommentId(null);
     setEditingValue("");
     setReplyingTo(comment);
@@ -427,6 +432,10 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   }, []);
 
   const onReact = (comment: VideoCommentT, reaction: "like" | "dislike") => {
+    if (!token) {
+      promptLoginRequired();
+      return;
+    }
     if (!can(P.commentsReact) || reactionMutation.isPending) return;
     reactionMutation.mutate({ commentId: comment.id, reaction });
   };
@@ -529,7 +538,7 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
         <h2 className="mb-2 text-lg font-semibold max-[500px]:text-md max-[500px]:ml-6">{t("commentCount", { count: totalCount })}</h2>
       </div>
 
-      {can(P.commentsCreate) && <CommentComposer
+      {can(P.commentsCreate) ? <CommentComposer
         maxLength={postId ? 500 : undefined}
         userProfileImage={userProfileImage}
         replyingTo={replyingTo}
@@ -542,7 +551,11 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
         isSubmitting={submitMutation.isPending}
         isSubmitError={submitMutation.isError}
         scrollBackTo={scrollBackTo}
-      />}
+      /> : !token && !postId ? (
+        <button type="button" className="postSecondary w-fit mb-2" onClick={() => promptLoginRequired()}>
+          {t("postSignInComment")}
+        </button>
+      ) : null}
 
       <div className={`comments-main comments-main-shell pt-4 ${mobileThreadId ? "mobile-thread-open" : ""}`}>
         <div className="comments-list-view">

@@ -5,6 +5,7 @@ export function fetchComments(videoId: string, headers: Headers, page: number, l
   return fetchFn<FetchVideoCommentsT>({
     route: `api/${kind === "post" ? "posts" : "videos"}/${videoId}/comments?limit=${limit}&page=${page}`,
     options: { method: "GET", headers, signal },
+    handleUnauthorizedLocally: !headers.get("Authorization"),
   });
 }
 
@@ -13,5 +14,6 @@ export function fetchReplies(parentId: string, headers: Headers, page: number, l
   return fetchFn<FetchCommentRepliesT>({
     route: `api/${kind === "post" ? "post-comments" : "comments"}/${parentId}/replies?limit=${limit}&page=${page}`,
     options: { method: "GET", headers, signal },
+    handleUnauthorizedLocally: !headers.get("Authorization"),
   });
 }

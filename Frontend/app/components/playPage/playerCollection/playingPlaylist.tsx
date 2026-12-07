@@ -13,6 +13,8 @@ import { PLAYLIST_ADVANCE_EVENT } from "./playlistAutoplay";
 import PlayerSheet from "./playerSheet";
 import { Link, useLocation, useNavigate } from "react-router";
 import { getToken } from "~/functions";
+import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired";
+import { isGuestAuthError } from "~/components/authPrompt/guestLoginGate";
 import { isRoleLocked } from "~/authorization/videoAudience";
 import { useI18n } from "~/i18n";
 
@@ -58,7 +60,8 @@ function PlayingPlaylist({playlistId, videoId, onClose}: {playlistId: string, vi
             options: {
                 method: "GET",
                 headers: myHeaders, signal
-            }
+            },
+            handleUnauthorizedLocally: !token,
         }),
         enabled: !!playlistId,
         staleTime: 30_000,
@@ -72,6 +75,7 @@ function PlayingPlaylist({playlistId, videoId, onClose}: {playlistId: string, vi
         queryFn: ({ signal, pageParam }) => fetchFn<PlaylistVideosT>({
             route: `api/playlists/${playlistId}/videos?limit=20&page=${pageParam}`,
             options: { method: "GET", headers: myHeaders, signal },
+            handleUnauthorizedLocally: !token,
         }),
         getNextPageParam: (last, pages, page) => nextResultsPage(last, pages, page, 20, response => response.videos),
         enabled: !!playlistId,
@@ -118,6 +122,13 @@ function PlayingPlaylist({playlistId, videoId, onClose}: {playlistId: string, vi
         }
     }, [advanceFrom, videoId, nextVideo, playlistId, hasNextPage, isFetching, isError, navigate]);
 
+    const guestUnauthorized = isGuestAuthError(playlistQuery.error) || isGuestAuthError(videosQuery.error);
+    useEffect(() => {
+        if (!guestUnauthorized) return;
+        promptLoginRequired();
+        onClose();
+    }, [guestUnauthorized, onClose]);
+
     const loading = playlistQuery.isPending || videosQuery.isPending;
     const loadError = playlistQuery.isError || (videosQuery.isError && !videos.length);
 
@@ -144,8 +155,12 @@ function PlayingPlaylist({playlistId, videoId, onClose}: {playlistId: string, vi
     }, [data?.is_saved, data?.save_count, saving]);
 
     const toggleSave = async () => {
+        if (!token) {
+            promptLoginRequired();
+            return;
+        }
         if (!can(P.playlistsSave) || savingRef.current) return;
-        if (!data?.id || !token) return;
+        if (!data?.id) return;
 
         savingRef.current = true;
         setSaving(true);
@@ -203,7 +218,7 @@ function PlayingPlaylist({playlistId, videoId, onClose}: {playlistId: string, vi
                 <span className="tagsHolder">
                     <span className="tags">
                         <button className={isAutoPlayOn ? "whiteTag" : ""} aria-pressed={isAutoPlayOn} onClick={changeAutoPlay} title={t("toggleAutoplay")}>{AutoPlaySVG}{isAutoPlayOn ? t("on") : t("off")}</button>
-                        <button className={`${isSaved ? "saved" : ""} clickable`} onClick={toggleSave} disabled={!can(P.playlistsSave) || !data || saving} aria-pressed={isSaved} aria-busy={saving}>{BookmarkSVG}{isSaved ? t("saved") : t("save")}</button>
+                        <button className={`${isSaved ? "saved" : ""} clickable`} onClick={toggleSave} disabled={(!!token && !can(P.playlistsSave)) || !data || saving} aria-pressed={isSaved} aria-busy={saving}>{BookmarkSVG}{isSaved ? t("saved") : t("save")}</button>
                         <button onClick={e => sharePlaylistLink(e)} title={t("sharePlaylist")}>{ShareSVG}{t("share")}</button>
                     </span>
                 </span>

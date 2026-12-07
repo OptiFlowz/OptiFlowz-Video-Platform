@@ -40,6 +40,7 @@ export function useVideoPlayback(videoId?: string, enabled = true) {
       const data = await fetchFn<VideoPlayback>({
         route: `api/videos/${encodeURIComponent(videoId!)}/playback`,
         options: { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", signal },
+        handleUnauthorizedLocally: !token,
       });
       if (!data?.stream_url || !data.mux_playback_id || data.video_id !== videoId ||
           !["public", "signed"].includes(data.playback_policy) ||
