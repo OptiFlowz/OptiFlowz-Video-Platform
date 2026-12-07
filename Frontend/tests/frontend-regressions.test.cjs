@@ -616,6 +616,44 @@ test('connection failures and retry keep the active form mounted with its draft'
   assert.equal(container.querySelector('[role="status"]'), null);
 });
 
+test('SessionBoundary configures QueryClient defaults and ConnectionStatus pauses health polling when hidden', async t => {
+  const container = dom(t);
+  let checks = 0;
+  let intervalCallback = null;
+  let visibility = 'visible';
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  window.setInterval = callback => { intervalCallback = callback; return 1; };
+  window.clearInterval = () => { intervalCallback = null; };
+  const load = modules({
+    '~/authorization/authorization': { AuthorizationProvider: identity },
+    '~/components/loaders/pageLoader': { default: () => null },
+    '~/context': { CurrentNavProvider: identity },
+    '~/i18n': i18n,
+    '~/serverReachability': { checkServerReachability: async () => { checks++; return true; } },
+    '~/components/persistentVideo/persistentVideoProvider': { default: identity },
+    '~/privacy/privacyPreferences': { PrivacyPreferencesProvider: identity },
+    '~/components/uploadPage/uploadSession': { UploadSessionProvider: identity },
+  });
+  const Providers = load('app/providers.tsx').default;
+  let capturedDefaults;
+  function Inspector() {
+    capturedDefaults = useQueryClient().getDefaultOptions().queries;
+    return null;
+  }
+  const root = createRoot(container);
+  container.mountedRoot = root;
+  await act(async () => root.render(React.createElement(Providers, null, React.createElement(Inspector))));
+  assert.equal(capturedDefaults.staleTime, 30_000);
+  assert.equal(capturedDefaults.refetchOnWindowFocus, false);
+  assert.equal(checks, 1, 'initial health check runs immediately');
+  visibility = 'hidden';
+  await act(async () => intervalCallback?.());
+  assert.equal(checks, 1, 'polling skips while tab is hidden');
+  visibility = 'visible';
+  await act(async () => intervalCallback?.());
+  assert.equal(checks, 2, 'polling resumes when tab is visible');
+});
+
 test('unknown-total pagination allows the next page without pretending to know a total', async t => {
   const container = dom(t);
   const Pagination = modules({ '~/i18n': i18n, '~/components/customSelect/customSelect': { default: () => null } })('app/components/library/pagination.tsx').default;

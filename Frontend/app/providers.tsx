@@ -24,11 +24,14 @@ function ConnectionStatus() {
     let mounted = true;
     let intervalId: number | undefined;
     let currentController: AbortController | null = null;
+    let lastCheckedAt = 0;
+    let lastReachable = true;
 
     const runCheck = async (mode: "initial" | "background" | "retry" = "background") => {
       currentController?.abort();
       const controller = new AbortController();
       currentController = controller;
+      lastCheckedAt = Date.now();
 
       if (mode === "retry") {
         setServerState("retrying");
@@ -37,31 +40,43 @@ function ConnectionStatus() {
       const reachable = await checkServerReachability(controller.signal);
 
       if (mounted && !controller.signal.aborted) {
+        lastReachable = reachable;
         setServerState(reachable ? "reachable" : "unreachable");
       }
     };
 
     void runCheck(retryNonce ? "retry" : "initial");
     intervalId = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       void runCheck("background");
     }, 30000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!lastReachable || Date.now() - lastCheckedAt >= 30000) {
+        void runCheck("background");
+      }
+    };
 
     const handleOnline = () => {
       void runCheck("background");
     };
     const handleOffline = () => {
       currentController?.abort();
+      lastReachable = false;
       setServerState("unreachable");
     };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       mounted = false;
       currentController?.abort();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (intervalId) {
         window.clearInterval(intervalId);
       }

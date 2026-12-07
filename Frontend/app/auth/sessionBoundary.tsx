@@ -11,7 +11,14 @@ type SessionSnapshot = string | null | typeof UNHYDRATED;
 
 function SessionQueries({ children }: { children: React.ReactNode }) {
   // A fresh cache and component tree for each session, including legacy query keys.
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        refetchOnWindowFocus: false,
+      },
+    },
+  }));
   useEffect(() => () => {
     void client.cancelQueries();
     client.clear();
