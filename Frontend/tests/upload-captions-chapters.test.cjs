@@ -20,6 +20,7 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
   window.confirm = () => true;
   const hidden = () => null;
   const saved = [];
+  const captionSaveUrls = [];
   const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nUploaded cue";
   const media = { currentTime: 0, play: async () => {} };
   const mocks = {
@@ -52,7 +53,7 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
       options.map(o => React.createElement("option", { key: o.value, value: o.value }, o.label))) },
     "~/API": {
       fetchApiResponse: async (url, options) => {
-        if (options.method === "POST") { saved.push(JSON.parse(options.body)); return new Response(null, {status: 200}); }
+        if (options.method === "POST") { captionSaveUrls.push(new URL(url, document.baseURI)); saved.push(JSON.parse(options.body)); return new Response(null, {status: 200}); }
         return url.includes("list=generated") ? Response.json([]) : new Response(null, {status: 404});
       },
       fetchFn: async ({route, options}) => {
@@ -102,7 +103,7 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
   await click(captions.querySelector(".manualCaptionBtn"));
   assert.ok(captions.querySelector('textarea[aria-label="captions 1"]'));
   const lang = document.querySelector("#captionLanguageStep2");
-  await React.act(async () => { lang.value = "sr"; lang.dispatchEvent(new window.Event("change", { bubbles: true })); });
+  await React.act(async () => { lang.value = "ja"; lang.dispatchEvent(new window.Event("change", { bubbles: true })); });
   const file = captions.querySelector('input[type="file"]');
   Object.defineProperty(file, "files", {value: [new File([vtt], "track.vtt", {type: "text/vtt"})]});
   await React.act(async () => file.dispatchEvent(new window.Event("change", { bubbles: true })));
@@ -112,6 +113,8 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
   assert.equal(captions.querySelector(".deleteCaptionsBtn"), null);
   await click(captions.querySelector(".saveCaptionsBtn"));
   assert.deepEqual(saved.at(-1), { vtt });
+  assert.equal(captionSaveUrls.at(-1).searchParams.get("lang"), "ja");
+  assert.equal(captionSaveUrls.at(-1).searchParams.get("name"), "Japanese");
   assert.equal(captions.querySelector(".generateAIBtn").textContent, "editorRegenerateAI");
   await click(chapters.querySelector(".generateAIBtn"));
   assert.equal(chapters.querySelector(".chapterTitle").value, "Generated chapter");

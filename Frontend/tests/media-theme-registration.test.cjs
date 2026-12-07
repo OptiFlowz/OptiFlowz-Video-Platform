@@ -14,6 +14,7 @@ test('re-evaluating the player theme preserves already registered custom element
   }).outputText;
   const dependencies = {
     'media-chrome': {},
+    '../../captionLanguageMenu': {},
     'media-chrome/dist/menu/index.js': {},
     'media-chrome/dist/utils/server-safe-globals.js': { globalThis: window },
     'media-chrome/dist/media-theme-element.js': {

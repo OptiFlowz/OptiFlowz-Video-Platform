@@ -11,6 +11,7 @@ import 'media-chrome';
 import { globalThis } from 'media-chrome/dist/utils/server-safe-globals.js';
 import { MediaThemeElement } from 'media-chrome/dist/media-theme-element.js';
 import 'media-chrome/dist/menu/index.js';
+import '../../captionLanguageMenu';
 
 const playPath = 'M7.54553 13.4287V10.5713C7.54553 8.74427 7.54553 7.83075 7.92908 7.30433C8.2636 6.84521 8.77757 6.54999 9.34271 6.49239C9.99067 6.42633 10.7798 6.88663 12.3579 7.80722L14.8071 9.23591C16.3642 10.1442 17.1428 10.5984 17.4048 11.1898C17.6334 11.7057 17.6334 12.2943 17.4048 12.8102C17.1428 13.4016 16.3642 13.8558 14.8071 14.7641L12.3579 16.1928L12.3579 16.1928C10.7798 17.1134 9.99067 17.5737 9.34271 17.5076C8.77757 17.45 8.2636 17.1548 7.92908 16.6957C7.54553 16.1693 7.54553 15.2557 7.54553 13.4287Z';
 const pauseLeftPath = 'M7 16V8C7 7.44772 7.44772 7 8 7H9C9.55228 7 10 7.44772 10 8V16C10 16.5523 9.55228 17 9 17H8C7.44772 17 7 16.5523 7 16Z';
@@ -20,6 +21,7 @@ if (template) {
   template.innerHTML = String.raw/*html*/`
     <!-- Optiflowz Theme -->
     <style>
+  player-caption-language-menu:not([mediasubtitleslist]) { display: none; }
 
   /* Visual pins sit behind the seek track; their hit targets and popup stay above it. */
   .video-note-pins { position: absolute; height: 0; z-index: 1; pointer-events: none; }
@@ -729,9 +731,9 @@ if (template) {
         </media-settings-menu-item>
         <media-settings-menu-item>
           Subtitles/CC
-          <media-captions-menu slot="submenu" hidden>
+          <player-caption-language-menu slot="submenu" hidden>
             <div slot="title">Subtitles/CC</div>
-          </media-captions-menu>
+          </player-caption-language-menu>
         </media-settings-menu-item>
         <media-settings-menu-item class="caption-settings-item">
           Subtitle Settings

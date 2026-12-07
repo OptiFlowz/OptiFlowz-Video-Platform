@@ -1,5 +1,6 @@
 <!-- Optiflowz Theme -->
 <style>
+  player-caption-language-menu:not([mediasubtitleslist]) { display: none; }
   :host {
     --_primary-color: var(--media-primary-color, var(--text1));
     --_secondary-color: var(--media-secondary-color, transparent);
@@ -233,9 +234,9 @@
     </media-settings-menu-item>
     <media-settings-menu-item>
       Subtitles/CC
-      <media-captions-menu slot="submenu" hidden>
+      <player-caption-language-menu slot="submenu" hidden>
         <div slot="title">Subtitles/CC</div>
-      </media-captions-menu>
+      </player-caption-language-menu>
     </media-settings-menu-item>
     <media-settings-menu-item class="caption-settings-item">
       Subtitle Settings

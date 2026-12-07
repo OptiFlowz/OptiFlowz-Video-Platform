@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+import { draftCaptionSuffix } from "./captionLanguage";
+
 export function useDraftCaptionTrack(media: HTMLVideoElement | null, language: string, label: string, vtt: string) {
   const track = useRef<HTMLTrackElement | null>(null);
   const source = useRef("");
@@ -9,7 +11,7 @@ export function useDraftCaptionTrack(media: HTMLVideoElement | null, language: s
     const el = document.createElement("track");
     el.kind = "subtitles";
     el.srclang = language;
-    el.label = label;
+    el.label = label + draftCaptionSuffix;
     media.append(el);
     track.current = el;
     const selectDraft = () => {

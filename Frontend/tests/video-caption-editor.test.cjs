@@ -66,7 +66,7 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
       React.useEffect(() => { onMediaChange?.(media); return () => onMediaChange?.(null); }, [onMediaChange]);
       return React.createElement("video");
     }, useVideoPreviewRefresh: () => ({ refreshVideoPreview: async () => {} }) },
-    "./useEditorCaptions": { useEditorCaptions: (_, lang) => ({ data: lang === "sq" ? emptyTrack : captionData }), useGeneratedCaptions: () => ({ data: [] }) },
+    "./useEditorCaptions": { useEditorCaptions: (_, lang) => ({ data: lang === "sq" ? emptyTrack : captionData }), useGeneratedCaptions: () => ({ data: [{ id: "generated-en", language: "en", name: "En" }] }) },
     "../shared/useDraftCaptionTrack": { useDraftCaptionTrack: () => {} },
     "../shared/editorHeader": { EditorHeader: hidden },
     "../shared/thumbnailDropZone": { ThumbnailDropZone: hidden },
@@ -151,6 +151,7 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   assert.ok(chapterSave.disabled);
 
   await click(tab("captions"));
+  assert.deepEqual(Array.from(document.querySelector("#captionLanguageEdit").options, option => option.textContent), ["English", "Albanian", "Chinese", "Japanese"]);
   assert.equal(panel("chapters").hidden, true);
   assert.equal(panel("captions").hidden, false);
   assert.ok(panel("captions").querySelector("video"));
