@@ -1,3 +1,4 @@
+import { appendTags } from "../shared/appendTags";
 import { ThumbnailDropZone, isThumbnailImage } from "../shared/thumbnailDropZone";
 import "~/styles/editor.css";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -213,13 +214,7 @@ function EditPlaylistPage() {
   const thumbnailModified = thumbnailMarkedForRemoval || !!pendingThumbnailFile;
 
   const addTag = () => {
-    const normalized = tagInput.trim();
-    if (!normalized) return;
-    if (tags.includes(normalized)) {
-      setTagInput("");
-      return;
-    }
-    setTags((prev) => [...prev, normalized]);
+    setTags((prev) => appendTags(prev, tagInput));
     setTagInput("");
   };
 
@@ -228,7 +223,7 @@ function EditPlaylistPage() {
   };
 
   const handleTagKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       addTag();
     }

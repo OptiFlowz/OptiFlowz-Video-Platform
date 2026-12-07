@@ -1,3 +1,4 @@
+import { appendTags } from "../shared/appendTags";
 import { chapterStartSeconds } from "../shared/chapterTime";
 import { VideoSectionHeading } from "../shared/videoSectionHeading";
 import { DubbingPanel } from "./dubbingPanel";
@@ -1055,11 +1056,9 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   };
 
   const handleTagKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && tagInput.trim()) {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (!tags.includes(tagInput.trim())) {
-        setTags([...tags, tagInput.trim()]);
-      }
+      setTags((prev) => appendTags(prev, tagInput));
       setTagInput("");
     }
   };

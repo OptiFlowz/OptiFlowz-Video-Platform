@@ -1,3 +1,4 @@
+import { appendTags } from "../shared/appendTags";
 import { chapterStartSeconds } from "../shared/chapterTime";
 import { VideoSectionHeading } from "../shared/videoSectionHeading";
 import { PlaybackProtectionCard, VideoVisibilityCard } from "../shared/videoAccessCards";
@@ -1216,11 +1217,9 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
   };
 
   const handleTagKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && tagInput.trim()) {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (!tags.includes(tagInput.trim())) {
-        setTags([...tags, tagInput.trim()]);
-      }
+      setTags((prev) => appendTags(prev, tagInput));
       setTagInput("");
     }
   };
