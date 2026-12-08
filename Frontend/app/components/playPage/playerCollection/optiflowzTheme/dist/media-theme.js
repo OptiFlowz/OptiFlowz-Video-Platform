@@ -76,15 +76,34 @@ if (template) {
       .fullscreen-chapters {
         position: fixed; inset: 12px 12px 12px auto; margin: 0; box-sizing: border-box;
         width: min(380px, calc(100% - 24px)); height: calc(100% - 24px); max-height: none;
-        padding: 16px; border: 0; border-radius: 16px; background: var(--player-glass-menu);
-        color: var(--borderWhite); backdrop-filter: blur(22px); font: inherit; overflow: auto;
+        padding: 12px; border: 0; border-radius: 16px; background: var(--player-glass-menu);
+        color: var(--borderWhite); backdrop-filter: blur(22px); overflow: hidden;
+        font: 400 15px/1.4 var(--media-font-family, sans-serif);
       }
-      .chapter-panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-      .fullscreen-chapters button { background: transparent; color: inherit; font: inherit; border: 0; border-radius: 8px; padding: 10px; cursor: pointer; }
-      .chapter-panel-heading button { font-size: 1.4em; }
-      .chapter-panel-list button { width: 100%; display: flex; gap: 12px; text-align: start; align-items: baseline; }
-      .chapter-panel-list time { font-variant-numeric: tabular-nums; }
+      .fullscreen-chapters[open] {
+        display: flex; flex-direction: column;
+        animation: chapter-panel-in 220ms cubic-bezier(.2,.8,.2,1) both;
+      }
+      @keyframes chapter-panel-in {
+        from { transform: translateX(calc(100% + 12px)); }
+        to { transform: translateX(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fullscreen-chapters[open] { animation: none; }
+      }
+      .chapter-panel-heading { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 0 4px 8px; font-size: 18px; }
+      .fullscreen-chapters button { background: transparent; color: inherit; font: inherit; border: 0; border-radius: 8px; cursor: pointer; }
+      .chapter-panel-heading button { width: 40px; height: 40px; font-size: 24px; }
+      .chapter-panel-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+      .chapter-panel-list button {
+        display: grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); align-items: center; gap: 12px;
+        width: 100%; height: auto; box-sizing: border-box; text-align: start; padding: 8px; line-height: 1.4;
+      }
+      .chapter-panel-list img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+      .chapter-panel-list strong { display: block; white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+      .chapter-panel-list time { display: block; margin-top: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
       .fullscreen-chapters button:hover, .fullscreen-chapters button[aria-current] { background: var(--media-control-hover-background); }
+      .fullscreen-chapters button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
       .displayNone{
         display: none !important;
       }
@@ -1075,7 +1094,7 @@ if (template) {
             </media-live-button>
           </div>
 
-          <div class="player-button-group currentChapter">
+          <div class="player-button-group currentChapter displayNone" role="button" tabindex="0" aria-label="{{chapterslabel}}">
             <style>
                 media-current-chapter{
                   transition: background-color .2s ease-in-out, opacity .2s ease-in-out;
@@ -1112,7 +1131,7 @@ if (template) {
             </style>
             <media-current-chapter id="media-current-chapter">
             <media-tooltip placement="top">Chapter</media-tooltip>
-              <p>Chapters loading...</p>
+              <p></p>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <g clip-path="url(#clip0_2964_39)">
                 <path d="M9 6L14.2929 11.2929C14.6834 11.6834 14.6834 12.3166 14.2929 12.7071L9 18" stroke="var(--borderWhite)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1368,48 +1387,69 @@ if (globalThis.customElements && !globalThis.customElements.get('media-theater-m
 }
 
 class MediaCurrentChapter extends HTMLElement {
+  // Media Chrome delivers both properties when chapters load and when the player seeks.
+  set mediaChaptersCues(cues) {
+    this.cues = cues ?? [];
+    this.updateChapter();
+  }
+
+  set mediaCurrentTime(seconds) {
+    this.seconds = seconds;
+    this.updateChapter();
+  }
+
+  updateChapter() {
+    const control = this.parentElement;
+    if (!control) return;
+    const cues = this.cues ?? [];
+    control.classList.toggle("displayNone", !cues.length);
+    const index = cues.findIndex(cue => this.seconds >= cue.startTime && this.seconds < cue.endTime);
+    const label = index >= 0 ? `${index + 1}/${cues.length} ${cues[index].text}` : control.getAttribute("aria-label");
+    const title = this.querySelector("p");
+    if (title && title.textContent !== label) title.textContent = label;
+  }
+
   disconnectedCallback() {
-    this.unsubscribe?.();
     this.listeners?.abort();
   }
 
   connectedCallback() {
     const chapterControl = this.parentElement;
     const controller = this.closest("media-controller");
-    const panel = controller?.querySelector(".fullscreen-chapters");
-    if (!chapterControl || !panel) return;
+    if (!chapterControl || !controller) return;
     this.listeners = new window.AbortController();
     const { signal } = this.listeners;
-    const keepPanelKeys = event => event.stopPropagation();
-    panel.addEventListener("keydown", keepPanelKeys, { signal });
-    panel.addEventListener("keyup", keepPanelKeys, { signal });
-
-    this.unsubscribe = controller.mediaStore.subscribe(({ mediaCurrentTime = 0, mediaChaptersCues = [] }) => {
-      const index = mediaChaptersCues.findIndex(cue => mediaCurrentTime >= cue.startTime && mediaCurrentTime < cue.endTime);
-      const cue = mediaChaptersCues[index];
-      chapterControl.classList.toggle("displayNone", !mediaChaptersCues.length);
-      const label = cue ? `${index + 1}/${mediaChaptersCues.length} ${cue.text}` : panel.getAttribute("aria-label");
-      const title = this.querySelector("p");
-      if (title && title.textContent !== label) title.textContent = label;
-    });
-    chapterControl.setAttribute("role", "button");
-    chapterControl.setAttribute("tabindex", "0");
-    chapterControl.setAttribute("aria-label", panel.getAttribute("aria-label"));
+    this.updateChapter();
 
     const openChapterMenu = () => {
       if (document.fullscreenElement) {
-        if (panel.open) return;
-        const state = controller.mediaStore.getState();
+        const panel = controller.querySelector(".fullscreen-chapters");
+        if (!panel || panel.open) return;
+        const keepPanelKeys = event => event.stopPropagation();
+        panel.onkeydown = panel.onkeyup = keepPanelKeys;
         const list = panel.querySelector(".chapter-panel-list");
+        const theme = this.getRootNode().host;
+        const images = JSON.parse(theme.getAttribute("chapterimages") || "{}");
+        const poster = theme.getAttribute("chapterposter");
         list.replaceChildren();
-        for (const cue of state.mediaChaptersCues ?? []) {
+        for (const cue of this.cues ?? []) {
           const row = document.createElement("button");
           row.type = "button";
           const time = document.createElement("time");
           const seconds = Math.floor(cue.startTime);
           time.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-          row.append(time, document.createTextNode(cue.text));
-          if (state.mediaCurrentTime >= cue.startTime && state.mediaCurrentTime < cue.endTime) row.setAttribute("aria-current", "true");
+          const image = document.createElement("img");
+          image.alt = "";
+          image.decoding = "async";
+          const src = images[cue.startTime] || poster;
+          if (src) image.src = src;
+          if (poster && src !== poster) image.addEventListener("error", () => { image.src = poster; }, { once: true });
+          const info = document.createElement("span");
+          const title = document.createElement("strong");
+          title.textContent = cue.text;
+          info.append(title, time);
+          row.append(image, info);
+          if (this.seconds >= cue.startTime && this.seconds < cue.endTime) row.setAttribute("aria-current", "true");
           row.onclick = () => {
             controller.dispatchEvent(new CustomEvent("mediaseekrequest", { detail: cue.startTime, bubbles: true, composed: true }));
             panel.close();

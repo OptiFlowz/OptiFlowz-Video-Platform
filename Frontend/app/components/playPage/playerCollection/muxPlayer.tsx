@@ -1,3 +1,5 @@
+import DefaultThumbnail from "../../../../assets/DefaultThumbnail.webp";
+import { chapterImageMap } from "./chapterImages";
 import { bindPagePlayerShortcuts } from "./pagePlayerShortcuts";
 import { useI18n } from "~/i18n";
 import { setupMobilePlayerSettings } from "./mobilePlayerSettings";
@@ -494,6 +496,7 @@ export default function VideoPlayer({
   }, [videoId, getActiveChapter]);
 
   // Add mux chapters after metadata is loaded
+  const chapterImages = useMemo(() => chapterImageMap(chapters), [chapters]);
   const muxChapters = useMemo(
     () =>
       (chapters ?? [])
@@ -776,6 +779,8 @@ export default function VideoPlayer({
             chapterLenght: chapters?.length || 0,
             compact: compactControls,
             theateravailable: watchPageActive,
+            chapterimages: chapterImages,
+            chapterposter: poster || DefaultThumbnail,
             chapterslabel: t("chapters"),
             closelabel: closeLabel,
           }}

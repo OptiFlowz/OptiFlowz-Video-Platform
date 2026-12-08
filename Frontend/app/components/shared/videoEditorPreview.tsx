@@ -1,3 +1,5 @@
+import DefaultThumbnail from "../../../assets/DefaultThumbnail.webp";
+import { chapterImageMap, type ChapterImage } from "../playPage/playerCollection/chapterImages";
 import { getVideoThumbnail, type VideoMedia } from "./videoMedia";
 import { bindPagePlayerShortcuts } from "../playPage/playerCollection/pagePlayerShortcuts";
 import { chapterStartSeconds } from "./chapterTime";
@@ -13,7 +15,7 @@ import { loadMediaTheme, styleMuxPlayerCaptions } from "../playPage/playerCollec
 interface VideoPreviewProps {
   isVideoLoading: boolean;
   poster?: string | null;
-  videoData: (VideoMedia & { id: string; duration_seconds: number }) | null | undefined;
+  videoData: (VideoMedia & { id: string; duration_seconds: number; chapters?: ChapterImage[] }) | null | undefined;
   title: string;
   chapters: { timestamp: string; title: string }[];
   revision: number;
@@ -138,7 +140,8 @@ export const VideoEditorPreview = ({
                 if (playerRef.current) position.current = playerRef.current.currentTime;
               }}
               theme="optiflowz-theme"
-              themeProps={{ chapterslabel: t("chapters"), closelabel: t("close"), videotitlee: title, chapterLenght: chapters?.length || 0 }}
+              themeProps={{ chapterimages: chapterImageMap(videoData?.chapters), chapterposter: posterUrl || DefaultThumbnail,
+                chapterslabel: t("chapters"), closelabel: t("close"), videotitlee: title, chapterLenght: chapters?.length || 0 }}
               src={playback.data.stream_url}
               autoPlay={false}
               playsInline
