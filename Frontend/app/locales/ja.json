@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "座長を検索…",
   "uploadNoSubtitles": "字幕を生成しない",
   "processingReplacementFile": "新しい動画ファイルを処理しています",
+  "replaceVideoFileHint": "新しい動画ファイルを選び、置き換えを確定するとアップロードが始まります。",
   "replaceVideoFile": "動画ファイルを置き換える",
   "changeVideoFile": "動画ファイルを変更",
   "confirmReplaceVideoFile": "「{{param.title}}」の現在のファイルを「{{param.file}}」に置き換えますか？",

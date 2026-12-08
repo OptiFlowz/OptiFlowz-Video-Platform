@@ -76,6 +76,18 @@ function StudioForm({ live }: { live?: LiveDetails }) {
   const [message, setMessage] = useState('');
   const thumbnailInput = useRef<HTMLInputElement>(null);
   const create = !live;
+  const dirty = title !== (live?.title ?? '') || description !== (live?.description ?? '') ||
+    visibility !== (live?.visibility ?? 'private') || policy !== (live?.playback_policy ?? 'signed') ||
+    schedule !== localDate(live?.scheduled_at) || dvr !== (live?.dvr_enabled ?? false);
+  function discardDetails() {
+    setTitle(live?.title ?? '');
+    setDescription(live?.description ?? '');
+    setVisibility(live?.visibility ?? 'private');
+    setPolicy(live?.playback_policy ?? 'signed');
+    setSchedule(localDate(live?.scheduled_at));
+    setDvr(live?.dvr_enabled ?? false);
+    setError('');
+  }
   const ownerId = live?.uploader_id;
   const edit = create ? can(P.liveCreate) : canOwn(P.liveUpdateOwn, P.liveUpdateAny, ownerId);
   const broadcast = !!live && canOwn(P.liveBroadcastOwn, P.liveBroadcastAny, ownerId);
@@ -170,7 +182,10 @@ function StudioForm({ live }: { live?: LiveDetails }) {
             <aside className="liveDurationNotice"><span aria-hidden="true">{InfoSVG}</span><p>{t('liveDuration')}: <strong>{maxDuration}</strong></p></aside>
             <p className="liveHelp">{t('liveDvrLockedHelp')}</p>
             {!create && <p className="liveHelp">{t('liveRecordingSettingsHelp')}</p>}
-            {edit && <button className="saveCaptionsBtn" disabled={busy} type="submit">{t(busy ? 'liveSaving' : create ? 'liveCreate' : 'liveSaveDetails')}</button>}
+            {edit && <div className="liveActions">
+              {dirty && <button type="button" className="liveButton" disabled={busy} onClick={discardDetails}>{t('cancel')}</button>}
+              <button className="saveCaptionsBtn" disabled={busy} type="submit">{t(busy ? 'liveSaving' : create ? 'liveCreate' : 'liveSaveDetails')}</button>
+            </div>}
           </form>
         </div></div>
       </div>

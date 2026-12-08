@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Căutați președinți de sesiune…",
   "uploadNoSubtitles": "Nu genera subtitrări",
   "processingReplacementFile": "Se procesează noul fișier video",
+  "replaceVideoFileHint": "Alege un fișier video nou și confirmă înlocuirea pentru a începe încărcarea.",
   "replaceVideoFile": "Înlocuiește fișierul video",
   "changeVideoFile": "Schimbă fișierul video",
   "confirmReplaceVideoFile": "Înlocuiești fișierul actual pentru „{{param.title}}” cu „{{param.file}}”?",

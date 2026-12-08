@@ -158,6 +158,7 @@ function ExistingCollection({ data }: { data: CollectionDetails }) {
               {dirty && <span className="unsavedIndicator">• {t('editorUnsavedChanges')}</span>}
             </p>
             <div className="captionsButtonGroup">
+              {dirty && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={busy} onClick={() => setFields(savedFields)}>{t("cancel")}</button>}
               <button type="submit" className="saveCaptionsBtn" disabled={busy || !dirty || !fields.title.trim()}>
                 {isSavingDetails ? <><div className="uploadSpinner tiny" />{t('saving')}</> : t('saveChanges')}
               </button>

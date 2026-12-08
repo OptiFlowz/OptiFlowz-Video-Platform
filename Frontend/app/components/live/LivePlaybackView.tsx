@@ -52,7 +52,7 @@ export default function LivePlaybackView({ live, compact = false }: { live: Live
     onEnded={() => { void client.invalidateQueries({ queryKey: ['live-details', live.id] }); void playback.refetch(); }}
     onError={() => { setStartedPlaybackId(undefined); setFailed(true); }}
   /> : <div className="liveWaiting" role="status">
-    {live.thumbnail_url && !compact ? <img src={live.thumbnail_url} alt=""/> : LiveSVG}
+    {live.thumbnail_url ? <img src={live.thumbnail_url} alt=""/> : LiveSVG}
     <LiveStatus live={live} scheduledAt={live.scheduled_at}/>
     <h2>{t(failed || playback.isError && canPlayLive(live) ? 'livePlaybackInterrupted' : `liveMessage_${liveStatusKey(live.status)}`)}</h2>
     <p>{t('liveUpdatesAutomatically')}</p>

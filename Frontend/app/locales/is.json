@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Leita að fundarstjórum…",
   "uploadNoSubtitles": "Ekki búa til skjátexta",
   "processingReplacementFile": "Verið er að vinna úr nýju myndbandsskránni",
+  "replaceVideoFileHint": "Veldu nýja myndbandsskrá og staðfestu skiptin til að hefja upphleðsluna.",
   "replaceVideoFile": "Skipta um myndskeiðsskrá",
   "changeVideoFile": "Breyta myndskeiðsskrá",
   "confirmReplaceVideoFile": "Viltu skipta út núverandi skrá fyrir „{{param.title}}“ og nota „{{param.file}}“ í staðinn?",

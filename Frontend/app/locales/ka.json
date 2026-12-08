@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "სკამების ძებნა…",
   "uploadNoSubtitles": "არ შექმნა სუბტიტრები",
   "processingReplacementFile": "მიმდინარეობს ახალი ვიდეოფაილის დამუშავება",
+  "replaceVideoFileHint": "აირჩიეთ ახალი ვიდეოფაილი და ატვირთვის დასაწყებად დაადასტურეთ ჩანაცვლება.",
   "replaceVideoFile": "ვიდეოფაილის ჩანაცვლება",
   "changeVideoFile": "ვიდეოფაილის შეცვლა",
   "confirmReplaceVideoFile": "გსურთ „{{param.title}}“-ის მიმდინარე ფაილის ჩანაცვლება ფაილით „{{param.file}}“?",

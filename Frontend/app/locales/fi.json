@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Hae puheenjohtajia…",
   "uploadNoSubtitles": "Älä luo tekstityksiä",
   "processingReplacementFile": "Uutta videotiedostoa käsitellään",
+  "replaceVideoFileHint": "Valitse uusi videotiedosto ja vahvista korvaaminen, niin lähetys alkaa.",
   "replaceVideoFile": "Korvaa videotiedosto",
   "changeVideoFile": "Vaihda videotiedosto",
   "confirmReplaceVideoFile": "Korvataanko videon ”{{param.title}}” nykyinen tiedosto tiedostolla ”{{param.file}}”?",

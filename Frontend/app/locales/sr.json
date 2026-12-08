@@ -678,6 +678,7 @@
   "searchChairsPlaceholder": "Pretražite predsedavajuće…",
   "uploadNoSubtitles": "Ne generiši titlove",
   "processingReplacementFile": "Novi video fajl se obrađuje",
+  "replaceVideoFileHint": "Izaberite novi video-fajl i potvrdite zamenu da biste započeli otpremanje.",
   "replaceVideoFile": "Zameni video fajl",
   "changeVideoFile": "Promeni video fajl",
   "confirmReplaceVideoFile": "Želiš li da zameniš trenutni fajl za „{{param.title}}“ fajlom „{{param.file}}“?",

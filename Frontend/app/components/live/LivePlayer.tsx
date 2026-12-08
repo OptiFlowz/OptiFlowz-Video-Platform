@@ -1,3 +1,4 @@
+import { bindPagePlayerShortcuts } from "../playPage/playerCollection/pagePlayerShortcuts";
 import MuxPlayer from '@mux/mux-player-react';
 import type MuxPlayerElement from '@mux/mux-player';
 import { forwardRef, useCallback, useEffect, useState, type ComponentProps } from 'react';
@@ -57,12 +58,17 @@ const LivePlayer = forwardRef<MuxPlayerElement, Props>(function LivePlayer(
     return () => { cancelAnimationFrame(frame); cleanup(); };
   }, [element, settingsLabel, closeLabel]);
 
+  useEffect(() => {
+    if (element && !compact) return bindPagePlayerShortcuts(() => element);
+  }, [element, compact]);
+
+  if (!ready && props.poster && !themeError) return <img className="videoLoadingPoster" src={props.poster} alt="" />;
   if (!ready) return <PlaybackFeedback error={themeError} retry={() => setAttempt(value => value + 1)} />;
 
   return <>
     <MuxPlayer {...props} ref={setPlayer} preferPlayback="mse"
       theme="optiflowz-theme"
-      themeProps={{ videotitlee: title, chapterLenght: 0, compact, livestream: true, dvr, streamtype: 'live' }}
+      themeProps={{ videotitlee: title, chapterLenght: 0, compact, theateravailable: !compact, livestream: true, dvr, streamtype: 'live' }}
       onLoadedMetadata={event => { styleMuxPlayerCaptions(element); onLoadedMetadata?.(event); }}
     />
     {element && iconTarget && createPortal(LiveSVG, iconTarget)}

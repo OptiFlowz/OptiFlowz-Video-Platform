@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "جستجوی رؤسای جلسات…",
   "uploadNoSubtitles": "زیرنویس تولید نشود",
   "processingReplacementFile": "فایل ویدیویی جدید در حال پردازش است",
+  "replaceVideoFileHint": "یک فایل ویدیویی جدید انتخاب کنید و برای شروع بارگذاری، جایگزینی را تأیید کنید.",
   "replaceVideoFile": "جایگزینی فایل ویدیو",
   "changeVideoFile": "تغییر فایل ویدیو",
   "confirmReplaceVideoFile": "آیا می‌خواهید فایل فعلی «{{param.title}}» را با «{{param.file}}» جایگزین کنید؟",

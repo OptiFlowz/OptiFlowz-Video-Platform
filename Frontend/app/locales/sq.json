@@ -693,6 +693,7 @@
   "searchChairsPlaceholder": "Kërkoni kryesues…",
   "uploadNoSubtitles": "Mos gjenero titra",
   "processingReplacementFile": "Po përpunohet skedari i ri i videos",
+  "replaceVideoFileHint": "Zgjidhni një skedar të ri video dhe konfirmoni zëvendësimin për të nisur ngarkimin.",
   "replaceVideoFile": "Zëvendëso skedarin e videos",
   "changeVideoFile": "Ndrysho skedarin e videos",
   "confirmReplaceVideoFile": "Ta zëvendësosh skedarin aktual të videos «{{param.title}}» me «{{param.file}}»?",

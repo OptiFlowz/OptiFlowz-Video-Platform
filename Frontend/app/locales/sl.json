@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Poiščite predsedujoče…",
   "uploadNoSubtitles": "Ne ustvari podnapisov",
   "processingReplacementFile": "Obdelava nove videodatoteke",
+  "replaceVideoFileHint": "Izberite novo videodatoteko in potrdite zamenjavo, da se začne nalaganje.",
   "replaceVideoFile": "Zamenjaj videodatoteko",
   "changeVideoFile": "Spremeni videodatoteko",
   "confirmReplaceVideoFile": "Želite trenutno datoteko videa »{{param.title}}« zamenjati z datoteko »{{param.file}}«?",

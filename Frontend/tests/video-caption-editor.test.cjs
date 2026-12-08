@@ -164,7 +164,8 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   assert.ok(chapterSave.disabled);
   await change(chapter, "Renamed");
   assert.equal(chapterSave.disabled, false);
-  await change(chapter, "Intro");
+  await click(panel("chapters").querySelector(".thumbnailCancelBtn"));
+  assert.equal(chapter.value, "Intro");
   assert.ok(chapterSave.disabled);
   await change(panel("chapters").querySelector('[aria-label="trimStart 1 · durationSeconds"]'), "07");
   await click(panel("chapters").querySelector('[aria-label="editorVideoPreview · Intro"]'));
@@ -176,8 +177,11 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
 
   await click(tab("captions"));
   await React.act(() => new Promise(resolve => setTimeout(resolve, 25)));
-  assert.deepEqual(Array.from(document.querySelector("#captionLanguageEdit").options, option => option.textContent), ["English", "Albanian", "Chinese", "Japanese"]);
-  assert.deepEqual(Array.from(document.querySelector("#captionLanguageEdit").options, option => option.hasAttribute("data-completion")), [true, false, true, false]);
+  const languages = Array.from(document.querySelector("#captionLanguageEdit").options);
+  const labels = languages.map(option => option.textContent);
+  assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, "en")));
+  for (const code of ["af", "ja", "mhr", "zu"]) assert.ok(languages.some(option => option.value === code));
+  assert.deepEqual(languages.filter(option => option.hasAttribute("data-completion")).map(option => option.textContent), ["Chinese", "English"]);
   assert.equal(panel("chapters").hidden, true);
   assert.equal(panel("captions").hidden, false);
   assert.ok(panel("captions").querySelector("video"));
@@ -192,7 +196,8 @@ test("video editor saves chapter edits, individual WebVTT cues and newly created
   const accessSave = panel("visibility").querySelector(".saveCaptionsBtn");
   await click(publicChoice);
   assert.equal(accessSave.disabled, false);
-  await click(panel("visibility").querySelector('input[name="videoVisibility"][value="private"]'));
+  await click(panel("visibility").querySelector(".thumbnailCancelBtn"));
+  assert.equal(panel("visibility").querySelector('input[value="private"]').checked, true);
   assert.equal(accessSave.disabled, true);
   await React.act(() => tab("visibility").dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
   assert.equal(tab("dubbing").getAttribute("aria-selected"), "true");

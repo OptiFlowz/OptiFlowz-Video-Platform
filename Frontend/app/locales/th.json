@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "ค้นหาประธานการประชุม…",
   "uploadNoSubtitles": "ไม่สร้างคำบรรยาย",
   "processingReplacementFile": "กำลังประมวลผลไฟล์วิดีโอใหม่",
+  "replaceVideoFileHint": "เลือกไฟล์วิดีโอใหม่แล้วยืนยันการแทนที่เพื่อเริ่มอัปโหลด",
   "replaceVideoFile": "แทนที่ไฟล์วิดีโอ",
   "changeVideoFile": "เปลี่ยนไฟล์วิดีโอ",
   "confirmReplaceVideoFile": "ต้องการแทนที่ไฟล์ปัจจุบันของ “{{param.title}}” ด้วย “{{param.file}}” หรือไม่",

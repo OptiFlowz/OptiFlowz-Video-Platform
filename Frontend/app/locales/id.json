@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Cari ketua sesi…",
   "uploadNoSubtitles": "Jangan buat subtitel",
   "processingReplacementFile": "Sedang memproses file video baru",
+  "replaceVideoFileHint": "Pilih file video baru dan konfirmasi penggantian untuk mulai mengunggah.",
   "replaceVideoFile": "Ganti berkas video",
   "changeVideoFile": "Ubah berkas video",
   "confirmReplaceVideoFile": "Ganti berkas saat ini untuk “{{param.title}}” dengan “{{param.file}}”?",

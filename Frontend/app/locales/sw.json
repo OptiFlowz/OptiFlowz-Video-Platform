@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "Tafuta viti...",
   "uploadNoSubtitles": "Usitengeneze manukuu",
   "processingReplacementFile": "Faili mpya ya video inachakatwa",
+  "replaceVideoFileHint": "Chagua faili mpya ya video na uthibitishe mabadiliko ili kuanza kupakia.",
   "replaceVideoFile": "Badilisha faili ya video",
   "changeVideoFile": "Badili faili ya video",
   "confirmReplaceVideoFile": "Ungependa kubadilisha faili ya sasa ya “{{param.title}}” na kutumia “{{param.file}}”?",

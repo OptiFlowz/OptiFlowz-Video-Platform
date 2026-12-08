@@ -229,6 +229,15 @@ function EditPlaylistPage() {
     }
   };
 
+  function discardDetails() {
+    setTitle(oldTitle);
+    setDescription(oldDescription);
+    setTags(oldTags);
+    setTagInput("");
+    setStatus(oldStatus);
+    setFeatured(oldFeatured);
+  }
+
   const handleSaveDetails = async () => {
     if (!playlistId) return;
 
@@ -685,9 +694,7 @@ function EditPlaylistPage() {
                         onChange={(e) => setTagInput(e.target.value)}
                         onKeyDown={handleTagKeyDown}
                         onBlur={addTag}
-                        placeholder={
-                          tags.length === 0 ? t("pressEnterToAddTags") : ""
-                        }
+                        placeholder={t("pressEnterToAddTags")}
                       />
                     </div>
                   </div>
@@ -741,6 +748,7 @@ function EditPlaylistPage() {
                       )}
                     </p>
                     <div className="captionsButtonGroup">
+                      {(detailsModified || !!tagInput) && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingDetails} onClick={discardDetails}>{t("cancel")}</button>}
                       <button
                         type="button"
                         onClick={handleSaveDetails}
@@ -796,14 +804,6 @@ function EditPlaylistPage() {
         )}
 
         <section className="editorActionRow">
-          <button
-            type="button"
-            className="cancelBtn editorAction"
-            onClick={() => navigate("/my-playlists")}
-          >
-            {PlaylistSVG}
-            {t("navMyPlaylists")}
-          </button>
           <Link to={`/playlist/${playlistId}`} className="uploadBtn editorAction">
             <span aria-hidden="true">{PlaySVG}</span>
             {t("adminOpenPlaylist")}

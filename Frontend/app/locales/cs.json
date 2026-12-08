@@ -693,6 +693,7 @@
   "searchChairsPlaceholder": "Hledat předsedající…",
   "uploadNoSubtitles": "Negenerovat titulky",
   "processingReplacementFile": "Zpracovává se nový videosoubor",
+  "replaceVideoFileHint": "Vyberte nový soubor videa a potvrďte nahrazení. Poté se spustí nahrávání.",
   "replaceVideoFile": "Nahradit soubor videa",
   "changeVideoFile": "Změnit soubor videa",
   "confirmReplaceVideoFile": "Nahradit stávající soubor videa „{{param.title}}“ souborem „{{param.file}}“?",

@@ -47,7 +47,6 @@ function PlayPage(){
     const [isTheater, setIsTheater] = useState(false);
     const { pageRef, prepareTransition, isTransitioning } = useTheaterTransition(isTheater);
     const [isMobileCommentsDrawer, setIsMobileCommentsDrawer] = useState(false);
-    const theaterEnabled = useRef(true);
     const chaptersRef = useRef<HTMLDivElement | null>(null);
     const playlistRef = useRef<HTMLDivElement | null>(null);
     const { playlistId, isFromQuiz, startTimeOverride } = useMemo(
@@ -233,24 +232,11 @@ function PlayPage(){
                 setShowComments(false);
             }
 
-            if (isSmall){
-                if(theaterEnabled.current){
-                    window.dispatchEvent(new CustomEvent('theater-disable', { bubbles: true, composed: true }));
-                    theaterEnabled.current = false;
-                }
-
-                setIsTheater(false);
-                return;
-            }
-
-            if(!theaterEnabled.current){
-                window.dispatchEvent(new CustomEvent('theater-enable', { bubbles: true, composed: true }));
-                theaterEnabled.current = true;
-            }
+            if (isSmall) setIsTheater(false);
         };
         enforceTheaterRule();
 
-        const handleTheaterMode = () => {
+        const handleTheaterMode = (event: Event) => {
             const isSmall = window.matchMedia("(max-width: 1075px)").matches;
 
             if (isSmall) {
@@ -259,7 +245,7 @@ function PlayPage(){
             }
 
             prepareTransition();
-            setIsTheater(prev => !prev);
+            setIsTheater(prev => (event as CustomEvent).detail?.fromFullscreen || !prev);
         };
 
         window.addEventListener("theater-mode", handleTheaterMode);

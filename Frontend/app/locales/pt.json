@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Pesquisar presidentes de sessão…",
   "uploadNoSubtitles": "Não gerar legendas",
   "processingReplacementFile": "A processar o novo ficheiro de vídeo",
+  "replaceVideoFileHint": "Selecione um novo arquivo de vídeo e confirme a substituição para iniciar o envio.",
   "replaceVideoFile": "Substituir ficheiro de vídeo",
   "changeVideoFile": "Alterar ficheiro de vídeo",
   "confirmReplaceVideoFile": "Substituir o ficheiro atual de «{{param.title}}» por «{{param.file}}»?",

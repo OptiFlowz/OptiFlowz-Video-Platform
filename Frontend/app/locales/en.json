@@ -683,6 +683,7 @@
   "searchChairsPlaceholder": "Search for chairs…",
   "uploadNoSubtitles": "Don't generate subtitles",
   "processingReplacementFile": "Processing the new video file",
+  "replaceVideoFileHint": "Choose a new video file and confirm the replacement to start the upload.",
   "replaceVideoFile": "Replace video file",
   "changeVideoFile": "Change video file",
   "confirmReplaceVideoFile": "Replace the current file for “{{param.title}}” with “{{param.file}}”?",

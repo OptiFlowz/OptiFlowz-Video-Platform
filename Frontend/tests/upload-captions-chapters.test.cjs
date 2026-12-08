@@ -138,6 +138,6 @@ test("upload supports manual captions, WebVTT import, cue preview and chapter dr
     assert.match(document.querySelectorAll(".contributorSearchContainer")[role === "chairsTitle" ? 1 : 0].querySelector(".contributorChip").textContent, new RegExp(name));
     await React.act(() => new Promise(resolve => setTimeout(resolve, 220)));
   }
-  await click(document.querySelector(".contributorFieldHeading").closest(".editSection").querySelector(".captionsButtonGroup button"));
+  await click(document.querySelector(".contributorFieldHeading").closest(".editSection").querySelector(".captionsButtonGroup .saveCaptionsBtn"));
   assert.deepEqual(saved.at(-1), { speakers: ["Ada Example"], chairs: ["Grace Example"] });
 });

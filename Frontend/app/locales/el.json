@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Αναζήτηση προέδρων συνεδριών…",
   "uploadNoSubtitles": "Να μη δημιουργηθούν υπότιτλοι",
   "processingReplacementFile": "Γίνεται επεξεργασία του νέου αρχείου βίντεο",
+  "replaceVideoFileHint": "Επιλέξτε ένα νέο αρχείο βίντεο και επιβεβαιώστε την αντικατάσταση για να ξεκινήσει η μεταφόρτωση.",
   "replaceVideoFile": "Αντικατάσταση αρχείου βίντεο",
   "changeVideoFile": "Αλλαγή αρχείου βίντεο",
   "confirmReplaceVideoFile": "Θέλετε να αντικαταστήσετε το τρέχον αρχείο του «{{param.title}}» με το «{{param.file}}»;",

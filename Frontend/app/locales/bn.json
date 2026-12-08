@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "চেয়ার অনুসন্ধান করুন...",
   "uploadNoSubtitles": "সাবটাইটেল তৈরি করবেন না",
   "processingReplacementFile": "নতুন ভিডিও ফাইলটি প্রক্রিয়াকরণ করা হচ্ছে",
+  "replaceVideoFileHint": "নতুন একটি ভিডিও ফাইল বেছে নিন এবং আপলোড শুরু করতে প্রতিস্থাপন নিশ্চিত করুন।",
   "replaceVideoFile": "ভিডিও ফাইল প্রতিস্থাপন করুন",
   "changeVideoFile": "ভিডিও ফাইল পরিবর্তন করুন",
   "confirmReplaceVideoFile": "“{{param.title}}”-এর বর্তমান ফাইলটি “{{param.file}}” দিয়ে প্রতিস্থাপন করবেন?",

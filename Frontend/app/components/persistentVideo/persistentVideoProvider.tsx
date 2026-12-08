@@ -18,6 +18,7 @@ import {
   type CSSProperties,
 } from "react";
 import type { VideoT } from "~/types";
+import { getVideoThumbnail } from "~/components/shared/videoMedia";
 import Loader from "~/components/loaders/loader";
 const VideoPlayer = lazy(() => import("~/components/playPage/playerCollection/muxPlayer"));
 import type MuxPlayerElement from "@mux/mux-player";
@@ -275,6 +276,7 @@ export default function PersistentVideoProvider({ children }: { children: ReactN
       !showFullPlayer &&
       (isMiniOpen || (activeVideoPath !== pathname && isPlaying)),
   );
+  const poster = getVideoThumbnail(session?.video) || undefined;
   const isVisible = showFullPlayer || showMiniPlayer;
   const floatingPlayer = useFloatingMiniPlayer(showMiniPlayer);
   const playerMode: PersistentPlayerMode = showFullPlayer
@@ -404,7 +406,7 @@ export default function PersistentVideoProvider({ children }: { children: ReactN
           ) : null}
 
           <div className="persistent-video-player__media">
-            <Suspense fallback={<Loader />}><VideoPlayer
+            <Suspense fallback={poster ? <img className="videoLoadingPoster" src={poster} alt="" /> : <Loader />}><VideoPlayer
               key={session.video.view?.view_id ?? session.video.id}
               currentTimee={
                 session.startTimeOverride != null
@@ -415,6 +417,7 @@ export default function PersistentVideoProvider({ children }: { children: ReactN
               }
               videoId={session.video.id}
               videoTitle={session.video.title}
+              poster={poster}
               view_id={session.video.view?.view_id}
               last_seq={session.video.view?.last_seq}
               chapters={session.video.chapters}
@@ -422,6 +425,7 @@ export default function PersistentVideoProvider({ children }: { children: ReactN
               onPlayingChange={handlePlayingChange}
               onPlayerElement={handlePlayerElement}
               compactControls={showMiniPlayer}
+              watchPageActive={showFullPlayer}
             /></Suspense>
           </div>
 

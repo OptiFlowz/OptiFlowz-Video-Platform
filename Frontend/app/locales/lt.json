@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Ieškoti sesijų pirmininkų…",
   "uploadNoSubtitles": "Negeneruoti subtitrų",
   "processingReplacementFile": "Apdorojamas naujas vaizdo įrašo failas",
+  "replaceVideoFileHint": "Pasirinkite naują vaizdo įrašo failą ir patvirtinkite pakeitimą, kad prasidėtų įkėlimas.",
   "replaceVideoFile": "Pakeisti vaizdo įrašo failą",
   "changeVideoFile": "Keisti vaizdo įrašo failą",
   "confirmReplaceVideoFile": "Pakeisti dabartinį „{{param.title}}“ failą failu „{{param.file}}“?",

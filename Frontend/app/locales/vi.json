@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Tìm chủ tọa…",
   "uploadNoSubtitles": "Không tạo phụ đề",
   "processingReplacementFile": "Đang xử lý tệp video mới",
+  "replaceVideoFileHint": "Chọn tệp video mới và xác nhận thay thế để bắt đầu tải lên.",
   "replaceVideoFile": "Thay thế tệp video",
   "changeVideoFile": "Đổi tệp video",
   "confirmReplaceVideoFile": "Thay tệp hiện tại của “{{param.title}}” bằng “{{param.file}}”?",

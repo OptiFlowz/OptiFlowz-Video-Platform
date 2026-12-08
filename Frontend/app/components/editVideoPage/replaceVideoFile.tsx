@@ -127,7 +127,7 @@ export function ReplaceVideoFile({ videoId, title, token, onCompleted }: {
   </div>;
   return <>
     {!open && processingNotice}
-    <button type="button" className="cancelBtn editorAction" disabled={processing || !token}
+    <button type="button" className="uploadBtn editorAction" disabled={processing || !token}
       onClick={() => {
         setFile(null);
         setRecording(false);

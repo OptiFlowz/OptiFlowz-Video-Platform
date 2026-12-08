@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Sök efter mötesordförande…",
   "uploadNoSubtitles": "Generera inte undertexter",
   "processingReplacementFile": "Den nya videofilen bearbetas",
+  "replaceVideoFileHint": "Välj en ny videofil och bekräfta bytet för att starta uppladdningen.",
   "replaceVideoFile": "Ersätt videofil",
   "changeVideoFile": "Byt videofil",
   "confirmReplaceVideoFile": "Vill du ersätta den nuvarande filen för ”{{param.title}}” med ”{{param.file}}”?",

@@ -710,13 +710,19 @@ test('a chapter title containing HTML is displayed literally', t => {
   const end = source.indexOf("if (globalThis.customElements", start);
   const Chapter = new Function(source.slice(start, end) + "\nreturn MediaCurrentChapter;")();
   customElements.define("media-current-chapter", Chapter);
-  const outer = document.createElement('div');
+  const outer = document.createElement('media-controller');
+  const title = '<img src=x onerror="alert(1)">';
+  outer.mediaStore = { subscribe(callback) {
+    callback({ mediaCurrentTime: 1, mediaChaptersCues: [{ startTime: 0, endTime: 10, text: title }] });
+    return () => {};
+  } };
+  const dialog = document.createElement('dialog');
+  dialog.className = 'fullscreen-chapters';
+  dialog.setAttribute('aria-label', 'Chapters');
   const control = document.createElement('div');
   const chapter = document.createElement('media-current-chapter');
-  chapter.append(document.createElement('p')); control.append(chapter); outer.append(control); document.body.append(outer);
-  const title = '<img src=x onerror="alert(1)">';
-  window.dispatchEvent(new CustomEvent('player:time', { detail: { chapterIndex: 1, chapterName: title } }));
-  assert.equal(chapter.querySelector('p').textContent, `1 ${title}`);
+  chapter.append(document.createElement('p')); control.append(chapter); outer.append(dialog, control); document.body.append(outer);
+  assert.equal(chapter.querySelector('p').textContent, `1/1 ${title}`);
   assert.equal(chapter.querySelector('img'), null);
 });
 

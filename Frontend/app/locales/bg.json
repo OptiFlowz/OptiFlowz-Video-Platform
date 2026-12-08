@@ -693,6 +693,7 @@
   "searchChairsPlaceholder": "Търсене на председателстващи…",
   "uploadNoSubtitles": "Без генериране на субтитри",
   "processingReplacementFile": "Новият видеофайл се обработва",
+  "replaceVideoFileHint": "Изберете нов видеофайл и потвърдете замяната, за да започне качването.",
   "replaceVideoFile": "Замени видеофайла",
   "changeVideoFile": "Промени видеофайла",
   "confirmReplaceVideoFile": "Да се замени ли текущият файл за „{{param.title}}“ с „{{param.file}}“?",

@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "搜索会议主席…",
   "uploadNoSubtitles": "不生成字幕",
   "processingReplacementFile": "正在处理新的视频文件",
+  "replaceVideoFileHint": "选择新的视频文件并确认替换，即可开始上传。",
   "replaceVideoFile": "替换视频文件",
   "changeVideoFile": "更改视频文件",
   "confirmReplaceVideoFile": "要用“{{param.file}}”替换“{{param.title}}”当前的视频文件吗？",

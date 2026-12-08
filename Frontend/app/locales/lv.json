@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Meklēt sēžu vadītājus…",
   "uploadNoSubtitles": "Neģenerēt subtitrus",
   "processingReplacementFile": "Notiek jaunā video faila apstrāde",
+  "replaceVideoFileHint": "Izvēlieties jaunu video failu un apstipriniet aizstāšanu, lai sāktu augšupielādi.",
   "replaceVideoFile": "Aizstāt video failu",
   "changeVideoFile": "Mainīt video failu",
   "confirmReplaceVideoFile": "Vai aizstāt pašreizējo video “{{param.title}}” failu ar “{{param.file}}”?",

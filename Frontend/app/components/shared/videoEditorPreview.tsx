@@ -1,3 +1,5 @@
+import { getVideoThumbnail, type VideoMedia } from "./videoMedia";
+import { bindPagePlayerShortcuts } from "../playPage/playerCollection/pagePlayerShortcuts";
 import { chapterStartSeconds } from "./chapterTime";
 import { lazy, Suspense, useEffect, useRef, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,7 +12,8 @@ import { loadMediaTheme, styleMuxPlayerCaptions } from "../playPage/playerCollec
 
 interface VideoPreviewProps {
   isVideoLoading: boolean;
-  videoData: { id: string; duration_seconds: number } | null | undefined;
+  poster?: string | null;
+  videoData: (VideoMedia & { id: string; duration_seconds: number }) | null | undefined;
   title: string;
   chapters: { timestamp: string; title: string }[];
   revision: number;
@@ -41,6 +44,7 @@ function formatSecondsToTimestamp(seconds: number): string {
 
 
 export const VideoEditorPreview = ({
+  poster,
   isVideoLoading,
   videoData,
   title,
@@ -53,6 +57,9 @@ export const VideoEditorPreview = ({
   const [isThemeReady, setIsThemeReady] = useState(false);
   const [metadataLoaded, setMetadataLoaded] = useState(false);
   const playerRef = useRef<MuxPlayerElement | null>(null);
+  const posterUrl = poster ?? getVideoThumbnail(videoData);
+  const loadingPoster = posterUrl ? <img className="videoLoadingPoster" src={posterUrl} alt="" /> : null;
+  useEffect(() => bindPagePlayerShortcuts(() => playerRef.current), []);
   const position = useRef(0);
 
   useEffect(() => {
@@ -101,23 +108,23 @@ export const VideoEditorPreview = ({
   if (isVideoLoading) {
     return (
       <div className="videoPreviewContainer">
-        <div className="videoPreviewLoading">
+        {loadingPoster || <div className="videoPreviewLoading">
           <div className="uploadSpinner" />
           <p>{t("loadingVideoPreview")}</p>
-        </div>
+        </div>}
       </div>
     );
   }
 
   if (!playback.data) {
-    return <div className="videoPreviewContainer"><PlaybackFeedback error={playback.isError} retry={() => void playback.refetch()} /></div>;
+    return <div className="videoPreviewContainer">{(!playback.isError && loadingPoster) || <PlaybackFeedback error={playback.isError} retry={() => void playback.refetch()} />}</div>;
   }
 
   return (
     <div className="videoPreviewContainer">
       <div className="videoPreviewWrapper">
         {isThemeReady ? (
-          <Suspense fallback={
+          <Suspense fallback={loadingPoster ||
             <div className="videoPreviewLoading">
               <div className="uploadSpinner" />
               <p>{t("loadingVideoPreview")}</p>
@@ -125,12 +132,13 @@ export const VideoEditorPreview = ({
           }>
             <MuxPlayer
               key={`${videoData?.id}:${revision}`}
+              poster={posterUrl || undefined}
               startTime={position.current}
               onTimeUpdate={() => {
                 if (playerRef.current) position.current = playerRef.current.currentTime;
               }}
               theme="optiflowz-theme"
-              themeProps={{ videotitlee: title, chapterLenght: chapters?.length || 0 }}
+              themeProps={{ chapterslabel: t("chapters"), closelabel: t("close"), videotitlee: title, chapterLenght: chapters?.length || 0 }}
               src={playback.data.stream_url}
               autoPlay={false}
               playsInline
@@ -150,7 +158,7 @@ export const VideoEditorPreview = ({
               }}
             />
           </Suspense>
-        ) : (
+        ) : loadingPoster || (
           <div className="videoPreviewLoading">
             <div className="uploadSpinner" />
             <p>{t("loadingVideoPreview")}</p>

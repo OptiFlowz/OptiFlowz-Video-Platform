@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "நாற்காலிகளைத் தேடுங்கள்…",
   "uploadNoSubtitles": "வசன வரிகளை உருவாக்க வேண்டாம்",
   "processingReplacementFile": "புதிய வீடியோ கோப்பு செயலாக்கப்படுகிறது",
+  "replaceVideoFileHint": "புதிய வீடியோ கோப்பைத் தேர்ந்தெடுத்து, பதிவேற்றத்தைத் தொடங்க மாற்றத்தை உறுதிப்படுத்தவும்.",
   "replaceVideoFile": "வீடியோ கோப்பை மாற்றியமை",
   "changeVideoFile": "வீடியோ கோப்பை மாற்று",
   "confirmReplaceVideoFile": "“{{param.title}}” என்பதன் தற்போதைய கோப்பை “{{param.file}}” கொண்டு மாற்ற வேண்டுமா?",

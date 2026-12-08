@@ -693,6 +693,7 @@
   "searchChairsPlaceholder": "Пошук голів сесій…",
   "uploadNoSubtitles": "Не створювати субтитри",
   "processingReplacementFile": "Триває обробка нового відеофайлу",
+  "replaceVideoFileHint": "Виберіть новий відеофайл і підтвердьте заміну, щоб почати завантаження.",
   "replaceVideoFile": "Замінити відеофайл",
   "changeVideoFile": "Змінити відеофайл",
   "confirmReplaceVideoFile": "Замінити поточний файл відео «{{param.title}}» файлом «{{param.file}}»?",

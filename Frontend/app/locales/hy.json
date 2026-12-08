@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "Աթոռների որոնում…",
   "uploadNoSubtitles": "Չստեղծել ենթագրեր",
   "processingReplacementFile": "Նոր տեսանյութի ֆայլը մշակվում է",
+  "replaceVideoFileHint": "Ընտրեք նոր տեսանյութի ֆայլ և հաստատեք փոխարինումը՝ վերբեռնումը սկսելու համար։",
   "replaceVideoFile": "Փոխարինել տեսանյութի ֆայլը",
   "changeVideoFile": "Փոխել տեսանյութի ֆայլը",
   "confirmReplaceVideoFile": "Փոխարինե՞լ «{{param.title}}» տեսանյութի ընթացիկ ֆայլը «{{param.file}}» ֆայլով։",

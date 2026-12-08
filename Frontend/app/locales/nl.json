@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Zoek voorzitters…",
   "uploadNoSubtitles": "Geen ondertitels genereren",
   "processingReplacementFile": "Het nieuwe videobestand wordt verwerkt",
+  "replaceVideoFileHint": "Kies een nieuw videobestand en bevestig de vervanging om de upload te starten.",
   "replaceVideoFile": "Videobestand vervangen",
   "changeVideoFile": "Videobestand wijzigen",
   "confirmReplaceVideoFile": "Wil je het huidige bestand voor ‘{{param.title}}’ vervangen door ‘{{param.file}}’?",

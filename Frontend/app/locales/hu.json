@@ -693,6 +693,7 @@
   "searchChairsPlaceholder": "Üléselnökök keresése…",
   "uploadNoSubtitles": "Ne készüljenek feliratok",
   "processingReplacementFile": "Az új videófájl feldolgozása folyamatban",
+  "replaceVideoFileHint": "Válassz ki egy új videófájlt, majd erősítsd meg a cserét a feltöltés elindításához.",
   "replaceVideoFile": "Videófájl cseréje",
   "changeVideoFile": "Videófájl módosítása",
   "confirmReplaceVideoFile": "Lecseréli a(z) „{{param.title}}” jelenlegi fájlját erre: „{{param.file}}”?",

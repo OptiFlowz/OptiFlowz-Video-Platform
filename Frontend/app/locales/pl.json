@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Szukaj przewodniczących sesji…",
   "uploadNoSubtitles": "Nie generuj napisów",
   "processingReplacementFile": "Przetwarzanie nowego pliku wideo",
+  "replaceVideoFileHint": "Wybierz nowy plik wideo i potwierdź zamianę, aby rozpocząć przesyłanie.",
   "replaceVideoFile": "Zastąp plik wideo",
   "changeVideoFile": "Zmień plik wideo",
   "confirmReplaceVideoFile": "Czy zastąpić obecny plik filmu „{{param.title}}” plikiem „{{param.file}}”?",

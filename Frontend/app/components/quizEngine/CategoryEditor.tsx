@@ -84,7 +84,7 @@ function CategoryForm({ initial, onSaved, onDirty, onCreated, onClose, presentat
         <Pagination page={currentPage} limit={limit} total={filtered.length} disabled={action.busy} label={t('quizQuestions')} onPageChange={setPage} onLimitChange={value => { setLimit(value); setPage(1); }} />
       </section>}
     </div>
-    <EditorActions>{onClose && presentation !== 'page' && <button type="button" className="cancelBtn" disabled={action.busy} onClick={onClose}>{t('adminCancel')}</button>}{editable && <button type="submit" className="saveCaptionsBtn" disabled={action.busy || !name.trim() || (!!initial && !dirty)}>{t(action.busy ? 'saving' : 'saveChanges')}</button>}</EditorActions>
+    <EditorActions>{onClose && (dirty || presentation !== 'page') && <button type="button" className="cancelBtn" disabled={action.busy} onClick={onClose}>{t('adminCancel')}</button>}{editable && <button type="submit" className="saveCaptionsBtn" disabled={action.busy || !name.trim() || (!!initial && !dirty)}>{t(action.busy ? 'saving' : 'saveChanges')}</button>}</EditorActions>
   </form>
     <EditorPopup wide open={addingQuestions} title={t('qeCategoryAllQuestions')} description={t('qeCategoryAddHelp')} onClose={() => setAddingQuestions(false)}>
       {addingQuestions && <CategoryQuestionPicker questions={candidates.filter(q => !ids.includes(q.id))} onAdd={id => setIds(current => current.includes(id) ? current : [...current, id])} onClose={() => setAddingQuestions(false)} />}

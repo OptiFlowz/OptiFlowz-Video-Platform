@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "Maghanap ng mga upuan…",
   "uploadNoSubtitles": "Huwag gumawa ng mga subtitle",
   "processingReplacementFile": "Pinoproseso ang bagong video file",
+  "replaceVideoFileHint": "Pumili ng bagong video file at kumpirmahin ang pagpapalit para simulan ang pag-upload.",
   "replaceVideoFile": "Palitan ang video file",
   "changeVideoFile": "Baguhin ang video file",
   "confirmReplaceVideoFile": "Palitan ang kasalukuyang file ng “{{param.title}}” ng “{{param.file}}”?",

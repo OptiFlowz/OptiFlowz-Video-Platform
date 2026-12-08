@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "کرسیاں تلاش کریں…",
   "uploadNoSubtitles": "سب ٹائٹلز نہ بنائیں",
   "processingReplacementFile": "نئی ویڈیو فائل پر کارروائی جاری ہے",
+  "replaceVideoFileHint": "ایک نئی ویڈیو فائل منتخب کریں اور اپ لوڈ شروع کرنے کے لیے تبدیلی کی تصدیق کریں۔",
   "replaceVideoFile": "ویڈیو فائل تبدیل کریں",
   "changeVideoFile": "ویڈیو فائل بدلیں",
   "confirmReplaceVideoFile": "کیا آپ ”{{param.title}}“ کی موجودہ فائل کو ”{{param.file}}“ سے بدلنا چاہتے ہیں؟",

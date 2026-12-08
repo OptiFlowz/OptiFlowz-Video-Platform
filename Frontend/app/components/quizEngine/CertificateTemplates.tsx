@@ -130,7 +130,9 @@ export function TemplateForm({ id, initial, onEdit, onSaved, onDirty, onBusy }: 
           <Field label={t('quizCertificateCSS')}><Suspense fallback={<textarea aria-label={t('quizCertificateCSS')} readOnly value={form.css_template} />}><CodeEditor label={t('quizCertificateCSS')} disabled={readOnly || action.busy} value={form.css_template} onChange={css_template => change({ css_template })} /></Suspense></Field>
         </fieldset>
         <details className={styles.certificatePlaceholderHelp}><summary>{t('quizCertificatePlaceholders')}</summary><ul>{placeholders.map(value => <li key={value}><code>{value}</code><button type="button" className={styles.certificateFieldCopy} title={t(copiedField === value ? 'liveCopied' : 'copy')} aria-label={`${t(copiedField === value ? 'liveCopied' : 'copy')}: ${value}`} onClick={() => void copyField(value)}>{copiedField === value ? CheckSVG : CopySVG}</button></li>)}</ul></details>
-        {!readOnly && <div className={styles.actions}><button type="submit" className={`${styles.button} ${styles.primary} ${styles.savePrimary}`} disabled={action.busy || !valid || (id !== 'new' && !dirty)}>{t(action.busy ? 'saving' : 'saveChanges')}</button></div>}
+        {!readOnly && <div className={styles.actions}>
+          {dirty && <button type="button" className={styles.button} disabled={action.busy} onClick={() => setForm(JSON.parse(baseline))}>{t('adminCancel')}</button>}
+          <button type="submit" className={`${styles.button} ${styles.primary} ${styles.savePrimary}`} disabled={action.busy || !valid || (id !== 'new' && !dirty)}>{t(action.busy ? 'saving' : 'saveChanges')}</button></div>}
       </form>
       <div className={styles.certificatePreviewColumn}>
         <CertificatePreview id={id} revision={revision} dirty={dirty} template={form} savedTemplate={JSON.parse(baseline)} />

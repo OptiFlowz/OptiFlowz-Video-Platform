@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "सत्र अध्यक्ष खोजें…",
   "uploadNoSubtitles": "सबटाइटल न बनाएँ",
   "processingReplacementFile": "नई वीडियो फ़ाइल प्रोसेस हो रही है",
+  "replaceVideoFileHint": "नई वीडियो फ़ाइल चुनें और अपलोड शुरू करने के लिए बदलाव की पुष्टि करें।",
   "replaceVideoFile": "वीडियो फ़ाइल बदलें",
   "changeVideoFile": "वीडियो फ़ाइल बदलें",
   "confirmReplaceVideoFile": "क्या आप “{{param.title}}” की मौजूदा फ़ाइल को “{{param.file}}” से बदलना चाहते हैं?",

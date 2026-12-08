@@ -679,6 +679,7 @@
   "searchChairsPlaceholder": "Cari kerusi…",
   "uploadNoSubtitles": "Jangan jana sari kata",
   "processingReplacementFile": "Sedang memproses fail video baharu",
+  "replaceVideoFileHint": "Pilih fail video baharu dan sahkan penggantian untuk memulakan muat naik.",
   "replaceVideoFile": "Gantikan fail video",
   "changeVideoFile": "Tukar fail video",
   "confirmReplaceVideoFile": "Gantikan fail semasa untuk “{{param.title}}” dengan “{{param.file}}”?",

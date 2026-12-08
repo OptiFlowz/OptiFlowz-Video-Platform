@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Søk etter møteledere…",
   "uploadNoSubtitles": "Ikke generer undertekster",
   "processingReplacementFile": "Den nye videofilen behandles",
+  "replaceVideoFileHint": "Velg en ny videofil og bekreft erstatningen for å starte opplastingen.",
   "replaceVideoFile": "Erstatt videofil",
   "changeVideoFile": "Bytt videofil",
   "confirmReplaceVideoFile": "Vil du erstatte den gjeldende filen for «{{param.title}}» med «{{param.file}}»?",

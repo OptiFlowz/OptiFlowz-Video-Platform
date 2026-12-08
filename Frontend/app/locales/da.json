@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Søg efter mødeledere…",
   "uploadNoSubtitles": "Generér ikke undertekster",
   "processingReplacementFile": "Den nye videofil behandles",
+  "replaceVideoFileHint": "Vælg en ny videofil, og bekræft udskiftningen for at starte uploaden.",
   "replaceVideoFile": "Erstat videofil",
   "changeVideoFile": "Skift videofil",
   "confirmReplaceVideoFile": "Vil du erstatte den nuværende fil for “{{param.title}}” med “{{param.file}}”?",

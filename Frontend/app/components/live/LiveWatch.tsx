@@ -47,10 +47,9 @@ function LiveWatchContent({ live }: { live: LiveDetails }) {
     const smallScreen = window.matchMedia('(max-width: 1075px)');
     const syncTheater = () => {
       if (smallScreen.matches) setIsTheater(false);
-      window.dispatchEvent(new CustomEvent(smallScreen.matches ? 'theater-disable' : 'theater-enable'));
     };
-    const toggleTheater = () => {
-      if (!smallScreen.matches) setIsTheater(value => !value);
+    const toggleTheater = (event: Event) => {
+      if (!smallScreen.matches) setIsTheater(value => (event as CustomEvent).detail?.fromFullscreen || !value);
     };
     syncTheater();
     smallScreen.addEventListener('change', syncTheater);

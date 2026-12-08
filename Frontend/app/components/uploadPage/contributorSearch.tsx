@@ -121,7 +121,7 @@ function ContributorSearch({
               setIsOpen(true);
             }}
             onFocus={() => setIsOpen(true)}
-            placeholder={selectedContributors.length === 0 ? (placeholder ?? t("searchPlaceholder")) : ""}
+            placeholder={placeholder ?? t("searchPlaceholder")}
             className="contributorInput"
           />
         </div>

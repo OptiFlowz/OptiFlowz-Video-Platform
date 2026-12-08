@@ -81,6 +81,7 @@ interface VideoData extends VideoMedia {
   mux_playback_id: string;
   playback_policy: PlaybackPolicy;
   duration_seconds: number;
+  mux_thumbnail_time?: number | null;
   thumbnail_time?: number | null;
   tags: string[];
   chapters: { timestamp: number; title: string }[];
@@ -152,10 +153,11 @@ function parseThumbnailPickerInput(value: string): number | null {
 
 function getInitialThumbnailTime(video?: VideoData | null): number {
   const duration = video?.duration_seconds ?? 0;
-  if (typeof video?.thumbnail_time === "number" && Number.isFinite(video.thumbnail_time)) {
-    return clampThumbnailTime(video.thumbnail_time, duration);
+  const savedTime = video?.mux_thumbnail_time ?? video?.thumbnail_time;
+  if (typeof savedTime === "number" && Number.isFinite(savedTime)) {
+    return clampThumbnailTime(savedTime, duration);
   }
-  return clampThumbnailTime(duration / 3, duration);
+  return clampThumbnailTime(duration / 2, duration);
 }
 
 function localDateTimeValue(date: Date): string {
@@ -166,7 +168,7 @@ function localDateTimeValue(date: Date): string {
 function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) => void; onFinish?: () => void } = {}) {
   const { t, locale } = useI18n();
   const { can } = useAuthorization();
-  const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" }), [locale]);
+  const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language", fallback: "none" }), [locale]);
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -420,7 +422,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
       if (!clearedSettings?.success) {
         throw new Error("Failed to clear previous thumbnail settings.");
       }
-      savedThumbnailTime.current = 0;
+      savedThumbnailTime.current = clampThumbnailTime(videoDuration / 2, videoDuration);
       const nextThumbnailUrl = await fetchUpdatedThumbnail();
       setThumbnailUrl(nextThumbnailUrl);
       setPendingThumbnailFile(null);
@@ -481,19 +483,13 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
       thumbnailInputRef.current.value = "";
     }
 
-    setIsThumbnailPickerOpen((previousValue) => {
-      const nextValue = !previousValue;
-      if (nextValue) {
-        const initialTime = selectedThumbnailTime;
-        setSelectedThumbnailTime(initialTime);
-        setThumbnailTimeInput(formatThumbnailPickerTime(initialTime));
-        setHasPendingVideoFrame(true);
-      } else {
-        setHasPendingVideoFrame(false);
-      }
-
-      return nextValue;
-    });
+    const open = !isThumbnailPickerOpen;
+    setIsThumbnailPickerOpen(open);
+    setHasPendingVideoFrame(open);
+    if (open) {
+      setSelectedThumbnailTime(savedThumbnailTime.current);
+      setThumbnailTimeInput(formatThumbnailPickerTime(savedThumbnailTime.current));
+    }
   };
 
   const applyThumbnailTime = (nextTime: number) => {
@@ -594,7 +590,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
           return false;
         }
 
-        savedThumbnailTime.current = 0;
+        savedThumbnailTime.current = clampThumbnailTime(videoDuration / 2, videoDuration);
         setThumbnailUrl(await fetchUpdatedThumbnail());
         resetThumbnailSelection();
         return true;
@@ -729,7 +725,19 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
     }
   };
 
-  // Save captions
+  function discardCaptions() {
+    setCaptions(oldCaptions);
+    setCaptionsModified(false);
+    setCaptionStatus(oldCaptions ? "available" : "not_available");
+    setManualDraft(false);
+  }
+
+  function discardContributors() {
+    setSpeakers(oldSpeakers);
+    setChairs(oldChairs);
+    setSpeakersOrChairsModified(false);
+  }
+
   const handleSaveCaptions = async () => {
     if (!isUploaded || !videoId) return false;
     if (!captionsValid) {
@@ -1418,7 +1426,8 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
   );
   const videoPreview = isProcessing ? uploadStatus : (
     <VideoEditorPreview
-      revision={previewRevision}
+      poster={thumbnailUrl}
+                  revision={previewRevision}
       isVideoLoading={isVideoLoading}
       videoData={videoData}
       title={title}
@@ -1572,7 +1581,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                                 value: lang.code,
                                 label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
                                 completionLabel: readyCaptionLanguages.has(lang.code) ? t("quizRequirementComplete") : null,
-                              }))]}
+                              })).sort((a, b) => a.label.localeCompare(b.label, languageNames.resolvedOptions().locale))]}
                               ariaLabel={t("spokenLanguage")}
                               triggerClassName="languageSelect"
                               disabled={
@@ -1619,13 +1628,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                             )}
                           </p>
                           <div className="captionsButtonGroup">
-                            {!oldCaptions && <button type="button" className="cancelBtn thumbnailCancelBtn"
-                              disabled={isSavingCaptions} onClick={() => {
-                                if (captionsModified && !window.confirm(t("qeDiscard"))) return;
-                                handleCaptionsChange("");
-                                setManualDraft(false);
-                                setCaptionStatus("not_available");
-                              }}>{t("cancel")}</button>}
+                            {(captionsModified || manualDraft) && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingCaptions || isDeletingCaptions} onClick={discardCaptions}>{t("cancel")}</button>}
                             <button
                               type="button"
                               onClick={handleSaveCaptions}
@@ -1665,7 +1668,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                   <VideoChapterEditor previewReady={!!timelineMedia} onPreview={previewCue} chapters={chapters} modified={chaptersModified} ready={isUploaded}
                     hasCaptions={captionStatus === "available" && !!oldCaptions} generating={isGeneratingChapters || processingPhase === "generating_chapters"}
                     saving={isSavingChapters} onGenerate={handleRegenerateChapters}
-                    onAdd={addChapter} onEdit={updateChapter} onRemove={removeChapter} onSave={handleSaveChapters} />
+                    onAdd={addChapter} onEdit={updateChapter} onRemove={removeChapter} onDiscard={() => setChapters(oldChapters)} onSave={handleSaveChapters} />
 
                   <div className="formGroup editSection">
                     <ContributorsHeading allowCreate={can(P.peopleManage)} token={token}
@@ -1703,6 +1706,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                       </p>
 
                       <div className="captionsButtonGroup">
+                        {speakersOrChairsModified && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingContributors} onClick={discardContributors}>{t("cancel")}</button>}
                         <button
                           type="button"
                           onClick={handleSaveContributors}
@@ -2000,9 +2004,7 @@ function UploadPage({ onStatus, onFinish }: { onStatus?: (status: UploadStatus) 
                         value={tagInput}
                         onChange={(e) => setTagInput(e.target.value)}
                         onKeyDown={handleTagKeyDown}
-                        placeholder={
-                          tags.length === 0 ? t("pressEnterToAddTags") : ""
-                        }
+                        placeholder={t("pressEnterToAddTags")}
                       />
                     </div>
                   </div>

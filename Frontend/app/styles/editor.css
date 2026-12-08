@@ -46,12 +46,12 @@ main.uploadMain .uploadSide{
 .editorAction svg path[stroke]:not([stroke="none"]) { stroke: currentColor; }
 
 .editorActionRow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  display: flex;
+  justify-content: flex-end;
   gap: .75rem;
   margin-top: 1rem;
 }
-.editorActionRow > .editorAction { margin: 0; }
+.editorActionRow > .editorAction { width: fit-content; flex: none; margin: 0; }
 
 main.uploadMain h1 {
   font-size: 2rem;
@@ -325,7 +325,15 @@ main.uploadMain .videoEditorTabs {
 main.uploadMain .videoDetailsForm[hidden] { display: none; }
 
 .videoEditorPanels { min-width: 0; container-type: inline-size; }
-.videoEditorPreviewPanel { width: min(100%, 46rem, 80svh); margin-inline: auto; }
+.videoEditorPreviewPanel .editSection > .editorAction { width: fit-content; max-width: 100%; margin: 0; }
+.videoEditorPreviewPanel .editSection > .formHint { margin: .75rem 0 0; line-height: 1.5; }
+@container (min-width: 48rem) {
+  .videoEditorPreviewPanel:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
 @container (min-width: 56rem) {
   #video-editor-panel-details:not([hidden]) {
     display: grid;

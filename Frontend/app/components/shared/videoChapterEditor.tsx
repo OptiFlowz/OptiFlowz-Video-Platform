@@ -21,11 +21,12 @@ type Props = {
   onAdd: () => void;
   onEdit: (index: number, field: keyof Chapter, value: string) => void;
   onRemove: (index: number) => void;
+  onDiscard: () => void;
   onSave: () => void;
 };
 
 export function VideoChapterEditor({ chapters, modified, ready = true, hasCaptions, generating, saving,
-  previewReady, onPreview, onGenerate, onAdd, onEdit, onRemove, onSave }: Props) {
+  previewReady, onPreview, onGenerate, onAdd, onEdit, onRemove, onDiscard, onSave }: Props) {
   const { t } = useI18n();
   const { listRef, revealOnAdd } = useRevealAddedCard(chapters.length);
   const busy = generating || saving;
@@ -71,6 +72,7 @@ export function VideoChapterEditor({ chapters, modified, ready = true, hasCaptio
       <div className="captionsActions">
         <p className="formHint">{modified && <span className="unsavedIndicator">{t("editorUnsavedChanges")}</span>}</p>
         <div className="captionsButtonGroup">
+          {modified && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={busy} onClick={onDiscard}>{t("cancel")}</button>}
           <button type="button" className="saveCaptionsBtn" disabled={!ready || !modified || busy || chapters.some(chapter => !Number.isFinite(chapterStartSeconds(chapter.timestamp)))} onClick={onSave}>
             {saving ? <><div className="uploadSpinner tiny" />{t("saving")}</> : t("save")}
           </button>

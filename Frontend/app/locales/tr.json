@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Oturum başkanı ara…",
   "uploadNoSubtitles": "Altyazı oluşturma",
   "processingReplacementFile": "Yeni video dosyası işleniyor",
+  "replaceVideoFileHint": "Yeni bir video dosyası seçin ve yüklemeyi başlatmak için değiştirme işlemini onaylayın.",
   "replaceVideoFile": "Video dosyasını değiştir",
   "changeVideoFile": "Video dosyasını değiştir",
   "confirmReplaceVideoFile": "“{{param.title}}” için mevcut dosya “{{param.file}}” ile değiştirilsin mi?",

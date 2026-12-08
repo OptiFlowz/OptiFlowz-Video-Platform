@@ -56,7 +56,15 @@ test('a downward select stays below its trigger and focuses options without scro
   await act(async () => options[2].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
   assert.equal(document.activeElement, options[1]);
   assert.equal(popup.scrollTop, 90);
-  await act(async () => options[1].click());
+  const press = key => act(async () => document.activeElement.dispatchEvent(
+    new window.KeyboardEvent('keydown', { key, bubbles: true }),
+  ));
+  await press('M');
+  assert.equal(document.activeElement, options[2], 'typing in a regular dropdown focuses the next matching label');
+  await press('m');
+  assert.equal(document.activeElement, options[1], 'repeating the letter cycles through matches');
+  assert.deepEqual(selected, [], 'moving focus leaves the selection pending');
+  await press('Enter');
   assert.deepEqual(selected, ['multiple']);
   assert.equal(document.querySelector('.customSelectTrigger').getAttribute('aria-expanded'), 'false');
 

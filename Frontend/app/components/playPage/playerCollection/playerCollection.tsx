@@ -77,6 +77,7 @@ function PlayerCollection({
     <div ref={anchorRef} className={`player ${props?.class ?? ""}`}>
       <div className="persistent-video-slot" style={{ height: "100%" }} aria-hidden="true">
         <div className="player-skeleton">
+          {artworkUrl && <img className="videoLoadingPoster" src={artworkUrl} alt="" />}
           <div className="player-skeleton__controls">
             <span className="player-skeleton__chip player-skeleton__chip--wide"></span>
             <span className="player-skeleton__chip"></span>

@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "좌장 검색…",
   "uploadNoSubtitles": "자막 생성 안 함",
   "processingReplacementFile": "새 동영상 파일을 처리하고 있습니다",
+  "replaceVideoFileHint": "새 동영상 파일을 선택하고 교체를 확인하면 업로드가 시작됩니다.",
   "replaceVideoFile": "동영상 파일 교체",
   "changeVideoFile": "동영상 파일 변경",
   "confirmReplaceVideoFile": "‘{{param.title}}’의 현재 파일을 ‘{{param.file}}’로 교체할까요?",

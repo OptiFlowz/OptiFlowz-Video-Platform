@@ -682,6 +682,7 @@
   "searchChairsPlaceholder": "Potražite stolice…",
   "uploadNoSubtitles": "Ne generiši titlove",
   "processingReplacementFile": "Obrada nove videodatoteke",
+  "replaceVideoFileHint": "Odaberite novu videodatoteku i potvrdite zamjenu da započnete prijenos.",
   "replaceVideoFile": "Zamijeni video datoteku",
   "changeVideoFile": "Promijeni video datoteku",
   "confirmReplaceVideoFile": "Želiš li zamijeniti trenutnu datoteku za „{{param.title}}“ datotekom „{{param.file}}“?",

@@ -55,6 +55,10 @@ if (template) {
         --media-object-fit: contain;
       }
 
+      @media (max-width: 1075px) {
+        media-theater-mode-button { display: none !important; }
+      }
+      :host(:not([theateravailable])) media-theater-mode-button,
       :host([compact]) media-theater-mode-button {
         display: none !important;
       }
@@ -69,6 +73,18 @@ if (template) {
         }
       }
 
+      .fullscreen-chapters {
+        position: fixed; inset: 12px 12px 12px auto; margin: 0; box-sizing: border-box;
+        width: min(380px, calc(100% - 24px)); height: calc(100% - 24px); max-height: none;
+        padding: 16px; border: 0; border-radius: 16px; background: var(--player-glass-menu);
+        color: var(--borderWhite); backdrop-filter: blur(22px); font: inherit; overflow: auto;
+      }
+      .chapter-panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+      .fullscreen-chapters button { background: transparent; color: inherit; font: inherit; border: 0; border-radius: 8px; padding: 10px; cursor: pointer; }
+      .chapter-panel-heading button { font-size: 1.4em; }
+      .chapter-panel-list button { width: 100%; display: flex; gap: 12px; text-align: start; align-items: baseline; }
+      .chapter-panel-list time { font-variant-numeric: tabular-nums; }
+      .fullscreen-chapters button:hover, .fullscreen-chapters button[aria-current] { background: var(--media-control-hover-background); }
       .displayNone{
         display: none !important;
       }
@@ -329,6 +345,10 @@ if (template) {
       <slot name="media" slot="media"></slot>
       <slot name="poster" slot="poster"></slot>
       <slot name="centered-chrome" slot="centered-chrome"></slot>
+      <dialog slot="dialog" class="fullscreen-chapters" aria-label="{{chapterslabel}}">
+        <div class="chapter-panel-heading"><strong>{{chapterslabel}}</strong><button type="button" aria-label="{{closelabel}}">×</button></div>
+        <div class="chapter-panel-list"></div>
+      </dialog>
       <media-error-dialog slot="dialog"></media-error-dialog>
 
       <div class="center" slot="centered-chrome">
@@ -997,6 +1017,13 @@ if (template) {
                 display: none;
               }
 
+              :host(:not([theateravailable])) media-controller:not([mediaisfullscreen]) .currentChapter {
+                display: none;
+              }
+              media-controller[mediaisfullscreen]:not([breakpointlg]) .currentChapter p {
+                display: none;
+              }
+              media-controller[mediaisfullscreen] .currentChapter,
               media-controller[breakpointlg] .currentChapter {
                 display: inline-flex;
               }
@@ -1321,29 +1348,18 @@ class MediaTheaterModeButton extends HTMLElement {
     if (event.key === " ") event.stopPropagation();
   }
 
-  toggleTheaterMode() {
-    window.dispatchEvent(new CustomEvent('theater-mode', { bubbles: true, composed: true }));
+  async toggleTheaterMode() {
+    const fromFullscreen = !!document.fullscreenElement;
+    if (fromFullscreen) {
+      try { await document.exitFullscreen(); } catch { return; }
+    }
+    window.dispatchEvent(new CustomEvent("theater-mode", { detail: { fromFullscreen } }));
   }
 
-  connectedCallback(){
+  connectedCallback() {
     const button = this.querySelector("button");
-    const syncVisibility = () => {
-      const isSmall = globalThis.matchMedia?.("(max-width: 1075px)")?.matches;
-      this.classList.toggle("displayNone", !!isSmall);
-    };
-
     button?.addEventListener("click", this.toggleTheaterMode);
     button?.addEventListener("keydown", this.keepSpaceOnButton);
-
-    syncVisibility();
-
-    window.addEventListener("theater-disable", () => {
-      this.classList.add("displayNone");
-    });
-
-    window.addEventListener("theater-enable", () => {
-      this.classList.remove("displayNone");
-    });
   }
 }
 // Hot reload can evaluate this module again while the browser registry persists.
@@ -1352,31 +1368,75 @@ if (globalThis.customElements && !globalThis.customElements.get('media-theater-m
 }
 
 class MediaCurrentChapter extends HTMLElement {
-  connectedCallback(){
-    window.addEventListener('player:time', (e) => {
-      if(!e.detail.chapterName && this.parentElement.parentElement)
-        return this.parentElement.classList.add("displayNone");
-      else{
-        this.parentElement.classList.remove("displayNone");
-        this.querySelector('p').textContent = `${e.detail.chapterName ? `${e.detail.chapterIndex} ${e.detail.chapterName}` : "Chapters loading..."}`;
-      }
-    });
+  disconnectedCallback() {
+    this.unsubscribe?.();
+    this.listeners?.abort();
+  }
 
+  connectedCallback() {
     const chapterControl = this.parentElement;
-    chapterControl?.setAttribute("role", "button");
-    chapterControl?.setAttribute("tabindex", "0");
-    chapterControl?.setAttribute("aria-label", "Open chapters");
+    const controller = this.closest("media-controller");
+    const panel = controller?.querySelector(".fullscreen-chapters");
+    if (!chapterControl || !panel) return;
+    this.listeners = new window.AbortController();
+    const { signal } = this.listeners;
+    const keepPanelKeys = event => event.stopPropagation();
+    panel.addEventListener("keydown", keepPanelKeys, { signal });
+    panel.addEventListener("keyup", keepPanelKeys, { signal });
+
+    this.unsubscribe = controller.mediaStore.subscribe(({ mediaCurrentTime = 0, mediaChaptersCues = [] }) => {
+      const index = mediaChaptersCues.findIndex(cue => mediaCurrentTime >= cue.startTime && mediaCurrentTime < cue.endTime);
+      const cue = mediaChaptersCues[index];
+      chapterControl.classList.toggle("displayNone", !mediaChaptersCues.length);
+      const label = cue ? `${index + 1}/${mediaChaptersCues.length} ${cue.text}` : panel.getAttribute("aria-label");
+      const title = this.querySelector("p");
+      if (title && title.textContent !== label) title.textContent = label;
+    });
+    chapterControl.setAttribute("role", "button");
+    chapterControl.setAttribute("tabindex", "0");
+    chapterControl.setAttribute("aria-label", panel.getAttribute("aria-label"));
 
     const openChapterMenu = () => {
+      if (document.fullscreenElement) {
+        if (panel.open) return;
+        const state = controller.mediaStore.getState();
+        const list = panel.querySelector(".chapter-panel-list");
+        list.replaceChildren();
+        for (const cue of state.mediaChaptersCues ?? []) {
+          const row = document.createElement("button");
+          row.type = "button";
+          const time = document.createElement("time");
+          const seconds = Math.floor(cue.startTime);
+          time.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+          row.append(time, document.createTextNode(cue.text));
+          if (state.mediaCurrentTime >= cue.startTime && state.mediaCurrentTime < cue.endTime) row.setAttribute("aria-current", "true");
+          row.onclick = () => {
+            controller.dispatchEvent(new CustomEvent("mediaseekrequest", { detail: cue.startTime, bubbles: true, composed: true }));
+            panel.close();
+          };
+          list.append(row);
+        }
+        panel.querySelector(".chapter-panel-heading button").onclick = () => panel.close();
+        const onExit = () => { if (!document.fullscreenElement && panel.open) panel.close(); };
+        document.addEventListener("fullscreenchange", onExit, { signal });
+        panel.addEventListener("close", () => {
+          document.removeEventListener("fullscreenchange", onExit);
+          chapterControl.focus({ preventScroll: true });
+        }, { once: true });
+        panel.showModal();
+        list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+        return;
+      }
       window.dispatchEvent(new CustomEvent('open-chapter-menu', { bubbles: true, composed: true }));
     };
 
-    chapterControl?.addEventListener("click", openChapterMenu);
-    chapterControl?.addEventListener("keydown", (event) => {
+    chapterControl.addEventListener("click", openChapterMenu, { signal });
+    chapterControl.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
+      event.stopPropagation();
       openChapterMenu();
-    });
+    }, { signal });
   }
 }
 if (globalThis.customElements && !globalThis.customElements.get('media-current-chapter')) {

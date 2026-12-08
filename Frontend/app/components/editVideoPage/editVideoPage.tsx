@@ -74,6 +74,7 @@ interface VideoData extends VideoMedia, VideoAudience {
   mux_playback_id: string;
   playback_policy: PlaybackPolicy;
   duration_seconds: number;
+  mux_thumbnail_time?: number | null;
   thumbnail_time?: number | null;
   tags: string[];
   chapters: { startTime: number; title: string }[];
@@ -137,10 +138,11 @@ function parseThumbnailPickerInput(value: string): number | null {
 
 function getInitialThumbnailTime(video?: VideoData | null): number {
   const duration = video?.duration_seconds ?? 0;
-  if (typeof video?.thumbnail_time === "number" && Number.isFinite(video.thumbnail_time)) {
-    return clampThumbnailTime(video.thumbnail_time, duration);
+  const savedTime = video?.mux_thumbnail_time ?? video?.thumbnail_time;
+  if (typeof savedTime === "number" && Number.isFinite(savedTime)) {
+    return clampThumbnailTime(savedTime, duration);
   }
-  return clampThumbnailTime(duration / 3, duration);
+  return clampThumbnailTime(duration / 2, duration);
 }
 
 function localDateTimeValue(date: Date): string {
@@ -159,7 +161,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const [activeTab, setActiveTab] = useState<VideoEditorTab>("preview");
   const { can } = useAuthorization();
   const queryClient = useQueryClient();
-  const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" }), [locale]);
+  const languageNames = useMemo(() => new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language", fallback: "none" }), [locale]);
   const navigate = useNavigate();
   const { previewRevision, refreshVideoPreview } = useVideoPreviewRefresh(videoId);
 
@@ -474,7 +476,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
       if (!clearedSettings?.success) {
         throw new Error("Failed to clear previous thumbnail settings.");
       }
-      savedThumbnailTime.current = 0;
+      savedThumbnailTime.current = clampThumbnailTime(videoDuration / 2, videoDuration);
       const nextThumbnailUrl = await fetchUpdatedThumbnail();
       setThumbnailUrl(nextThumbnailUrl);
       setPendingThumbnailFile(null);
@@ -533,19 +535,13 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
       thumbnailInputRef.current.value = "";
     }
 
-    setIsThumbnailPickerOpen((previousValue) => {
-      const nextValue = !previousValue;
-      if (nextValue) {
-        const initialTime = selectedThumbnailTime;
-        setSelectedThumbnailTime(initialTime);
-        setThumbnailTimeInput(formatThumbnailPickerTime(initialTime));
-        setHasPendingVideoFrame(true);
-      } else {
-        setHasPendingVideoFrame(false);
-      }
-
-      return nextValue;
-    });
+    const open = !isThumbnailPickerOpen;
+    setIsThumbnailPickerOpen(open);
+    setHasPendingVideoFrame(open);
+    if (open) {
+      setSelectedThumbnailTime(savedThumbnailTime.current);
+      setThumbnailTimeInput(formatThumbnailPickerTime(savedThumbnailTime.current));
+    }
   };
 
   const applyThumbnailTime = (nextTime: number) => {
@@ -644,7 +640,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
           return;
         }
 
-        savedThumbnailTime.current = 0;
+        savedThumbnailTime.current = clampThumbnailTime(videoDuration / 2, videoDuration);
         setThumbnailUrl(await fetchUpdatedThumbnail());
         resetThumbnailSelection();
       } catch (err) {
@@ -710,7 +706,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         known.add(label);
       }
     }
-    return options;
+    return options.sort((a, b) => a.label.localeCompare(b.label, languageNames.resolvedOptions().locale));
   }, [captionTracks.data, published, captionQuery.data, captionLanguage, generatedTrack, languageNames, t]);
   const captionLabel = captionLanguageName(languageNames,
     isGenerated ? generatedTrack?.language ?? "und" : captionLanguage, generatedTrack?.name);
@@ -835,7 +831,35 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   };
   // ─────────────────────────────────────────────────────────────────────────
 
-  // Save captions
+  function discardCaptions() {
+    setCaptions(oldCaptions);
+    setCaptionsModified(false);
+    setCaptionStatus(oldCaptions ? "available" : "not_available");
+    setManualCaptionKey(null);
+  }
+
+  function discardContributors() {
+    setSpeakers(oldSpeakers);
+    setChairs(oldChairs);
+    setSpeakersOrChairsModified(false);
+  }
+
+  function discardDetails() {
+    setTitle(oldTitle);
+    setDescription(oldDescription);
+    setTags(oldTags);
+    setTagInput("");
+  }
+
+  function discardAccess() {
+    setVisibility(oldVisibility);
+    setPlaybackPolicy(oldPlaybackPolicy);
+    setScheduleUpload(oldScheduleUpload);
+    setScheduledAt(oldScheduledAt);
+    setAccessError(null);
+    setRoleRestriction(savedRestriction);
+  }
+
   const handleSaveCaptions = async () => {
     if (!videoId || !captionsValid) return;
 
@@ -1269,7 +1293,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
   const timelinePreview = (
     <aside className="timelineVideoPreview" aria-label={t("editorVideoPreview")}>
-      <VideoEditorPreview revision={previewRevision} isVideoLoading={isVideoLoading} videoData={previewMedia}
+      <VideoEditorPreview poster={thumbnailUrl}
+        revision={previewRevision} isVideoLoading={isVideoLoading} videoData={previewMedia}
         title={title} chapters={chapters} onMediaChange={setTimelineMedia} />
     </aside>
   );
@@ -1310,14 +1335,21 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
               <div className="videoDetailsForm videoEditorPreviewPanel" role="tabpanel" id="video-editor-panel-preview"
                 aria-labelledby="video-editor-tab-preview" hidden={activeTab !== "preview"}>
                 {activeTab === "preview" && <VideoEditorPreview
+                  poster={thumbnailUrl}
                   revision={previewRevision}
                   isVideoLoading={isVideoLoading}
                   videoData={previewMedia}
                   title={title}
                   chapters={chapters}
                 />}
-                {videoData && <ReplaceVideoFile videoId={videoId} title={videoData.title} token={token}
-                  onCompleted={refreshReplacedVideo} />}
+                {videoData && (
+                  <section className="editSection" aria-labelledby="video-file-heading">
+                    <VideoSectionHeading id="video-file-heading" icon={ChannelMenuSVG}>{t("editorVideoFile")}</VideoSectionHeading>
+                    <ReplaceVideoFile videoId={videoId} title={videoData.title} token={token}
+                      onCompleted={refreshReplacedVideo} />
+                    <p className="formHint">{t("replaceVideoFileHint")}</p>
+                  </section>
+                )}
               </div>
               <div className="videoDetailsForm" role="tabpanel" id="video-editor-panel-details"
                 aria-labelledby="video-editor-tab-details" hidden={activeTab !== "details"}>
@@ -1584,9 +1616,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                         value={tagInput}
                         onChange={(e) => setTagInput(e.target.value)}
                         onKeyDown={handleTagKeyDown}
-                        placeholder={
-                          tags.length === 0 ? t("pressEnterToAddTags") : ""
-                        }
+                        placeholder={t("pressEnterToAddTags")}
                       />
                     </div>
                   </div>
@@ -1600,6 +1630,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                       )}
                     </p>
                     <div className="captionsButtonGroup">
+                      {(detailsModified || !!tagInput) && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingDetails || isGeneratingTitle || isGeneratingDescription || isGeneratingTags} onClick={discardDetails}>{t("cancel")}</button>}
                       <button
                         type="button"
                         onClick={handleSaveDetails}
@@ -1660,6 +1691,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                       </p>
 
                       <div className="captionsButtonGroup">
+                        {speakersOrChairsModified && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingContributors} onClick={discardContributors}>{t("cancel")}</button>}
                         <button
                           type="button"
                           onClick={handleSaveContributors}
@@ -1687,7 +1719,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                 {activeTab === "chapters" && timelinePreview}
                 <VideoChapterEditor previewReady={!!timelineMedia} onPreview={previewCue} chapters={chapters} modified={chaptersModified} hasCaptions={captionStatus === "available"}
                   generating={isGeneratingChapters} saving={isSavingChapters} onGenerate={handleRegenerateChapters}
-                  onAdd={addChapter} onEdit={updateChapter} onRemove={removeChapter} onSave={handleSaveChapters} />
+                  onAdd={addChapter} onEdit={updateChapter} onRemove={removeChapter} onDiscard={() => setChapters(oldChapters)} onSave={handleSaveChapters} />
               </div>
               <div className="videoDetailsForm timelinePanel" role="tabpanel" id="video-editor-panel-captions"
                 aria-labelledby="video-editor-tab-captions" hidden={activeTab !== "captions"}>
@@ -1758,6 +1790,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                             )}
                           </p>
                           <div className="captionsButtonGroup">
+                            {(captionsModified || manualCaptionsOpen) && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingCaptions || isDeletingCaptions || isGeneratingCaptionDraft} onClick={discardCaptions}>{t("cancel")}</button>}
                             {!isGenerated && (
                               <button
                                 type="button"
@@ -1859,6 +1892,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                       {accessModified && <span className="unsavedIndicator">{t("editorUnsavedChanges")}</span>}
                     </p>
                     <div className="captionsButtonGroup">
+                      {accessModified && <button type="button" className="cancelBtn thumbnailCancelBtn" disabled={isSavingAccess} onClick={discardAccess}>{t("cancel")}</button>}
                       <button
                         type="button"
                         onClick={handleSaveAccess}
@@ -1876,14 +1910,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
         {/* Navigation Buttons */}
         <section className="editorActionRow">
-          <button
-            type="button"
-            className="cancelBtn editorAction"
-            onClick={() => navigate("/my-videos")}
-          >
-            {ChannelMenuSVG}
-            {t("navMyVideos")}
-          </button>
           <Link to={`/video/${videoId}`} className="uploadBtn editorAction">
             <span aria-hidden="true">{PlaySVG}</span>
             {t("editorWatchVideo")}

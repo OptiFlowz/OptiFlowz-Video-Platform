@@ -1,3 +1,4 @@
+import { bindPagePlayerShortcuts } from "./pagePlayerShortcuts";
 import { useI18n } from "~/i18n";
 import { setupMobilePlayerSettings } from "./mobilePlayerSettings";
 import { fetchApiResponse } from "~/API";
@@ -31,6 +32,7 @@ import { PlaybackFeedback } from "~/components/playback/playbackFeedback";
 interface VideoPlayerProps {
   videoId: string;
   videoTitle: string;
+  poster?: string;
   apiBaseUrl?: string;
   autoplay?: boolean;
   accentColor?: string;
@@ -43,6 +45,7 @@ interface VideoPlayerProps {
   onPlayingChange?: (isPlaying: boolean) => void;
   onPlayerElement?: (player: MuxPlayerElement | null) => void;
   compactControls?: boolean;
+  watchPageActive?: boolean;
   forceAutoplay?: boolean;
 }
 
@@ -78,6 +81,7 @@ function syncSeekBar(player: MuxPlayerElement | null) {
 export default function VideoPlayer({
   videoId,
   videoTitle,
+  poster,
   apiBaseUrl = env.apiBaseUrl,
   autoplay = true,
   accentColor = "var(--accentBlue2)",
@@ -90,6 +94,7 @@ export default function VideoPlayer({
   onPlayingChange,
   onPlayerElement,
   compactControls = false,
+  watchPageActive = false,
   forceAutoplay = false,
 }: VideoPlayerProps) {
   const { t } = useI18n();
@@ -101,6 +106,10 @@ export default function VideoPlayer({
   const { can } = useAuthorization();
   const canSaveProgress = can(P.videosProgress);
   const playerRef = useRef<MuxPlayerElement | null>(null);
+
+  useEffect(() => {
+    if (watchPageActive) return bindPagePlayerShortcuts(() => playerRef.current);
+  }, [watchPageActive]);
 
   const setPlayerRef = useCallback((player: MuxPlayerElement | null) => {
     playerRef.current = player;
@@ -748,6 +757,7 @@ export default function VideoPlayer({
     <div id="playerCanvas" style={{ height: "100%" }} aria-busy={isLoadingPlayer}>
       {isLoadingPlayer && (
         <div className="player-skeleton" aria-hidden="true">
+          {poster && <img className="videoLoadingPoster" src={poster} alt="" />}
           <div className="player-skeleton__controls">
             <span className="player-skeleton__chip player-skeleton__chip--wide"></span>
             <span className="player-skeleton__chip"></span>
@@ -759,11 +769,15 @@ export default function VideoPlayer({
         <MuxPlayer
           // Prefer the track-aware HLS engine; Mux falls back to native HLS when MSE is unavailable.
           preferPlayback="mse"
+          poster={poster}
           theme="optiflowz-theme"
           themeProps={{
             videotitlee: videoTitle,
             chapterLenght: chapters?.length || 0,
             compact: compactControls,
+            theateravailable: watchPageActive,
+            chapterslabel: t("chapters"),
+            closelabel: closeLabel,
           }}
           onLoadedMetadata={() => {
             styleMuxPlayerCaptions(playerRef.current);

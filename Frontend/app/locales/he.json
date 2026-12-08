@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "חיפוש יושבי ראש מושבים…",
   "uploadNoSubtitles": "ללא יצירת כתוביות",
   "processingReplacementFile": "קובץ הווידאו החדש נמצא בעיבוד",
+  "replaceVideoFileHint": "בחרו קובץ וידאו חדש ואשרו את ההחלפה כדי להתחיל בהעלאה.",
   "replaceVideoFile": "החלפת קובץ הסרטון",
   "changeVideoFile": "שינוי קובץ הסרטון",
   "confirmReplaceVideoFile": "להחליף את הקובץ הנוכחי של ״{{param.title}}״ בקובץ ״{{param.file}}״?",

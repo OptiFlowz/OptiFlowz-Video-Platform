@@ -41,7 +41,7 @@ function CustomSelect({
   triggerClassName = "",
   leadingContent,
   valueContent,
-  typeAhead = false,
+  typeAhead = true,
   placement = "auto",
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);

@@ -680,6 +680,7 @@
   "searchChairsPlaceholder": "Otsi istungite juhatajaid…",
   "uploadNoSubtitles": "Ära loo subtiitreid",
   "processingReplacementFile": "Uut videofaili töödeldakse",
+  "replaceVideoFileHint": "Vali uus videofail ja kinnita asendamine, et alustada üleslaadimist.",
   "replaceVideoFile": "Asenda videofail",
   "changeVideoFile": "Muuda videofaili",
   "confirmReplaceVideoFile": "Kas asendada video „{{param.title}}“ praegune fail failiga „{{param.file}}“?",

@@ -665,6 +665,7 @@
   "searchChairsPlaceholder": "Nach Vorsitzenden suchen…",
   "uploadNoSubtitles": "Keine Untertitel erstellen",
   "processingReplacementFile": "Die neue Videodatei wird verarbeitet",
+  "replaceVideoFileHint": "Wähle eine neue Videodatei und bestätige den Austausch, um den Upload zu starten.",
   "replaceVideoFile": "Videodatei ersetzen",
   "changeVideoFile": "Videodatei ändern",
   "confirmReplaceVideoFile": "Die aktuelle Datei für „{{param.title}}“ durch „{{param.file}}“ ersetzen?",
