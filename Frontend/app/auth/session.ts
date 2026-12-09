@@ -3,19 +3,42 @@ import type { AuthFetchT } from "../types";
 
 const SESSION_EVENT = "optiflowz-session-change";
 
+let cachedSessionRaw: string | null = null;
+let cachedLocalRaw: string | null = null;
+let cachedStoredUser: AuthFetchT | null = null;
+let hasSessionCache = false;
+
+function parseStoredSession(raw: string | null): AuthFetchT | null {
+  if (!raw) return null;
+  try {
+    const session = JSON.parse(raw);
+    if (typeof session?.token === "string" && session.token && session.user && typeof session.user === "object") {
+      return session as AuthFetchT;
+    }
+  } catch { /* Ignore invalid or obsolete stored sessions. */ }
+  return null;
+}
+
+function invalidateSessionCache() {
+  hasSessionCache = false;
+  cachedSessionRaw = null;
+  cachedLocalRaw = null;
+  cachedStoredUser = null;
+}
+
 export function getStoredUser(): AuthFetchT | null {
   if (typeof window === "undefined") return null;
-  for (const storage of [sessionStorage, localStorage]) {
-    const raw = storage.getItem("user");
-    if (!raw) continue;
-    try {
-      const session = JSON.parse(raw);
-      if (typeof session?.token === "string" && session.token && session.user && typeof session.user === "object") {
-        return session as AuthFetchT;
-      }
-    } catch { /* Ignore invalid or obsolete stored sessions. */ }
+  const sessionRaw = sessionStorage.getItem("user");
+  const localRaw = localStorage.getItem("user");
+  if (hasSessionCache && sessionRaw === cachedSessionRaw && localRaw === cachedLocalRaw) {
+    return cachedStoredUser;
   }
-  return null;
+  const parsed = parseStoredSession(sessionRaw) ?? parseStoredSession(localRaw);
+  cachedSessionRaw = sessionRaw;
+  cachedLocalRaw = localRaw;
+  cachedStoredUser = parsed;
+  hasSessionCache = true;
+  return parsed;
 }
 
 export const getToken = (): string | null => getStoredUser()?.token ?? null;
@@ -26,6 +49,7 @@ export function saveSession(session: AuthFetchT, remember: boolean) {
   sessionStorage.removeItem("user");
   localStorage.setItem("rememberMe", String(remember));
   (remember ? localStorage : sessionStorage).setItem("user", JSON.stringify(session));
+  invalidateSessionCache();
   window.dispatchEvent(new Event(SESSION_EVENT));
 }
 
@@ -34,6 +58,7 @@ export function clearSession() {
   sessionStorage.removeItem("user");
   localStorage.removeItem("rememberMe");
   localStorage.removeItem("optiflowzQuizReturnPath");
+  invalidateSessionCache();
   window.dispatchEvent(new Event(SESSION_EVENT));
 }
 
@@ -45,6 +70,7 @@ export function updateStoredProfile(user: AuthFetchT["user"], expectedToken: str
     if (JSON.parse(sessionStorage.getItem("user") ?? "null")?.token === expectedToken) storage = sessionStorage;
   } catch { /* The valid session was found in localStorage. */ }
   storage.setItem("user", JSON.stringify({ ...session, user }));
+  invalidateSessionCache();
 }
 
 export function subscribeToSession(onChange: () => void) {

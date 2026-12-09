@@ -31,7 +31,10 @@ main .profileTabs button {
     line-height: 1.3;
     white-space: nowrap;
     cursor: pointer;
-    transition: background 180ms ease, color 180ms ease;
+    transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease);
+}
+main .profileTabs button:active {
+    transform: scale(0.97);
 }
 main .profileTabs button:hover {
     background: var(--background3);

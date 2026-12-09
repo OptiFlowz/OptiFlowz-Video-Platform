@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Header from "./header";
 import Sidebar from "./sidebar";
 import { CloseSVG } from "~/constants";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useI18n } from "~/i18n";
 import "./navigation.css";
 
@@ -15,7 +16,7 @@ export default function NavigationFrame({ children, drawerOnly = false }: {
     const { t } = useI18n();
     const pathname = usePathname();
     const [collapsed, setCollapsed] = useState(false);
-    const [mobile, setMobile] = useState(false);
+    const mobile = useMediaQuery('(max-width: 1100px)');
     const [drawerOpen, setDrawerOpen] = useState(false);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const drawerTitleRef = useRef<HTMLElement>(null);
@@ -24,14 +25,9 @@ export default function NavigationFrame({ children, drawerOnly = false }: {
 
     useEffect(() => {
         setCollapsed(sidebarCollapsed);
-        const media = window.matchMedia('(max-width: 1100px)');
-        const update = () => { setMobile(media.matches); setDrawerOpen(false); };
-        update();
-        media.addEventListener('change', update);
-        return () => media.removeEventListener('change', update);
     }, []);
 
-    useEffect(() => { setDrawerOpen(false); }, [pathname]);
+    useEffect(() => { setDrawerOpen(false); }, [mobile, pathname]);
 
     useLayoutEffect(() => {
         const dialog = dialogRef.current;
@@ -78,10 +74,10 @@ export default function NavigationFrame({ children, drawerOnly = false }: {
         return () => { cancelled = true; };
     }, [drawerOpen, overlay]);
 
-    const toggle = () => {
+    const toggle = useCallback(() => {
         if (overlay) setDrawerOpen(value => !value);
         else setCollapsed(value => { sidebarCollapsed = !value; return !value; });
-    };
+    }, [overlay]);
 
     return <div className={`appFrame${drawerOnly || collapsed ? ' appFrameCompact' : ''}`}>
         <Header onMenuToggle={toggle} menuExpanded={overlay ? drawerOpen : !collapsed} />

@@ -1753,10 +1753,19 @@ for (const kind of ['video', 'playlist', 'post']) {
     });
     const Row = load(kind === 'video' ? 'app/components/myVideosPage/videoRow/videoRow.tsx' : kind === 'playlist' ? 'app/components/myPlaylists/playlistRow/playlistRow.tsx' : 'app/components/posts/MyPostsPage.tsx').default;
     const root = createRoot(container); container.mountedRoot = root;
-    const row = id => React.createElement(Row, {
-      key: id, props: { id, title: `Item ${id}`, visibility: 'private', status: 'private', setSelectedVideos() {} },
-      isSelected: false, setSelectedPlaylists() {},
-    });
+    const row = id => kind === 'video'
+      ? React.createElement(Row, {
+          key: id,
+          video: { id, title: `Item ${id}`, visibility: 'private' },
+          isSelected: false,
+          onToggleSelect() {},
+        })
+      : React.createElement(Row, {
+          key: id,
+          props: { id, title: `Item ${id}`, visibility: 'private', status: 'private' },
+          isSelected: false,
+          setSelectedPlaylists() {},
+        });
     await act(async () => root.render(kind === 'post' ? React.createElement(Row) : React.createElement('table', null, React.createElement('tbody', null, row('one'), row('two')))));
     assert.equal(document.body.style.overflow, 'scroll');
     const trigger = container.querySelector('.mobileOptionsButton');

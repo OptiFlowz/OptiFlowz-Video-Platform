@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type MuxPlayerElement from '@mux/mux-player';
 import { LiveSVG } from '~/constants';
 import { useI18n } from '~/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { canPlayLive, liveStatusKey, type LiveDetails, type LivePlayback } from './api';
 import { useLivePlayback } from './useLiveStream';
-import LivePlayer from './LivePlayer';
 import LiveStatus from './LiveStatus';
+
+const LivePlayer = lazy(() => import('./LivePlayer'));
 
 export default function LivePlaybackView({ live, compact = false }: { live: LiveDetails; compact?: boolean }) {
   const { t } = useI18n();
@@ -30,7 +31,10 @@ export default function LivePlaybackView({ live, compact = false }: { live: Live
   }, [playback.data, source]);
   useEffect(() => { setFailed(false); }, [playback.dataUpdatedAt]);
   const ready = canPlayLive(live) && playback.data && source && playback.data.mux_playback_id === source.mux_playback_id;
-  return ready && source && !failed ? <LivePlayer
+  const playerFallback = live.thumbnail_url
+    ? <img className="videoLoadingPoster" src={live.thumbnail_url} alt="" />
+    : <div className="liveWaiting" role="status" aria-busy="true">{LiveSVG}</div>;
+  return ready && source && !failed ? <Suspense fallback={playerFallback}><LivePlayer
     ref={player} key={source.mux_playback_id} title={live.title} compact={compact}
     startedAt={live.current_recording?.recording_started_at || live.started_at || live.connected_at}
     dvr={source.playback_mode === 'dvr'} src={source.stream_url} streamType="live"
@@ -51,7 +55,7 @@ export default function LivePlaybackView({ live, compact = false }: { live: Live
     }}
     onEnded={() => { void client.invalidateQueries({ queryKey: ['live-details', live.id] }); void playback.refetch(); }}
     onError={() => { setStartedPlaybackId(undefined); setFailed(true); }}
-  /> : <div className="liveWaiting" role="status">
+  /></Suspense> : <div className="liveWaiting" role="status">
     {live.thumbnail_url ? <img src={live.thumbnail_url} alt=""/> : LiveSVG}
     <LiveStatus live={live} scheduledAt={live.scheduled_at}/>
     <h2>{t(failed || playback.isError && canPlayLive(live) ? 'livePlaybackInterrupted' : `liveMessage_${liveStatusKey(live.status)}`)}</h2>

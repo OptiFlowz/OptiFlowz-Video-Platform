@@ -102,16 +102,26 @@ function VideoChapters({
   const [activeCueIndex, setActiveCueIndex] = useState(-1);
   const chaptersRef = useRef(chapters);
   const transcriptCuesRef = useRef(transcriptCues);
+  const activeViewRef = useRef<PanelView>(activeView);
+  const activeChapterIndexRef = useRef(activeChapterIndex);
+  const activeCueIndexRef = useRef(activeCueIndex);
   chaptersRef.current = chapters;
   transcriptCuesRef.current = transcriptCues;
+  activeViewRef.current = activeView;
+  activeChapterIndexRef.current = activeChapterIndex;
+  activeCueIndexRef.current = activeCueIndex;
 
   useEffect(() => {
-    setActiveChapterIndex(findActiveChapterIndex(chapters, playerTimeRef.current));
-  }, [chapters]);
+    setActiveView(initialView === "chapters" && !props.chapters?.length ? "transcript" : initialView);
+  }, [initialView, props.chapters?.length]);
 
   useEffect(() => {
-    setActiveCueIndex(findActiveCueIndex(transcriptCues, playerTimeRef.current));
-  }, [transcriptCues]);
+    if (activeView === "chapters") {
+      setActiveChapterIndex(findActiveChapterIndex(chapters, playerTimeRef.current));
+    } else if (activeView === "transcript") {
+      setActiveCueIndex(findActiveCueIndex(transcriptCues, playerTimeRef.current));
+    }
+  }, [activeView, chapters, transcriptCues]);
 
   useEffect(() => { if (notesRequest) setActiveView("notes"); }, [notesRequest]);
 
@@ -135,13 +145,19 @@ function VideoChapters({
 
   useEffect(() => {
     const handlePlayerTime = (event: Event) => {
-      const detail = (event as CustomEvent<{ seconds: number }>).detail;
+      const detail = (event as CustomEvent<{ videoId?: string; seconds: number }>).detail;
+      if (detail?.videoId && detail.videoId !== props.id) return;
       const seconds = Number(detail?.seconds);
       if (!Number.isFinite(seconds)) return;
       playerTimeRef.current = seconds;
-      // Only trigger React renders when the active chapter or transcript cue actually changes.
-      setActiveChapterIndex(findActiveChapterIndex(chaptersRef.current, seconds));
-      setActiveCueIndex(findActiveCueIndex(transcriptCuesRef.current, seconds));
+      // Only trigger React renders when the active tab's chapter or transcript cue actually changes.
+      if (activeViewRef.current === "chapters") {
+        const nextChapter = findActiveChapterIndex(chaptersRef.current, seconds);
+        setActiveChapterIndex(prev => prev === nextChapter ? prev : nextChapter);
+      } else if (activeViewRef.current === "transcript") {
+        const nextCue = findActiveCueIndex(transcriptCuesRef.current, seconds);
+        setActiveCueIndex(prev => prev === nextCue ? prev : nextCue);
+      }
     };
 
     const handleTranscript = (event: Event) => {
@@ -218,9 +234,10 @@ function VideoChapters({
 
   const updateFollowingFromScroll = useCallback(() => {
     const holder = holderRef.current;
-    if (!manualScrollingRef.current || !holder || activeView === "notes") return;
+    const currentView = activeViewRef.current;
+    if (!manualScrollingRef.current || !holder || currentView === "notes") return;
     const activeElement = holder.querySelector<HTMLElement>(
-      activeView === "chapters" ? ".chapterCard.active" : ".transcriptCue.active",
+      currentView === "chapters" ? ".chapterCard.active" : ".transcriptCue.active",
     );
     const holderBounds = holder.getBoundingClientRect();
     const elementBounds = activeElement?.getBoundingClientRect();
@@ -233,11 +250,11 @@ function VideoChapters({
     followingRef.current = isVisible;
     if (isVisible) {
       // Keep the user's position instead of aligning this same row again.
-      lastActiveChapterRef.current = activeChapterIndex;
-      lastActiveCueRef.current = activeCueIndex;
+      lastActiveChapterRef.current = activeChapterIndexRef.current;
+      lastActiveCueRef.current = activeCueIndexRef.current;
     }
-    setFollowing(isVisible);
-  }, [activeView, activeChapterIndex, activeCueIndex]);
+    setFollowing(prev => prev === isVisible ? prev : isVisible);
+  }, []);
 
   useEffect(() => {
     const sheet = holderRef.current?.closest(".playerSheet");
@@ -259,7 +276,7 @@ function VideoChapters({
 
   useLayoutEffect(() => {
     if (!followingRef.current) updateFollowingFromScroll();
-  }, [updateFollowingFromScroll]);
+  }, [activeView, activeChapterIndex, activeCueIndex, updateFollowingFromScroll]);
 
   const chaptersArray = useMemo(() => {
     return chapters.map((chapter, index) => (

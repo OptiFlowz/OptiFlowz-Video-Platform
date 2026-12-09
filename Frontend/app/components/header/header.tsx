@@ -185,23 +185,33 @@ function Header({ onMenuToggle, menuExpanded = false }: HeaderProps){
     useEffect(() => {
         if (!accountMenuOpen) return;
 
+        let frame = 0;
         const updateAccountMenuPosition = () => {
+            frame = 0;
             const triggerBounds = accountMenuRef.current?.getBoundingClientRect();
             if (!triggerBounds) return;
 
-            setAccountMenuPosition({
-                top: triggerBounds.bottom + 10,
-                right: Math.max(16, window.innerWidth - triggerBounds.right),
-            });
+            const top = triggerBounds.bottom + 10;
+            const right = Math.max(16, window.innerWidth - triggerBounds.right);
+            setAccountMenuPosition((prev) =>
+                prev && Math.abs(prev.top - top) < 0.5 && Math.abs(prev.right - right) < 0.5
+                    ? prev
+                    : { top, right },
+            );
+        };
+        const scheduleUpdate = () => {
+            if (frame) return;
+            frame = requestAnimationFrame(updateAccountMenuPosition);
         };
 
         updateAccountMenuPosition();
-        window.addEventListener("resize", updateAccountMenuPosition);
-        window.addEventListener("scroll", updateAccountMenuPosition, true);
+        window.addEventListener("resize", scheduleUpdate);
+        window.addEventListener("scroll", scheduleUpdate, { capture: true, passive: true });
 
         return () => {
-            window.removeEventListener("resize", updateAccountMenuPosition);
-            window.removeEventListener("scroll", updateAccountMenuPosition, true);
+            if (frame) cancelAnimationFrame(frame);
+            window.removeEventListener("resize", scheduleUpdate);
+            window.removeEventListener("scroll", scheduleUpdate, true);
         };
     }, [accountMenuOpen]);
 

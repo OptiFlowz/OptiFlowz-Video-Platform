@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useAuthorization } from '~/authorization/authorization';
 import { P } from '~/authorization/permissions';
@@ -34,7 +34,7 @@ export async function findPlaylistVideos(scope: 'mine' | 'public', search: strin
   return scope === 'mine' ? fetchFn<VideoPage>(request) : fetchVectorVideos<VideoPage>(request);
 }
 
-export default function PlaylistVideoPicker({ included, busy, addingId, onAdd, ownerId }: {
+function PlaylistVideoPicker({ included, busy, addingId, onAdd, ownerId }: {
   ownerId?: string; included: string[]; busy: boolean; addingId: string | null; onAdd: (video: PlaylistVideoT) => void;
 }) {
   const { t } = useI18n();
@@ -52,20 +52,31 @@ export default function PlaylistVideoPicker({ included, busy, addingId, onAdd, o
     getNextPageParam: (lastPage, pages, page) => nextResultsPage(lastPage, pages, page, 10, result => result.videos),
     retry: false,
   });
-  const videos: Candidate[] = uniqueResults(query.data?.pages.flatMap(page => page.videos) ?? []).map(video => ({
-    created_at: '', duration_seconds: 0, percentage_watched: 0, progress_seconds: 0, view_count: 0, people: [],
-    ...video, uploader_name: video.uploader_name ?? (effectiveScope === 'mine' ? user?.full_name ?? '' : ''),
-  }));
+  const includedSet = useMemo(() => new Set(included), [included]);
+  const scopeOptions = useMemo(
+    () => [{ value: 'mine', label: t('navMyVideos') }, { value: 'public', label: t('playlistPublicVideos') }],
+    [t],
+  );
+  const videos: Candidate[] = useMemo(
+    () => uniqueResults(query.data?.pages.flatMap(page => page.videos) ?? []).map(video => ({
+      created_at: '', duration_seconds: 0, percentage_watched: 0, progress_seconds: 0, view_count: 0, people: [],
+      ...video, uploader_name: video.uploader_name ?? (effectiveScope === 'mine' ? user?.full_name ?? '' : ''),
+    })),
+    [query.data, effectiveScope, user?.full_name],
+  );
+  const handleLoadMore = useCallback(() => {
+    if (!query.isFetching) void query.fetchNextPage();
+  }, [query.isFetching, query.fetchNextPage]);
   return <>
     <div className={`formGroup ${styles.pickerSearch}`}>
       <input type="text" role="searchbox" className="playlistVideoSearchInput" value={filter} onChange={event => setFilter(event.target.value)} aria-label={t('filterVideos')} placeholder={t('filterVideos')} />
       {allowMine && <CustomSelect value={effectiveScope} onChange={value => setScope(value as 'mine' | 'public')} ariaLabel={t('playlistVideoSource')}
-        options={[{ value: 'mine', label: t('navMyVideos') }, { value: 'public', label: t('playlistPublicVideos') }]} />}
+        options={scopeOptions} />}
     </div>
     {query.isPending ? <div role="status" aria-label={t('videoLoadingData')}><Loader /><span className="sr-only">{t('videoLoadingData')}</span></div> : query.isError && !query.data ?
       <div role="alert"><p className="formHint">{t('searchLoadFailed')}</p><button type="button" className="saveCaptionsBtn" onClick={() => void query.refetch()}>{t('usersRetry')}</button></div> :
       <div className={styles.pickerResults}>{videos.map(video => {
-        const added = included.includes(video.id);
+        const added = includedSet.has(video.id);
         const locked = isRoleLocked(video);
         return <div className={`playlistVideoSearchRow ${styles.pickerRow}`} key={video.id}>
           <span className="playlistVideoSearchThumb" data-locked-banner={locked || undefined}>
@@ -80,6 +91,8 @@ export default function PlaylistVideoPicker({ included, busy, addingId, onAdd, o
       })}{!videos.length && <p className="formHint">{t('playlistSearchEmpty')}</p>}</div>}
     {query.isRefetchError && query.data && <div role="alert"><p className="formHint">{t('searchLoadFailed')}</p><button type="button" className="saveCaptionsBtn" onClick={() => void query.refetch()}>{t('usersRetry')}</button></div>}
     {query.data && <InfiniteScroll hasMore={!!query.hasNextPage} fetching={query.isFetching} error={query.isFetchNextPageError}
-      onLoadMore={() => { if (!query.isFetching) void query.fetchNextPage(); }} loadingLabel={t('videoLoadingData')} />}
+      onLoadMore={handleLoadMore} loadingLabel={t('videoLoadingData')} />}
   </>;
 }
+
+export default memo(PlaylistVideoPicker);

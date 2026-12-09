@@ -6,14 +6,14 @@ import VideoInfo from "./playerCollection/videoInfo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchFn } from "~/API";
 import { fetchVectorVideos } from "~/videoDiscovery";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SimilarT, VideoT } from "~/types";
 import InPlaylist from "./inPlaylist";
 import PlayingPlaylist from "./playerCollection/playingPlaylist";
 import { getToken, QUIZ_RETURN_PATH_STORAGE_KEY } from "~/functions";
 import VideoChapters, { type PanelView } from "./playerCollection/videoChapters";
 import { OPEN_NOTES_EVENT, type OpenNotesDetail } from "./notes/videoNotes";
-import CommentsSection from "./commentsSection";
+import CommentsLoading from "./commentCollection/commentsLoading";
 import { useI18n } from "~/i18n";
 import { useTheaterTransition } from "./useTheaterTransition";
 import { useVideoPlayback } from "~/components/playback/useVideoPlayback";
@@ -21,6 +21,7 @@ import { promptLoginRequired } from "~/components/authPrompt/promptLoginRequired
 import { isGuestAuthError, leaveGatedRouteForLoginPrompt } from "~/components/authPrompt/guestLoginGate";
 
 const VIDEO_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CommentsSection = lazy(() => import("./commentsSection"));
 
 function parseVideoSearch(search: string) {
     const params = new URLSearchParams(search);
@@ -72,7 +73,7 @@ function PlayPage(){
         });
     };
 
-    const handleClose = () => {
+    const handleClose = useCallback(() => {
         if (!playlistId) {
             return;
         }
@@ -88,17 +89,17 @@ function PlayPage(){
         },
         { replace: true, preventScrollReset: true }
         );
-    };
+    }, [playlistId, location.pathname, location.search, navigate]);
 
-    const handleCloseChapters = () => {
+    const handleCloseChapters = useCallback(() => {
         setShowChapters(false);
-    };
+    }, []);
 
-    const handleCloseComments = () => {
+    const handleCloseComments = useCallback(() => {
         setShowComments(false);
-    };
+    }, []);
 
-    const handleBackToQuiz = () => {
+    const handleBackToQuiz = useCallback(() => {
         if (typeof window !== "undefined") {
             let quizReturnPath: string | null = null;
 
@@ -115,25 +116,25 @@ function PlayPage(){
         }
 
         navigate(-1);
-    };
+    }, [navigate]);
 
-    function openChapters() {
+    const openChapters = useCallback(() => {
         setNotesRequest(undefined);
         setChapterPanelView("chapters");
         setShowChapters(true);
         setShowComments(false);
         handleClose();
-    }
+    }, [handleClose]);
 
-    function openTranscript() {
+    const openTranscript = useCallback(() => {
         setNotesRequest(undefined);
         setChapterPanelView("transcript");
         setShowChapters(true);
         setShowComments(false);
         handleClose();
-    }
+    }, [handleClose]);
 
-    function openNotes(request?: OpenNotesDetail) {
+    const openNotes = useCallback((request?: OpenNotesDetail) => {
         if (!getToken()) {
             promptLoginRequired();
             return;
@@ -143,13 +144,15 @@ function PlayPage(){
         setShowChapters(true);
         setShowComments(false);
         handleClose();
-    }
+    }, [handleClose]);
 
-    function openComments() {
+    const handleOpenNotesButton = useCallback(() => openNotes(), [openNotes]);
+
+    const openComments = useCallback(() => {
         setShowComments(true);
         setShowChapters(false);
         handleClose();
-    }
+    }, [handleClose]);
 
     const token = getToken() ?? "";
 
@@ -163,8 +166,7 @@ function PlayPage(){
     useEffect(() => {
         if (!validVideoId) return;
         // Overlap player and theme chunks with GET /api/videos/:id without mounting on unavailable videos.
-        void import("./playerCollection/muxPlayer").catch(() => {});
-        void import("./playerCollection/loadMediaTheme").then(mod => mod.loadMediaTheme()).catch(() => {});
+        void import("./playerCollection/muxPlayer").then(mod => mod.loadMediaTheme?.()).catch(() => {});
     }, [validVideoId]);
 
     const { data, isFetchedAfterMount, isLoading, isError, error, refetch } = useQuery<VideoT | null>({
@@ -261,7 +263,7 @@ function PlayPage(){
         const handler = () => openChapters();
         window.addEventListener("open-chapter-menu", handler);
         return () => window.removeEventListener("open-chapter-menu", handler);
-    }, [playlistId, location.pathname, location.search, navigate]);
+    }, [openChapters]);
 
     useEffect(() => {
         const handler = (event: Event) => {
@@ -270,7 +272,7 @@ function PlayPage(){
         };
         window.addEventListener(OPEN_NOTES_EVENT, handler);
         return () => window.removeEventListener(OPEN_NOTES_EVENT, handler);
-    }, [videoId, playlistId, location.pathname, location.search, navigate]);
+    }, [videoId, openNotes]);
 
     useLayoutEffect(() => {
         if (playlistId) {
@@ -312,11 +314,14 @@ function PlayPage(){
     const hasSimilarVideos = (resolvedSimilarData?.videos?.length ?? 0) > 0;
     const hasRelevantPanelsOpen = showChapters || showComments || !!playlistId;
     const isCompactRelevant = !isLoadingSimilar && !hasSimilarVideos && !hasRelevantPanelsOpen;
-    const backToQuizButton = isFromQuiz ? (
-        <button type="button" className="backToQuizButton" onClick={handleBackToQuiz}>
-            {t("quizBackToQuiz")}
-        </button>
-    ) : null;
+    const backToQuizButton = useMemo(
+        () => isFromQuiz ? (
+            <button type="button" className="backToQuizButton" onClick={handleBackToQuiz}>
+                {t("quizBackToQuiz")}
+            </button>
+        ) : null,
+        [isFromQuiz, handleBackToQuiz, t],
+    );
 
     if (videoNotFound) {
         return <main className="videos"><div className="platformUsersState" role="status">
@@ -351,20 +356,20 @@ function PlayPage(){
                     isLoading={isVideoLoading}
                     onOpenChapter={openChapters}
                     onOpenTranscript={openTranscript}
-                    onOpenNotes={() => openNotes()}
+                    onOpenNotes={handleOpenNotesButton}
                     onOpenComments={ isMobileCommentsDrawer ? openComments : undefined }
                     topAction={backToQuizButton}
                 />
 
                 {videoData?.playlists && <InPlaylist props={videoData?.playlists} />}
 
-                {videoId && !isMobileCommentsDrawer && <CommentsSection videoId={videoId} />}
+                {videoId && !isMobileCommentsDrawer && <Suspense fallback={<CommentsLoading />}><CommentsSection videoId={videoId} /></Suspense>}
             </div>
 
             <div className={`relevant flex flex-col gap-7 ${isCompactRelevant ? "relevant--compact" : ""}`}>
-                {showChapters && videoData ? <div ref={chaptersRef}><VideoChapters key={`${videoId}-${chapterPanelView}`} props={videoData} initialView={chapterPanelView} notesRequest={notesRequest} onClose={() => handleCloseChapters()} /></div> : ""}
-                {showComments && videoId ? <CommentsSection videoId={videoId} variant="drawer" onClose={() => handleCloseComments()} /> : ""}
-                {playlistId ? <div ref={playlistRef}><PlayingPlaylist key={playlistId} playlistId={playlistId} videoId={videoId || ""} onClose={() => handleClose()} /></div> : ""}
+                {showChapters && videoData ? <div ref={chaptersRef}><VideoChapters key={videoId} props={videoData} initialView={chapterPanelView} notesRequest={notesRequest} onClose={handleCloseChapters} /></div> : ""}
+                {showComments && videoId ? <Suspense fallback={<CommentsLoading />}><CommentsSection videoId={videoId} variant="drawer" onClose={handleCloseComments} /></Suspense> : ""}
+                {playlistId ? <div ref={playlistRef}><PlayingPlaylist key={playlistId} playlistId={playlistId} videoId={videoId || ""} onClose={handleClose} /></div> : ""}
                 <Similar props={resolvedSimilarData} isLoading={isLoadingSimilar} />
             </div>
         </main>

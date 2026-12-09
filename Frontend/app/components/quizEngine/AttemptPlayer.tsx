@@ -12,25 +12,52 @@ import { AnswerSaveQueue, type SaveStatus } from './AnswerSaveQueue';
 import { LoadState, Select, styles } from './shared';
 import { attemptRequest, isCompleteAnswer, resumeQuestionIndex, type AttemptSettings, type Answer, type AttemptQuestion, type AttemptQuestions, type AttemptResult, type SavedAnswer } from './attemptApi';
 
+function AttemptCountdown({ expiresAt, onExpire }: { expiresAt: string; onExpire: () => void }) {
+  const { t } = useI18n();
+  const onExpireRef = useRef(onExpire);
+  onExpireRef.current = onExpire;
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000)));
+
+  useEffect(() => {
+    const compute = () => Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000));
+    const initial = compute();
+    setRemaining(initial);
+    if (initial === 0) {
+      onExpireRef.current();
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const next = compute();
+      setRemaining(prev => prev === next ? prev : next);
+      if (next === 0) {
+        window.clearInterval(timer);
+        onExpireRef.current();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
+
+  return <span role="timer">{t('quizTimeLeft')} <strong className={styles.attemptTimeValue}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</strong></span>;
+}
+
 export default function AttemptPlayer({ attemptId, onClose, onFinished, completedAttempt, settings, headerActions }: { headerActions?: HTMLElement | null; settings?: AttemptSettings; attemptId: string; onClose: () => void; onFinished: () => void; completedAttempt?: AttemptResult }) {
   const { t } = useI18n(), client = useQueryClient(), { confirm, dialogProps } = useConfirm();
   const [index, setIndex] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [submittedResult, setResult] = useState<AttemptResult | null>(null), [now, setNow] = useState(Date.now);
+  const [submittedResult, setResult] = useState<AttemptResult | null>(null), [timedOut, setTimedOut] = useState(false);
   const knownResult = submittedResult ?? completedAttempt ?? null;
   const knownSettings = knownResult?.settings ?? settings;
   const lock = useRef(false), submissionVersion = useRef(0);
   const [confirming, setConfirming] = useState(false);
   const queryKey = [...engineKey, getToken(), knownResult ? 'attempt-review' : 'attempt', attemptId];
   const query = useQuery({ queryKey, queryFn: ({ signal }) => attemptRequest<AttemptQuestions>(attemptId, '/questions', 'GET', undefined, signal), retry: false, refetchOnWindowFocus: false, enabled: !knownResult || knownSettings?.allow_attempt_review === true });
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const data = query.data;
   const result = knownResult ?? data?.result ?? null;
   const attemptSettings = data?.settings ?? knownSettings;
   const reviewing = !!result || data?.status === 'submitted' || data?.status === 'timed_out';
   const canReview = attemptSettings?.allow_attempt_review === true;
   const questions = reviewing && !canReview ? [] : data?.questions ?? [], question = questions[index];
-  const remaining = data?.expires_at ? Math.max(0, Math.ceil((Date.parse(data.expires_at) - now) / 1000)) : null;
-  const expired = !!data?.is_expired || remaining === 0 || data?.status === 'timed_out';
+  useEffect(() => { setTimedOut(false); }, [attemptId, data?.expires_at]);
+  const expired = !!data?.is_expired || timedOut || (!!data?.expires_at && Date.parse(data.expires_at) <= Date.now()) || data?.status === 'timed_out';
   const initializedAttempt = useRef<string | null>(null);
   useEffect(() => {
     if (!query.isFetchedAfterMount || !data || initializedAttempt.current === attemptId) return;
@@ -107,7 +134,7 @@ export default function AttemptPlayer({ attemptId, onClose, onFinished, complete
     <AttemptStatusBar reviewing={reviewing}>
       {reviewing && <h2>{t('quizReviewAttempt')}</h2>}
       <span>{t('quizAnsweredCount', { answered, total: questions.length })}</span>
-      {!reviewing && remaining !== null && <span role="timer">{t('quizTimeLeft')} <strong className={styles.attemptTimeValue}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</strong></span>}
+      {!reviewing && data?.expires_at && <AttemptCountdown expiresAt={data.expires_at} onExpire={() => setTimedOut(true)} />}
     </AttemptStatusBar>
     <LoadState query={query} />
     {expired && !result && <p className={styles.note} role="status">{t('qeTimedOut')}</p>}

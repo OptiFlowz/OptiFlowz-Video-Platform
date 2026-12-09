@@ -20,7 +20,8 @@ import type { MediaTimeRange } from "media-chrome";
 import { env } from "~/env";
 import type { ChapterT } from "~/types";
 import { getToken } from "~/functions";
-import { loadMediaTheme, styleMuxPlayerCaptions } from "./loadMediaTheme";
+import { cleanupMuxPlayerCaptions, loadMediaTheme, styleMuxPlayerCaptions } from "./loadMediaTheme";
+export { loadMediaTheme };
 import {
   publishPlayerTranscript,
   TRANSCRIPT_REQUEST_EVENT,
@@ -167,12 +168,15 @@ export default function VideoPlayer({
   useEffect(() => {
     if (!isThemeReady) return;
 
+    let mountedPlayer: MuxPlayerElement | null = null;
     const frame = requestAnimationFrame(() => {
-      styleMuxPlayerCaptions(playerRef.current);
+      mountedPlayer = playerRef.current;
+      styleMuxPlayerCaptions(mountedPlayer);
     });
 
     return () => {
       cancelAnimationFrame(frame);
+      cleanupMuxPlayerCaptions(playerRef.current ?? mountedPlayer);
     };
   }, [isThemeReady, playbackId]);
 
@@ -375,7 +379,12 @@ export default function VideoPlayer({
     const pollingTimer = window.setInterval(() => {
       pollingAttempts += 1;
       syncTracks();
-      if (pollingAttempts >= 20) window.clearInterval(pollingTimer);
+      const hasLoadedCues = Array.from(video.textTracks).some(
+        (track) =>
+          (track.kind === "captions" || track.kind === "subtitles") &&
+          (track.cues?.length ?? 0) > 0,
+      );
+      if (hasLoadedCues || pollingAttempts >= 20) window.clearInterval(pollingTimer);
     }, 500);
 
     return () => {
@@ -441,14 +450,15 @@ export default function VideoPlayer({
       e.preventDefault();
     }
 
+    const player = playerRef.current;
     window.addEventListener("player:seek", handler as any);
-    playerRef.current?.addEventListener("contextmenu", disableContextMenu);
-    
+    player?.addEventListener("contextmenu", disableContextMenu);
+
     return () => {
       window.removeEventListener("player:seek", handler as any);
-      playerRef.current?.removeEventListener("contextmenu", disableContextMenu);
+      player?.removeEventListener("contextmenu", disableContextMenu);
     }
-  }, [videoId]);
+  }, [videoId, isThemeReady, playbackSource]);
 
   const sortedChapters = useMemo(() => {
     return (chapters ?? [])
@@ -738,9 +748,9 @@ export default function VideoPlayer({
   // Pošalji progress pri unmount (ako ima novog)
   useEffect(() => {
     return () => {
-      const player = playerRef.current;
-      if (player && player.currentTime > lastSentProgressRef.current + 1) {
-        void sendProgress(player.currentTime);
+      const currentTime = playerRef.current?.currentTime ?? lastKnownTimeRef.current;
+      if (Number.isFinite(currentTime) && currentTime > lastSentProgressRef.current + 1) {
+        void sendProgress(currentTime);
       }
     };
   }, [sendProgress]);
@@ -749,6 +759,30 @@ export default function VideoPlayer({
   const hasPlaybackSource = playbackSource?.video_id === videoId &&
     !playbackSource.stream_type?.startsWith('live') &&
     (!!playback.data || playback.isFetching);
+
+  const chaptersLabel = t("chapters");
+  const muxThemeProps = useMemo(
+    () => ({
+      videotitlee: videoTitle,
+      chapterLenght: chapters?.length || 0,
+      compact: compactControls,
+      theateravailable: watchPageActive,
+      chapterimages: chapterImages,
+      chapterposter: poster || DefaultThumbnail,
+      chapterslabel: chaptersLabel,
+      closelabel: closeLabel,
+    }),
+    [videoTitle, chapters?.length, compactControls, watchPageActive, chapterImages, poster, chaptersLabel, closeLabel],
+  );
+  const muxPlayerStyle = useMemo(
+    () => ({
+      border: "none",
+      opacity: isPlayerReady ? 1 : 0,
+      transition: "opacity 0.2s ease",
+      ...style,
+    }),
+    [isPlayerReady, style],
+  );
 
   if (!playback.data && playback.isError && !playback.isFetching) {
     return <PlaybackFeedback error retry={() => void playback.refetch()} />;
@@ -774,16 +808,7 @@ export default function VideoPlayer({
           preferPlayback="mse"
           poster={poster}
           theme="optiflowz-theme"
-          themeProps={{
-            videotitlee: videoTitle,
-            chapterLenght: chapters?.length || 0,
-            compact: compactControls,
-            theateravailable: watchPageActive,
-            chapterimages: chapterImages,
-            chapterposter: poster || DefaultThumbnail,
-            chapterslabel: t("chapters"),
-            closelabel: closeLabel,
-          }}
+          themeProps={muxThemeProps}
           onLoadedMetadata={() => {
             styleMuxPlayerCaptions(playerRef.current);
             const recoveryTime = pendingRecoveryTimeRef.current;
@@ -833,12 +858,7 @@ export default function VideoPlayer({
           onPlay={handlePlay}
           onEnded={handleEnded}
           onPause={handlePause}
-          style={{
-            border: "none",
-            opacity: isPlayerReady ? 1 : 0,
-            transition: "opacity 0.2s ease",
-            ...style,
-          }}
+          style={muxPlayerStyle}
         />
       )}
       {metadataLoaded && <NoteMarkers player={playerRef.current} videoId={videoId} compact={compactControls} />}

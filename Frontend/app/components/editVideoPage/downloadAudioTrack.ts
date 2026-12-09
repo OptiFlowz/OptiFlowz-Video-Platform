@@ -125,22 +125,22 @@ function retryDelayFromResponse(response: Response, attempt: number): number {
   return RETRY_DELAYS_MS[attempt] ?? RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
 }
 
+class NonRetryableHttpError extends Error {
+  readonly status: number;
+  constructor(status: number, url: string) {
+    super(`HTTP ${status} fetching ${url}`);
+    this.name = "NonRetryableHttpError";
+    this.status = status;
+  }
+}
+
 async function fetchWithRetry(url: string, signal: AbortSignal): Promise<Response> {
   let attempt = 0;
   while (true) {
     signal.throwIfAborted();
+    let response: Response;
     try {
-      const response = await fetch(url, { credentials: "omit", signal });
-      if (response.ok) return response;
-      const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
-      if (retryable && attempt < RETRY_DELAYS_MS.length) {
-        const delay = retryDelayFromResponse(response, attempt);
-        void response.body?.cancel().catch(() => {});
-        attempt++;
-        await sleep(delay, signal);
-        continue;
-      }
-      throw new Error(`HTTP ${response.status} fetching ${url}`);
+      response = await fetch(url, { credentials: "omit", signal });
     } catch (err) {
       if (signal.aborted) throw signal.reason;
       if (attempt < RETRY_DELAYS_MS.length) {
@@ -149,6 +149,16 @@ async function fetchWithRetry(url: string, signal: AbortSignal): Promise<Respons
       }
       throw err;
     }
+    if (response.ok) return response;
+    const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+    if (retryable && attempt < RETRY_DELAYS_MS.length) {
+      const delay = retryDelayFromResponse(response, attempt);
+      void response.body?.cancel().catch(() => {});
+      attempt++;
+      await sleep(delay, signal);
+      continue;
+    }
+    throw new NonRetryableHttpError(response.status, url);
   }
 }
 
@@ -160,6 +170,7 @@ async function fetchBytesWithRetry(url: string, signal: AbortSignal): Promise<Ui
       return new Uint8Array(await response.arrayBuffer());
     } catch (err) {
       if (signal.aborted) throw signal.reason;
+      if (err instanceof NonRetryableHttpError) throw err;
       if (attempt < RETRY_DELAYS_MS.length) {
         await sleep(RETRY_DELAYS_MS[attempt++], signal);
         continue;

@@ -34,19 +34,39 @@ test('a downward select stays below its trigger and focuses options without scro
   })));
   const popup = document.getElementById('popup'), select = document.querySelector('.customSelect');
   popup.getBoundingClientRect = () => ({ top: 0, left: 0 });
-  Object.defineProperty(popup, 'clientHeight', { value: 560 });
   popup.scrollTop = 90;
   select.getBoundingClientRect = () => ({ top: 400, bottom: 440, left: 20, right: 240 });
-  const scroller = document.querySelector('[role="listbox"]');
-  Object.defineProperty(scroller, 'clientHeight', { value: 80 });
-  const options = [...document.querySelectorAll('[role="option"]')];
+  assert.equal(document.querySelector('.customSelectMenu'), null, 'closed select does not mount menu DOM');
   const focusCalls = [];
-  options.forEach((option, index) => {
-    Object.defineProperties(option, { offsetTop: { value: index * 40 }, offsetHeight: { value: 40 } });
-    const focus = option.focus.bind(option);
-    option.focus = settings => { focusCalls.push(settings); focus(settings); };
+  const nativeFocus = dom.window.HTMLElement.prototype.focus;
+  dom.window.HTMLElement.prototype.focus = function(settings) {
+    if (this.getAttribute('role') === 'option') focusCalls.push(settings);
+    return nativeFocus.call(this, settings);
+  };
+  const nativeClientHeight = Object.getOwnPropertyDescriptor(dom.window.HTMLElement.prototype, 'clientHeight');
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get() {
+      if (this.id === 'popup') return 560;
+      if (this.getAttribute('role') === 'listbox') return 80;
+      return nativeClientHeight?.get ? nativeClientHeight.get.call(this) : 0;
+    },
+  });
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'offsetTop', {
+    configurable: true,
+    get() {
+      return this.dataset?.optionIndex != null ? Number(this.dataset.optionIndex) * 40 : 0;
+    },
+  });
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() {
+      return this.dataset?.optionIndex != null ? 40 : 0;
+    },
   });
   await act(async () => document.querySelector('.customSelectTrigger').click());
+  const scroller = document.querySelector('[role="listbox"]');
+  const options = [...document.querySelectorAll('[role="option"]')];
   assert.equal(document.querySelector('.customSelectMenu').classList.contains('opensUpward'), false);
   assert.equal(scroller.style.maxHeight, '108px');
   assert.equal(document.activeElement, options[2]);
@@ -67,6 +87,7 @@ test('a downward select stays below its trigger and focuses options without scro
   await press('Enter');
   assert.deepEqual(selected, ['multiple']);
   assert.equal(document.querySelector('.customSelectTrigger').getAttribute('aria-expanded'), 'false');
+  assert.equal(document.querySelector('.customSelectMenu'), null, 'closing unmounts menu DOM');
 
   await act(async () => root.render(React.createElement(Select, {
     ariaLabel: 'Captions', value: 'ja', onChange: () => {},
@@ -75,10 +96,12 @@ test('a downward select stays below its trigger and focuses options without scro
       { value: 'ja', label: 'Japanese', completionLabel: null },
     ],
   })));
+  await act(async () => document.querySelector('.customSelectTrigger').click());
   const [ready, draft] = document.querySelectorAll('[role="option"]');
   assert.ok(ready.querySelector(':scope > :last-child[aria-label="Complete"] svg'));
   assert.equal(draft.getAttribute('aria-selected'), 'true');
   assert.equal(draft.querySelector('svg'), null);
+  await act(async () => document.querySelector('.customSelectTrigger').click());
 
   const categoryProps = {
     ariaLabel: 'Question category', value: '',
@@ -92,10 +115,10 @@ test('a downward select stays below its trigger and focuses options without scro
   };
   await act(async () => root.render(React.createElement(Select, categoryProps)));
   assert.equal(document.querySelector('.customSelectValue').textContent, 'Select', 'the empty field retains its prompt');
+  await act(async () => document.querySelector('.customSelectTrigger').click());
   const categoryOptions = [...document.querySelectorAll('[role="option"]')];
   assert.deepEqual(categoryOptions.map(option => option.textContent), ['Already used category', 'First category', 'Second category']);
   assert.equal(categoryOptions[0].disabled, true, 'unavailable categories remain visible and disabled');
-  await act(async () => document.querySelector('.customSelectTrigger').click());
   assert.equal(document.activeElement, categoryOptions[1], 'opening skips the hidden placeholder and disabled category');
   await act(async () => categoryOptions[1].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
   assert.equal(document.activeElement, categoryOptions[2], 'keyboard navigation wraps among visible enabled options');

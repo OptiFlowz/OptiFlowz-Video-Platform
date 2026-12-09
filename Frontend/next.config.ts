@@ -15,6 +15,15 @@ const nextConfig: NextConfig = {
     disableStaticImages: true,
     formats: ["image/avif", "image/webp"],
   },
+  experimental: {
+    optimizePackageImports: [
+      "recharts",
+      "@dnd-kit/core",
+      "@dnd-kit/sortable",
+      "@tanstack/react-query",
+      "entities",
+    ],
+  },
   webpack(config) {
     config.module.rules.push({
       test: /\.(png|jpe?g|gif|webp|svg)$/i,

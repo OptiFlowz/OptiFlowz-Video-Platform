@@ -1,7 +1,7 @@
 import LatestPosts from "../posts/LatestPosts";
 import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { fetchVideo, ItemSliderT, fetchFeaturedPlaylist } from "~/types";
 import { Link } from "react-router";
 import { ArrowSVG } from "~/constants";
@@ -9,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchFn } from "~/API";
 import { fetchRecommendedVideos, type RecommendationResult } from "~/videoDiscovery";
 import Item from "./item";
-import { CurrentNavContext } from "~/context";
 import PlaylistItem from "./playlistItem";
 import CollectionItem from "./collectionItem";
 import { getCollections } from "../collections/api";
@@ -39,7 +38,6 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
     const [hasOverflow, setHasOverflow] = useState(false);
     const [showLeftFade, setShowLeftFade] = useState(false);
     const [showRightFade, setShowRightFade] = useState(false);
-    const {setCurrentNav} = useContext(CurrentNavContext);
     const requiresAuth = props.type === 0 || props.type === 1 || props.type === 3 || props.type === 4 || props.type === 6;
 
     let route = null;
@@ -180,8 +178,8 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
             <Item key={item.id} props={item} />
         ))
         : data && ("playlists" in data)
-        ? data.playlists.map((pl, index) => (
-            <PlaylistItem key={`playlist-${index}`} props={pl} featured={true}/>
+        ? data.playlists.map((pl) => (
+            <PlaylistItem key={pl.id} props={pl} featured={true}/>
         ))
     : null;
 
@@ -193,7 +191,7 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
                 <span className="flex items-center gap-5">
                     <h2 className="subTitle p-0!">{collectionItems.length ? t("featured") : sliderTitle.current}</h2>
 
-                    {props.type != 1 && !collectionItems.length && itemsArray && (props.type === 2 ? itemsArray.length > 0 : itemsArray.length >= 5) && <Link className="button flex items-center gap-2 z-1" to={`/videos/${props.type}`} onClick={() => setCurrentNav(-1)}>
+                    {props.type != 1 && !collectionItems.length && itemsArray && (props.type === 2 ? itemsArray.length > 0 : itemsArray.length >= 5) && <Link className="button flex items-center gap-2 z-1" to={`/videos/${props.type}`}>
                         <p className="font-semibold">{t("viewAll")}</p>
                         {ArrowSVG}
                     </Link>}

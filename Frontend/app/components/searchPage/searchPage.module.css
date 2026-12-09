@@ -30,8 +30,9 @@
 .searchForm > svg { color: var(--text2); flex-shrink: 0; }
 .searchForm input { flex: 1; min-width: 0; padding: 0.6rem 0; background: none; border: none; outline: none; color: var(--text1); font: inherit; font-size: 1rem; }
 .searchForm input::placeholder { color: var(--text2); }
-.searchForm button { display: inline-flex; align-items: center; justify-content: center; gap: 1rem; flex-shrink: 0; padding: 0.85rem 1.6rem; border: 1px solid var(--accentBlue2); border-radius: var(--bR); background: var(--accentBlue); color: var(--text1); font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: background-color 160ms ease; }
+.searchForm button { display: inline-flex; align-items: center; justify-content: center; gap: 1rem; flex-shrink: 0; padding: 0.85rem 1.6rem; border: 1px solid var(--accentBlue2); border-radius: var(--bR); background: var(--accentBlue); color: var(--text1); font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease); }
 .searchForm button:hover:not(:disabled) { background: var(--accentBlue2); }
+.searchForm button:active:not(:disabled) { transform: scale(0.97); }
 .searchForm button:disabled { opacity: 0.45; cursor: not-allowed; }
 .layout { display: flex; flex-direction: column; gap: 24px; min-width: 0; margin-top: 14px; }
 .filters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; width: 100%; min-width: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border1); }
@@ -43,11 +44,13 @@
 .sort > span { white-space: nowrap; }
 .sort .sortSelect { min-width: 142px; padding: 0.6rem 0.75rem; font-size: 0.8rem; background: var(--background2); color: var(--text1); border: 0; border-radius: 10px; }
 .resultList { display: grid; gap: 0.9rem; margin-bottom: 1.5rem; }
-.card { display: flex; align-items: center; gap: 1.25rem; min-width: 0; padding: 0.85rem; background: var(--background2); border: none; border-radius: 1.3rem; transition: color 160ms ease; }
+.card { display: flex; align-items: center; gap: 1.25rem; min-width: 0; padding: 0.85rem; background: var(--background2); border: 1px solid transparent; border-radius: 1.3rem; transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), border-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease); }
+.card:hover { border-color: color-mix(in srgb, var(--accentBlue2) 32%, transparent); }
 .card:hover .cardBody h3 { color: var(--accentBlue3); }
 .thumbnail { position: relative; width: 230px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 0.85rem; flex-shrink: 0; background: var(--background2); }
-.thumbnail img { width: 100%; height: 100%; object-fit: cover; }
-.thumbnail .previewImage { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 160ms ease; }
+.thumbnail img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--motion-slow, 320ms) var(--ease-out-smooth, ease); }
+.card:hover .thumbnail img { transform: scale(1.035); }
+.thumbnail .previewImage { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 160ms ease, transform var(--motion-slow, 320ms) var(--ease-out-smooth, ease); }
 .thumbnail .previewImageVisible { opacity: 1; }
 .thumbnailFallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text2); background: var(--background2); }
 .thumbnailFallback svg { width: 40px; height: 40px; }
@@ -55,18 +58,18 @@
 .mediaBadge svg { width: 14px; height: 14px; }
 .progress { position: absolute; inset: auto 0 0; height: 3px; background: var(--background2); }
 .progress > span { display: block; height: 100%; background: var(--accentBlue2); }
-.playOverlay { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: none; background: var(--background2); color: var(--text1); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 160ms ease; }
-.card:hover .playOverlay { opacity: 1; }
+.playOverlay { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: none; background: var(--background2); color: var(--text1); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.86); opacity: 0; transition: opacity var(--motion-fast, 165ms) var(--ease-out-snappy, ease), transform var(--motion-base, 230ms) var(--ease-out-snappy, ease); }
+.card:hover .playOverlay { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .cardBody { flex: 1; min-width: 0; padding: 0.25rem 0; }
 .kind { color: var(--accentBlue3); font-size: 0.75rem; text-transform: none; font-weight: 500; }
-.cardBody h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1.18rem; font-weight: 600; line-height: 1.4; margin-top: 0.35rem; overflow-wrap: anywhere; }
+.cardBody h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1.18rem; font-weight: 600; line-height: 1.4; margin-top: 0.35rem; overflow-wrap: anywhere; transition: color var(--motion-fast, 165ms) var(--ease-out-smooth, ease); }
 .author { color: var(--text3); font-size: 0.8rem; line-height: 1.5; margin-top: 0.35rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .description { color: var(--text2); font-size: 0.8rem; line-height: 1.6; margin-top: 0.4rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.65rem; margin-top: 0.7rem; color: var(--text2); font-size: 0.7rem; }
 .metadata > span + span::before { content: "·"; margin-inline-end: 0.65rem; }
-.cardAction { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; margin-inline-end: 0.3rem; border-radius: 50%; background: var(--background2); color: var(--text2); }
+.cardAction { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; margin-inline-end: 0.3rem; border-radius: 50%; background: var(--background2); color: var(--text2); transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-fast, 165ms) var(--ease-out-smooth, ease); }
 .cardAction > span { display: none; }
-.card:hover .cardAction { color: var(--accentBlue3); background: var(--background2); }
+.card:hover .cardAction { color: var(--accentBlue3); background: var(--background3); transform: translateX(2px); }
 .personCard { padding: 1.25rem; }
 .portrait { width: 96px; height: 96px; aspect-ratio: 1; border-radius: 50%; margin-inline: 0.2rem 0.5rem; }
 .empty { display: flex; align-items: center; flex-direction: column; justify-content: center; text-align: center; min-height: 300px; padding: 2rem; gap: 1rem; border: none; border-radius: 1.3rem; background: var(--background2); margin-bottom: 1.5rem; }
@@ -120,7 +123,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
-  .card, .categories button, .searchForm, .searchForm button, .playOverlay { transition: none; }
+  .card, .categories button, .searchForm, .searchForm button, .playOverlay, .thumbnail img, .cardAction, .cardBody h3 { transition: none; }
+  .card:hover .thumbnail img, .card:hover .cardAction { transform: none; }
 }
 
 /* Shared constants keep their geometry; colors follow the surrounding theme. */

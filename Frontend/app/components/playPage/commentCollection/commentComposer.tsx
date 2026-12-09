@@ -1,5 +1,5 @@
 import { scrollWithinPlayerSheet } from "../playerCollection/sheetScroll";
-import { useRef, type RefObject } from "react";
+import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import { CommentSendSVG } from "~/constants";
 import type { VideoCommentT } from "~/types";
 import { useI18n } from "~/i18n";
@@ -8,12 +8,12 @@ type CommentComposerProps = {
   maxLength?: number;
   userProfileImage: string;
   replyingTo: VideoCommentT | null;
-  value: string;
+  resetNonce: number;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
   onCancelReply: () => void;
   onAutoResize: () => void;
-  onSubmit: () => void;
+  onSubmit: (content?: string) => void;
   isSubmitting: boolean;
   isSubmitError: boolean;
   scrollBackTo?: HTMLButtonElement | null;
@@ -23,7 +23,7 @@ function CommentComposer({
   maxLength,
   userProfileImage,
   replyingTo,
-  value,
+  resetNonce,
   textareaRef,
   onChange,
   onCancelReply,
@@ -34,18 +34,39 @@ function CommentComposer({
   scrollBackTo
 }: CommentComposerProps) {
   const { t } = useI18n();
+  const [value, setValue] = useState("");
 
-  const timeoutRef = useRef<NodeJS.Timeout>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const lastResetNonceRef = useRef(resetNonce);
+
+  useEffect(() => {
+    if (lastResetNonceRef.current === resetNonce) return;
+    lastResetNonceRef.current = resetNonce;
+    setValue("");
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "32px";
+    }
+  }, [resetNonce, textareaRef]);
+
+  useEffect(() => {
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   const handleReplyClick = () => {
       if(scrollBackTo){
         if (!scrollWithinPlayerSheet(scrollBackTo)) scrollBackTo.scrollIntoView({ behavior: "smooth", block: "center" });
         const commentParent = (scrollBackTo.parentElement?.parentElement?.parentElement as HTMLDivElement);
 
+        observerRef.current?.disconnect();
         const observer = new IntersectionObserver((entries) => {
           if (entries[0].isIntersecting && commentParent) {
             commentParent.classList.add("focusedComment");
-            
+
             if(timeoutRef.current) {
               clearTimeout(timeoutRef.current);
             }
@@ -55,11 +76,19 @@ function CommentComposer({
 
             observer.unobserve(scrollBackTo);
             observer.disconnect();
+            if (observerRef.current === observer) observerRef.current = null;
           }
         }, { threshold: 0.5 });
+        observerRef.current = observer;
         observer.observe(scrollBackTo);
       }
-  }
+  };
+
+  const handleSubmit = () => {
+    const content = value.trim();
+    if (!content || isSubmitting) return;
+    onSubmit(content);
+  };
 
   return (
     <div className="comment-input bg-(--background2) rounded-xl px-3 py-3 flex w-full gap-3 items-start">
@@ -96,7 +125,10 @@ function CommentComposer({
               rows={1}
               maxLength={maxLength}
               value={value}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={(e) => {
+                setValue(e.target.value);
+                onChange?.(e.target.value);
+              }}
               onInput={onAutoResize}
               onFocus={onAutoResize}
               className="block w-full outline-none text-lg font-medium resize-none bg-transparent leading-6 overflow-hidden min-h-6 max-h-40 py-1"
@@ -108,7 +140,7 @@ function CommentComposer({
 
           <button
             type="button"
-            onClick={onSubmit}
+            onClick={handleSubmit}
             disabled={!value.trim() || isSubmitting}
             aria-label={replyingTo ? t("sendReply") : t("sendComment")}
             className="px-4 py-2 rounded-full bg-(--accentBlue) hover:bg-(--accentBlue2) transition-colors cursor-pointer text-(--text1) disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-(--accentBlue)! shrink-0 self-end max-[500px]:flex max-[500px]:items-center max-[500px]:justify-center max-[500px]:p-2"
@@ -128,4 +160,4 @@ function CommentComposer({
   );
 }
 
-export default CommentComposer;
+export default memo(CommentComposer);

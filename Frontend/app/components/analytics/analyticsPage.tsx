@@ -1,3 +1,5 @@
+"use client";
+
 import "~/styles/analytics.css";
 import { createAnalyticsReportPreview } from "./analyticsReportPreview";
 import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
@@ -7,23 +9,9 @@ import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
-import {
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type TooltipContentProps,
-} from "recharts";
 import { fetchFn, fetchApiResponse } from "~/API";
 import PlatformSidebar from "~/components/platformPage/sidebar/platformSidebar";
-import { AnalyticsSVG, FilterSVG, PlaylistSVG } from "~/constants";
+import { AnalyticsSVG, PlaylistSVG } from "~/constants";
 import { env } from "~/env";
 import {
   formatDate,
@@ -34,14 +22,33 @@ import {
 } from "~/functions";
 import { useI18n } from "~/i18n";
 import DefaultThumbnail from "../../../assets/DefaultThumbnail.webp";
-import CustomSelect from "~/components/customSelect/customSelect";
 import GeographicBreakdownSection, {
   type GeographicBreakdown,
 } from "./geographicBreakdown";
 import PageLoader from "../loaders/pageLoader";
+import {
+  buildDeviceDonutItems,
+  buildOsDonutItems,
+  formatWatchTime,
+  useAnalyticsDateRange,
+  type AnalyticsOverviewCardItem,
+  type DeviceSplitData,
+  type DonutItem,
+  type OperatingSystemSplitData,
+} from "./analyticsShared";
+import { EngagementMeter } from "./engagementMeter";
+import { AnalyticsFilterBar } from "./analyticsFilterBar";
+import { AnalyticsOverviewGrid } from "./analyticsOverviewGrid";
+import {
+  AnalyticsRankedMediaList,
+  type RankedMediaItem,
+} from "./analyticsRankedMediaList";
+import {
+  AnalyticsAudienceSection,
+  LazyAnalyticsTimeSeries,
+} from "./analyticsChartSections";
+import type { TimeSeriesSeriesConfig } from "./analyticsCharts";
 
-type AnalyticsRange = "last7" | "last30" | "last90" | "last365" | "all" | "custom";
-type AnalyticsGroupBy = "day" | "week" | "month";
 type PlatformTimeSeriesMetric = "watchTime" | "views" | "signups" | "activeUsers";
 
 type PlatformOverviewResponse = {
@@ -70,7 +77,7 @@ type TopViewedVideo = VideoCardAccess & {
   id: string;
   title: string;
   thumbnail_url: string | null;
-      mux_thumbnail_url?: string | null;
+  mux_thumbnail_url?: string | null;
   duration_seconds: number;
   view_count: number;
   period_views: number;
@@ -88,7 +95,7 @@ type TopViewedPlaylist = {
   id: string;
   title: string;
   thumbnail_url: string | null;
-      mux_thumbnail_url?: string | null;
+  mux_thumbnail_url?: string | null;
   view_count: number;
   video_count: number;
   period_views: number;
@@ -104,26 +111,12 @@ type TopViewedPlaylistsResponse = {
 
 type PlatformDeviceSplitResponse = {
   success: boolean;
-  platformDeviceSplit: {
-    totalViews: number;
-    desktop: number;
-    phone: number;
-    tablet: number;
-    other: number;
-  };
+  platformDeviceSplit: DeviceSplitData;
 };
 
 type PlatformOperatingSystemSplitResponse = {
   success: boolean;
-  platformOperatingSystemSplit: {
-    totalViews: number;
-    windows: number;
-    macOS: number;
-    android: number;
-    iOS: number;
-    linux: number;
-    other: number;
-  };
+  platformOperatingSystemSplit: OperatingSystemSplitData;
 };
 
 type PlatformGeographicBreakdownResponse = {
@@ -133,34 +126,22 @@ type PlatformGeographicBreakdownResponse = {
 
 type PlatformViewsOverTimeResponse = {
   success: boolean;
-  platformViewsOverTime: Array<{
-    periodStart: string;
-    views: number;
-  }>;
+  platformViewsOverTime: Array<{ periodStart: string; views: number }>;
 };
 
 type PlatformWatchTimeOverTimeResponse = {
   success: boolean;
-  platformWatchTimeOverTime: Array<{
-    periodStart: string;
-    watchTime: number;
-  }>;
+  platformWatchTimeOverTime: Array<{ periodStart: string; watchTime: number }>;
 };
 
 type PlatformSignupsOverTimeResponse = {
   success: boolean;
-  platformSignupsOverTime: Array<{
-    periodStart: string;
-    signups: number;
-  }>;
+  platformSignupsOverTime: Array<{ periodStart: string; signups: number }>;
 };
 
 type PlatformActiveUsersOverTimeResponse = {
   success: boolean;
-  platformActiveUsersOverTime: Array<{
-    periodStart: string;
-    activeUsers: number;
-  }>;
+  platformActiveUsersOverTime: Array<{ periodStart: string; activeUsers: number }>;
 };
 
 type PlatformTimeSeriesPoint = {
@@ -171,290 +152,35 @@ type PlatformTimeSeriesPoint = {
   activeUsers?: number;
 };
 
-type DonutItem = {
-  label: string;
-  value: number;
-  color: string;
-};
-
-function getAnalyticsQuery(
-  range: AnalyticsRange,
-  groupBy: AnalyticsGroupBy,
-  customFromDate: string,
-  customToDate: string,
-) {
-  const params = new URLSearchParams({ groupBy });
-
-  if (range === "custom") {
-    params.set("fromDate", new Date(`${customFromDate}T00:00:00.000Z`).toISOString());
-    params.set("toDate", new Date(`${customToDate}T23:59:59.999Z`).toISOString());
-  } else if (range !== "all") {
-    const days = Number(range.replace("last", ""));
-    const toDate = new Date();
-    const fromDate = new Date(toDate);
-    fromDate.setUTCDate(fromDate.getUTCDate() - days);
-    fromDate.setUTCHours(0, 0, 0, 0);
-    toDate.setUTCHours(23, 59, 59, 999);
-    params.set("fromDate", fromDate.toISOString());
-    params.set("toDate", toDate.toISOString());
-  }
-
-  return `?${params.toString()}`;
-}
-
-function formatWatchTime(totalSeconds: number, alwaysShowHours = false) {
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds || 0));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
-
-  if (hours > 0 || alwaysShowHours) {
-    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
-  }
-
-  return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
-}
-
-function formatPeriodLabel(
-  periodStart: string,
-  groupBy: AnalyticsGroupBy,
-  locale: string,
-  detailed = false,
-) {
-  const date = new Date(periodStart);
-  if (Number.isNaN(date.getTime())) return periodStart;
-
-  if (detailed) {
-    return new Intl.DateTimeFormat(locale, {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(date);
-  }
-
-  return new Intl.DateTimeFormat(locale, groupBy === "month"
-    ? { month: "short", year: "2-digit", timeZone: "UTC" }
-    : { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
-}
-
-function PlatformTimeSeriesTooltip({
-  active,
-  payload,
-  label,
-  groupBy,
-  locale,
-  watchTimeLabel,
-  viewsLabel,
-  signupsLabel,
-  activeUsersLabel,
-}: TooltipContentProps & {
-  groupBy: AnalyticsGroupBy;
-  locale: string;
-  watchTimeLabel: string;
-  viewsLabel: string;
-  signupsLabel: string;
-  activeUsersLabel: string;
-}) {
-  if (!active || !payload?.length) return null;
-
-  return (
-    <div className="videoAnalyticsLineTooltip">
-      <span className="videoAnalyticsLineTooltipDate">
-        {formatPeriodLabel(String(label ?? ""), groupBy, locale, true)}
-      </span>
-      {payload.map((entry) => {
-        const dataKey = String(entry.dataKey);
-        const metric: PlatformTimeSeriesMetric = dataKey === "watchTime"
-          ? "watchTime"
-          : dataKey === "signups"
-            ? "signups"
-            : dataKey === "activeUsers"
-              ? "activeUsers"
-              : "views";
-        const value = Number(entry.value ?? 0);
-        const metricLabel = metric === "watchTime"
-          ? watchTimeLabel
-          : metric === "signups"
-            ? signupsLabel
-            : metric === "activeUsers"
-              ? activeUsersLabel
-              : viewsLabel;
-
-        return (
-          <div className={`videoAnalyticsLineTooltipValue ${metric}`} key={metric}>
-            <i aria-hidden="true" />
-            <span>{metricLabel}</span>
-            <strong>
-              {metric === "watchTime"
-                ? formatWatchTime(value, true)
-                : value.toLocaleString(locale)}
-            </strong>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function useAnimatedPercentage(targetValue: number, resetKey: string, duration = 900) {
-  const safeTarget = Math.min(100, Math.max(0, Number.isFinite(targetValue) ? targetValue : 0));
-  const [animatedValue, setAnimatedValue] = useState(0);
-  const currentValueRef = useRef(0);
-  const resetKeyRef = useRef(resetKey);
-
-  useEffect(() => {
-    if (resetKeyRef.current !== resetKey) {
-      resetKeyRef.current = resetKey;
-      currentValueRef.current = 0;
-      setAnimatedValue(0);
-    }
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      currentValueRef.current = safeTarget;
-      setAnimatedValue(safeTarget);
-      return;
-    }
-
-    const startValue = currentValueRef.current;
-    const difference = safeTarget - startValue;
-    const startTime = performance.now();
-    let animationFrame = 0;
-
-    const animate = (currentTime: number) => {
-      const progress = Math.min(1, (currentTime - startTime) / duration);
-      const easedProgress = 1 - Math.pow(1 - progress, 3);
-      const nextValue = startValue + difference * easedProgress;
-      currentValueRef.current = nextValue;
-      setAnimatedValue(nextValue);
-
-      if (progress < 1) animationFrame = requestAnimationFrame(animate);
-    };
-
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [duration, resetKey, safeTarget]);
-
-  return animatedValue;
-}
-
-function EngagementMeter({ percentage, resetKey, label }: {
-  percentage: number;
-  resetKey: string;
-  label: string;
-}) {
-  const animatedPercentage = useAnimatedPercentage(percentage, resetKey);
-  const labelPosition = Math.min(97, Math.max(3, animatedPercentage));
-
-  return (
-    <div className="videoAnalyticsEngagementMeter">
-      <div className="videoAnalyticsEngagementValueRow">
-        <strong style={{ left: `${labelPosition}%` }}>{Math.round(animatedPercentage)}%</strong>
-      </div>
-      <div
-        className="videoAnalyticsEngagementTrack"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(percentage)}
-      >
-        <i style={{ transform: `scaleX(${animatedPercentage / 100})` }} />
-      </div>
-    </div>
-  );
-}
-
-function DonutChart({ items, total, viewsLabel }: {
-  items: DonutItem[];
-  total: number;
-  viewsLabel: string;
-}) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const chartItems = items.filter((item) => item.value > 0);
-  const data = chartItems.length
-    ? chartItems
-    : [{ label: "No data", value: 1, color: "var(--background3)" }];
-  const activeItem = activeIndex === null || !chartItems.length
-    ? null
-    : chartItems[activeIndex];
-  const activePercentage = activeItem && total > 0
-    ? Math.round((activeItem.value / total) * 100)
-    : 0;
-
-  return (
-    <div className="videoAnalyticsDonutLayout">
-      <div className="videoAnalyticsDonut">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              dataKey="value"
-              nameKey="label"
-              cx="50%"
-              cy="50%"
-              innerRadius="58%"
-              outerRadius="92%"
-              paddingAngle={chartItems.length > 1 ? 1.5 : 0}
-              cornerRadius={chartItems.length > 1 ? 3 : 0}
-              stroke="var(--background2)"
-              strokeWidth={2}
-              isAnimationActive
-              animationDuration={500}
-              onMouseEnter={(_, index) => setActiveIndex(index)}
-              onMouseLeave={() => setActiveIndex(null)}
-            >
-              {data.map((item) => (
-                <Cell
-                  className="videoAnalyticsDonutSegment"
-                  fill={item.color}
-                  key={item.label}
-                />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="videoAnalyticsDonutCenter">
-          {activeItem ? (
-            <>
-              <small>{activeItem.label}</small>
-              <strong>{activeItem.value}</strong>
-              <span>{activePercentage}% · {viewsLabel}</span>
-            </>
-          ) : (
-            <>
-              <strong>{total}</strong>
-              <span>{viewsLabel}</span>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="videoAnalyticsLegend">
-        {items.map((item) => {
-          const percentage = total > 0 ? Math.round((item.value / total) * 100) : 0;
-          return (
-            <div className="videoAnalyticsLegendItem" key={item.label}>
-              <i style={{ backgroundColor: item.color }} />
-              <span>
-                <strong>{item.label}</strong>
-                <small>{item.value} · {percentage}%</small>
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function DownloadIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M8 17H6.5A4.5 4.5 0 0 1 6 8.03 6 6 0 0 1 17.64 9.5H18a3.5 3.5 0 0 1 0 7h-2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M12 11v9m0 0-3-3m3 3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M8 17H6.5A4.5 4.5 0 0 1 6 8.03 6 6 0 0 1 17.64 9.5H18a3.5 3.5 0 0 1 0 7h-2"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 11v9m0 0-3-3m3 3 3-3"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
+}
+
+function getFilenameFromDisposition(disposition: string | null) {
+  if (!disposition) return "platform-analytics.pdf";
+
+  const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) return decodeURIComponent(utf8Match[1].trim().replace(/["']/g, ""));
+
+  const filenameMatch = disposition.match(/filename\s*=\s*("?)([^";]+)\1/i);
+  return filenameMatch?.[2]?.trim() || "platform-analytics.pdf";
 }
 
 function Analytics() {
@@ -463,15 +189,21 @@ function Analytics() {
   const headers = useRef(new Headers());
   const [token, setToken] = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
-  const [range, setRange] = useState<AnalyticsRange>("last30");
-  const [groupBy, setGroupBy] = useState<AnalyticsGroupBy>("day");
-  const [customFromDate, setCustomFromDate] = useState(() => {
-    const date = new Date();
-    date.setUTCDate(date.getUTCDate() - 30);
-    return date.toISOString().slice(0, 10);
-  });
-  const [customToDate, setCustomToDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [activeTimeSeries, setActiveTimeSeries] = useState<Record<PlatformTimeSeriesMetric, boolean>>({
+  const {
+    range,
+    setRange,
+    groupBy,
+    setGroupBy,
+    customFromDate,
+    customToDate,
+    handleCustomFromChange,
+    handleCustomToChange,
+    dateRangeQuery,
+    groupedDateRangeQuery,
+  } = useAnalyticsDateRange("last30");
+  const [activeTimeSeries, setActiveTimeSeries] = useState<
+    Record<PlatformTimeSeriesMetric, boolean>
+  >({
     watchTime: true,
     views: true,
     signups: true,
@@ -487,21 +219,17 @@ function Analytics() {
     setToken(userToken);
   }, []);
 
-  const analyticsQuery = useMemo(
-    () => getAnalyticsQuery(range, groupBy, customFromDate, customToDate),
-    [customFromDate, customToDate, groupBy, range],
-  );
-
   const {
     data: overviewData,
     isLoading: isOverviewLoading,
     isError: isOverviewError,
   } = useQuery<PlatformOverviewResponse>({
-    queryKey: ["platform-analytics-overview", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformOverviewResponse>({
-      route: `api/analytics/platform/overview${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-overview", range, dateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformOverviewResponse>({
+        route: `api/analytics/platform/overview${dateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -511,11 +239,12 @@ function Analytics() {
     isLoading: isEngagementLoading,
     isError: isEngagementError,
   } = useQuery<PlatformEngagementResponse>({
-    queryKey: ["platform-analytics-average-engagement", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformEngagementResponse>({
-      route: `api/analytics/platform/average-engagement-per-video${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-average-engagement", range, dateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformEngagementResponse>({
+        route: `api/analytics/platform/average-engagement-per-video${dateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -525,11 +254,12 @@ function Analytics() {
     isLoading: isViewsOverTimeLoading,
     isError: isViewsOverTimeError,
   } = useQuery<PlatformViewsOverTimeResponse>({
-    queryKey: ["platform-analytics-views-over-time", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformViewsOverTimeResponse>({
-      route: `api/analytics/platform/views-over-time${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-views-over-time", range, groupBy, groupedDateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformViewsOverTimeResponse>({
+        route: `api/analytics/platform/views-over-time${groupedDateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -539,11 +269,12 @@ function Analytics() {
     isLoading: isWatchTimeOverTimeLoading,
     isError: isWatchTimeOverTimeError,
   } = useQuery<PlatformWatchTimeOverTimeResponse>({
-    queryKey: ["platform-analytics-watch-time-over-time", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformWatchTimeOverTimeResponse>({
-      route: `api/analytics/platform/watch-time-over-time${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-watch-time-over-time", range, groupBy, groupedDateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformWatchTimeOverTimeResponse>({
+        route: `api/analytics/platform/watch-time-over-time${groupedDateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -553,11 +284,12 @@ function Analytics() {
     isLoading: isSignupsOverTimeLoading,
     isError: isSignupsOverTimeError,
   } = useQuery<PlatformSignupsOverTimeResponse>({
-    queryKey: ["platform-analytics-signups-over-time", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformSignupsOverTimeResponse>({
-      route: `api/analytics/platform/signups-over-time${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-signups-over-time", range, groupBy, groupedDateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformSignupsOverTimeResponse>({
+        route: `api/analytics/platform/signups-over-time${groupedDateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -567,11 +299,12 @@ function Analytics() {
     isLoading: isActiveUsersOverTimeLoading,
     isError: isActiveUsersOverTimeError,
   } = useQuery<PlatformActiveUsersOverTimeResponse>({
-    queryKey: ["platform-analytics-active-users-over-time", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformActiveUsersOverTimeResponse>({
-      route: `api/analytics/platform/active-users-over-time${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-active-users-over-time", range, groupBy, groupedDateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformActiveUsersOverTimeResponse>({
+        route: `api/analytics/platform/active-users-over-time${groupedDateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -581,11 +314,12 @@ function Analytics() {
     isLoading: isTopViewedVideosLoading,
     isError: isTopViewedVideosError,
   } = useQuery<TopViewedVideosResponse>({
-    queryKey: ["platform-analytics-top-viewed-videos", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<TopViewedVideosResponse>({
-      route: `api/analytics/platform/top-viewed-videos${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-top-viewed-videos", range, dateRangeQuery],
+    queryFn: () =>
+      fetchFn<TopViewedVideosResponse>({
+        route: `api/analytics/platform/top-viewed-videos${dateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -595,11 +329,12 @@ function Analytics() {
     isLoading: isTopViewedPlaylistsLoading,
     isError: isTopViewedPlaylistsError,
   } = useQuery<TopViewedPlaylistsResponse>({
-    queryKey: ["platform-analytics-top-viewed-playlists", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<TopViewedPlaylistsResponse>({
-      route: `api/analytics/platform/top-viewed-playlists${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-top-viewed-playlists", range, dateRangeQuery],
+    queryFn: () =>
+      fetchFn<TopViewedPlaylistsResponse>({
+        route: `api/analytics/platform/top-viewed-playlists${dateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -609,19 +344,18 @@ function Analytics() {
     isLoading: isAudienceLoading,
     isError: isAudienceError,
   } = useQuery({
-    queryKey: ["platform-analytics-audience", range, groupBy, analyticsQuery],
+    queryKey: ["platform-analytics-audience", range, dateRangeQuery],
     queryFn: async () => {
       const [device, operatingSystem] = await Promise.all([
         fetchFn<PlatformDeviceSplitResponse>({
-          route: `api/analytics/platform/device-split${analyticsQuery}`,
+          route: `api/analytics/platform/device-split${dateRangeQuery}`,
           options: { method: "GET", headers: headers.current },
         }),
         fetchFn<PlatformOperatingSystemSplitResponse>({
-          route: `api/analytics/platform/operating-system-split${analyticsQuery}`,
+          route: `api/analytics/platform/operating-system-split${dateRangeQuery}`,
           options: { method: "GET", headers: headers.current },
         }),
       ]);
-
       return { device, operatingSystem };
     },
     enabled: !!token,
@@ -633,11 +367,12 @@ function Analytics() {
     isLoading: isGeographicLoading,
     isError: isGeographicError,
   } = useQuery<PlatformGeographicBreakdownResponse>({
-    queryKey: ["platform-analytics-geographic", range, groupBy, analyticsQuery],
-    queryFn: () => fetchFn<PlatformGeographicBreakdownResponse>({
-      route: `api/analytics/platform/geographic-breakdown${analyticsQuery}`,
-      options: { method: "GET", headers: headers.current },
-    }),
+    queryKey: ["platform-analytics-geographic", range, dateRangeQuery],
+    queryFn: () =>
+      fetchFn<PlatformGeographicBreakdownResponse>({
+        route: `api/analytics/platform/geographic-breakdown${dateRangeQuery}`,
+        options: { method: "GET", headers: headers.current },
+      }),
     enabled: !!token,
     refetchOnWindowFocus: false,
   });
@@ -647,53 +382,55 @@ function Analytics() {
     100,
     Math.max(0, (engagementData?.averageEngagementPerVideo ?? 0) * 100),
   );
-  const overviewCards = overview
-    ? [
-        {
-          label: t("platformAnalyticsTotalUsers"),
-          value: overview.totalUsers.toLocaleString(locale),
-          description: t("platformAnalyticsTotalUsersHelp"),
-        },
-        {
-          label: t("platformAnalyticsNewUsers"),
-          value: overview.newUsers.toLocaleString(locale),
-          description: t("platformAnalyticsNewUsersHelp"),
-        },
-        {
-          label: t("platformAnalyticsContent"),
-          value: `${overview.videoCount.toLocaleString(locale)} / ${overview.playlistCount.toLocaleString(locale)}`,
-          description: t("platformAnalyticsContentHelp"),
-        },
-        {
-          label: t("platformAnalyticsVideoViews"),
-          value: overview.videoViews.toLocaleString(locale),
-          description: t("platformAnalyticsVideoViewsHelp"),
-        },
-        {
-          label: t("videoAnalyticsWatchTime"),
-          value: formatWatchTime(overview.watchTime, true),
-          description: t("platformAnalyticsWatchTimeHelp"),
-        },
-        {
-          label: t("videoAnalyticsAverageWatchTime"),
-          value: formatWatchTime(overview.avgWatchTimePerViewer),
-          description: t("videoAnalyticsAverageWatchTimeHelp"),
-        },
-        {
-          label: t("platformAnalyticsVideoReactions"),
-          value: (overview.videoLikes + overview.videoDislikes).toLocaleString(locale),
-          description: t("platformAnalyticsVideoReactionsHelp", {
-            likes: overview.videoLikes.toLocaleString(locale),
-            dislikes: overview.videoDislikes.toLocaleString(locale),
-          }),
-        },
-        {
-          label: t("platformAnalyticsPlaylistSaves"),
-          value: overview.playlistSaves.toLocaleString(locale),
-          description: t("platformAnalyticsPlaylistSavesHelp"),
-        },
-      ]
-    : [];
+
+  const overviewCards = useMemo<AnalyticsOverviewCardItem[]>(() => {
+    if (!overview) return [];
+    return [
+      {
+        label: t("platformAnalyticsTotalUsers"),
+        value: overview.totalUsers.toLocaleString(locale),
+        description: t("platformAnalyticsTotalUsersHelp"),
+      },
+      {
+        label: t("platformAnalyticsNewUsers"),
+        value: overview.newUsers.toLocaleString(locale),
+        description: t("platformAnalyticsNewUsersHelp"),
+      },
+      {
+        label: t("platformAnalyticsContent"),
+        value: `${overview.videoCount.toLocaleString(locale)} / ${overview.playlistCount.toLocaleString(locale)}`,
+        description: t("platformAnalyticsContentHelp"),
+      },
+      {
+        label: t("platformAnalyticsVideoViews"),
+        value: overview.videoViews.toLocaleString(locale),
+        description: t("platformAnalyticsVideoViewsHelp"),
+      },
+      {
+        label: t("videoAnalyticsWatchTime"),
+        value: formatWatchTime(overview.watchTime, true),
+        description: t("platformAnalyticsWatchTimeHelp"),
+      },
+      {
+        label: t("videoAnalyticsAverageWatchTime"),
+        value: formatWatchTime(overview.avgWatchTimePerViewer),
+        description: t("videoAnalyticsAverageWatchTimeHelp"),
+      },
+      {
+        label: t("platformAnalyticsVideoReactions"),
+        value: (overview.videoLikes + overview.videoDislikes).toLocaleString(locale),
+        description: t("platformAnalyticsVideoReactionsHelp", {
+          likes: overview.videoLikes.toLocaleString(locale),
+          dislikes: overview.videoDislikes.toLocaleString(locale),
+        }),
+      },
+      {
+        label: t("platformAnalyticsPlaylistSaves"),
+        value: overview.playlistSaves.toLocaleString(locale),
+        description: t("platformAnalyticsPlaylistSavesHelp"),
+      },
+    ];
+  }, [locale, overview, t]);
 
   const timeSeriesData = useMemo(() => {
     const points = new Map<string, PlatformTimeSeriesPoint>();
@@ -707,7 +444,6 @@ function Analytics() {
         });
       }
     }
-
     if (activeTimeSeries.views) {
       for (const point of viewsOverTimeData?.platformViewsOverTime ?? []) {
         points.set(point.periodStart, {
@@ -717,7 +453,6 @@ function Analytics() {
         });
       }
     }
-
     if (activeTimeSeries.signups) {
       for (const point of signupsOverTimeData?.platformSignupsOverTime ?? []) {
         points.set(point.periodStart, {
@@ -727,7 +462,6 @@ function Analytics() {
         });
       }
     }
-
     if (activeTimeSeries.activeUsers) {
       for (const point of activeUsersOverTimeData?.platformActiveUsersOverTime ?? []) {
         points.set(point.periodStart, {
@@ -741,55 +475,137 @@ function Analytics() {
     return Array.from(points.values()).sort(
       (a, b) => new Date(a.periodStart).getTime() - new Date(b.periodStart).getTime(),
     );
-  }, [activeTimeSeries, activeUsersOverTimeData, signupsOverTimeData, viewsOverTimeData, watchTimeOverTimeData]);
-  const hasActiveTimeSeries = activeTimeSeries.watchTime
-    || activeTimeSeries.views
-    || activeTimeSeries.signups
-    || activeTimeSeries.activeUsers;
-  const hasActiveCountSeries = activeTimeSeries.views
-    || activeTimeSeries.signups
-    || activeTimeSeries.activeUsers;
-  const isTimeSeriesLoading = hasActiveTimeSeries && (
-    (activeTimeSeries.watchTime && isWatchTimeOverTimeLoading)
-    || (activeTimeSeries.views && isViewsOverTimeLoading)
-    || (activeTimeSeries.signups && isSignupsOverTimeLoading)
-    || (activeTimeSeries.activeUsers && isActiveUsersOverTimeLoading)
-  );
-  const isTimeSeriesError = hasActiveTimeSeries && (
-    (activeTimeSeries.watchTime && isWatchTimeOverTimeError)
-    || (activeTimeSeries.views && isViewsOverTimeError)
-    || (activeTimeSeries.signups && isSignupsOverTimeError)
-    || (activeTimeSeries.activeUsers && isActiveUsersOverTimeError)
-  );
+  }, [
+    activeTimeSeries,
+    activeUsersOverTimeData,
+    signupsOverTimeData,
+    viewsOverTimeData,
+    watchTimeOverTimeData,
+  ]);
+
+  const activeSeriesConfigs = useMemo<TimeSeriesSeriesConfig[]>(() => {
+    const configs: TimeSeriesSeriesConfig[] = [];
+    if (activeTimeSeries.watchTime) {
+      configs.push({
+        key: "watchTime",
+        label: t("videoAnalyticsWatchTimeOverTime"),
+        stroke: "var(--analyticsWatchTimeOverTime)",
+        yAxisId: "watchTime",
+        isWatchTime: true,
+      });
+    }
+    if (activeTimeSeries.views) {
+      configs.push({
+        key: "views",
+        label: t("videoAnalyticsViewsOverTime"),
+        stroke: "var(--analyticsViewsOverTime)",
+        yAxisId: "counts",
+      });
+    }
+    if (activeTimeSeries.signups) {
+      configs.push({
+        key: "signups",
+        label: t("platformAnalyticsSignupsOverTime"),
+        stroke: "var(--analyticsSignupsOverTime)",
+        yAxisId: "counts",
+      });
+    }
+    if (activeTimeSeries.activeUsers) {
+      configs.push({
+        key: "activeUsers",
+        label: t("platformAnalyticsActiveUsersOverTime"),
+        stroke: "var(--analyticsActiveUsersOverTime)",
+        yAxisId: "counts",
+      });
+    }
+    return configs;
+  }, [activeTimeSeries, t]);
+
+  const hasActiveTimeSeries = activeSeriesConfigs.length > 0;
+  const isTimeSeriesLoading =
+    hasActiveTimeSeries &&
+    ((activeTimeSeries.watchTime && isWatchTimeOverTimeLoading) ||
+      (activeTimeSeries.views && isViewsOverTimeLoading) ||
+      (activeTimeSeries.signups && isSignupsOverTimeLoading) ||
+      (activeTimeSeries.activeUsers && isActiveUsersOverTimeLoading));
+  const isTimeSeriesError =
+    hasActiveTimeSeries &&
+    ((activeTimeSeries.watchTime && isWatchTimeOverTimeError) ||
+      (activeTimeSeries.views && isViewsOverTimeError) ||
+      (activeTimeSeries.signups && isSignupsOverTimeError) ||
+      (activeTimeSeries.activeUsers && isActiveUsersOverTimeError));
 
   const deviceSplit = audienceData?.device.platformDeviceSplit;
   const operatingSystemSplit = audienceData?.operatingSystem.platformOperatingSystemSplit;
-  const chartColors = [
-    "var(--analyticsChart1)",
-    "var(--analyticsChart2)",
-    "var(--analyticsChart3)",
-    "var(--analyticsChart4)",
-    "var(--analyticsChart5)",
-    "var(--analyticsChart6)",
-  ];
-  const deviceItems: DonutItem[] = deviceSplit
-    ? [
-        { label: t("videoAnalyticsDesktop"), value: deviceSplit.desktop, color: chartColors[0] },
-        { label: t("videoAnalyticsPhone"), value: deviceSplit.phone, color: chartColors[1] },
-        { label: t("videoAnalyticsTablet"), value: deviceSplit.tablet, color: chartColors[2] },
-        { label: t("videoAnalyticsOther"), value: deviceSplit.other, color: chartColors[3] },
-      ]
-    : [];
-  const operatingSystemItems: DonutItem[] = operatingSystemSplit
-    ? [
-        { label: "Windows", value: operatingSystemSplit.windows, color: chartColors[0] },
-        { label: "macOS", value: operatingSystemSplit.macOS, color: chartColors[1] },
-        { label: "Android", value: operatingSystemSplit.android, color: chartColors[2] },
-        { label: "iOS", value: operatingSystemSplit.iOS, color: chartColors[3] },
-        { label: "Linux", value: operatingSystemSplit.linux, color: chartColors[4] },
-        { label: t("videoAnalyticsOther"), value: operatingSystemSplit.other, color: chartColors[5] },
-      ]
-    : [];
+
+  const deviceItems = useMemo<DonutItem[]>(
+    () =>
+      buildDeviceDonutItems(deviceSplit, {
+        desktop: t("videoAnalyticsDesktop"),
+        phone: t("videoAnalyticsPhone"),
+        tablet: t("videoAnalyticsTablet"),
+        other: t("videoAnalyticsOther"),
+      }),
+    [deviceSplit, t],
+  );
+
+  const operatingSystemItems = useMemo<DonutItem[]>(
+    () => buildOsDonutItems(operatingSystemSplit, t("videoAnalyticsOther")),
+    [operatingSystemSplit, t],
+  );
+
+  const topVideoItems = useMemo<RankedMediaItem[]>(
+    () =>
+      (topViewedVideosData?.topViewedVideos ?? []).map((video) => {
+        const locked = isRoleLocked(video);
+        return {
+          id: video.id,
+          title: video.title,
+          description: formatDescription(video.description || t("adminNoDescription")),
+          thumbnailUrl: getVideoThumbnail(video) || DefaultThumbnail,
+          durationBadge: locked ? undefined : formatDuration(video.duration_seconds),
+          lockedBanner: locked,
+          thumbnailOverlay: locked ? <VideoLockOverlay /> : undefined,
+          meta: [
+            t("platformAnalyticsPeriodViews", { count: video.period_views.toLocaleString(locale) }),
+            formatViews(video.view_count),
+            formatDate(video.created_at),
+          ],
+          actionTo: `/video-analytics?video=${video.id}`,
+          actionLabel: t("channelAnalyticsViewAnalytics"),
+          actionAriaLabel: `${t("channelAnalyticsViewAnalytics")}: ${video.title}`,
+          actionIcon: AnalyticsSVG,
+        };
+      }),
+    [locale, t, topViewedVideosData],
+  );
+
+  const topPlaylistItems = useMemo<RankedMediaItem[]>(
+    () =>
+      (topViewedPlaylistsData?.topViewedPlaylists ?? []).map((playlist) => ({
+        id: playlist.id,
+        title: playlist.title,
+        description: formatDescription(playlist.description || t("adminNoDescription")),
+        thumbnailUrl: playlist.thumbnail_url || DefaultThumbnail,
+        meta: [
+          t("platformAnalyticsVideoCount", { count: playlist.video_count.toLocaleString(locale) }),
+          t("platformAnalyticsPeriodViews", { count: playlist.period_views.toLocaleString(locale) }),
+          formatViews(playlist.view_count),
+          formatDate(playlist.created_at),
+        ],
+        actionTo: `/playlist/${playlist.id}`,
+        actionLabel: t("adminOpenPlaylist"),
+        actionAriaLabel: `${t("adminOpenPlaylist")}: ${playlist.title}`,
+        actionIcon: PlaylistSVG,
+        cardClassName: "platformAnalyticsPlaylistCard",
+      })),
+    [locale, t, topViewedPlaylistsData],
+  );
+
+  const geographicBreakdown = useMemo(
+    () => geographicData?.platformGeographicBreakdown ?? {},
+    [geographicData],
+  );
 
   const reportUrl = useMemo(() => {
     const url = new URL(`${env.apiBaseUrl}/api/reports/video-analytics.pdf`);
@@ -803,16 +619,6 @@ function Analytics() {
     return url.toString();
   }, [customFromDate, customToDate, groupBy, range]);
 
-  const getFilenameFromDisposition = (disposition: string | null) => {
-    if (!disposition) return "platform-analytics.pdf";
-
-    const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
-    if (utf8Match?.[1]) return decodeURIComponent(utf8Match[1].trim().replace(/["']/g, ""));
-
-    const filenameMatch = disposition.match(/filename\s*=\s*("?)([^";]+)\1/i);
-    return filenameMatch?.[2]?.trim() || "platform-analytics.pdf";
-  };
-
   const openAnalyticsReport = async () => {
     if (!can(P.analyticsExport)) return;
     setIsGeneratingReport(true);
@@ -820,14 +626,19 @@ function Analytics() {
 
     let preview: ReturnType<typeof createAnalyticsReportPreview> | undefined;
     try {
-      if (reportWindow) preview = createAnalyticsReportPreview(reportWindow, {
-        generating: t("analyticsGeneratingPdf"),
-        report: t("platformAnalytics"),
-        failed: t("editorGenerateFailed"),
-        close: t("close"),
-      });
+      if (reportWindow) {
+        preview = createAnalyticsReportPreview(reportWindow, {
+          generating: t("analyticsGeneratingPdf"),
+          report: t("platformAnalytics"),
+          failed: t("editorGenerateFailed"),
+          close: t("close"),
+        });
+      }
 
-      const response = await fetchApiResponse(reportUrl, { method: "GET", headers: headers.current });
+      const response = await fetchApiResponse(reportUrl, {
+        method: "GET",
+        headers: headers.current,
+      });
       if (!response.ok) throw new Error("Failed to fetch analytics report.");
 
       const pdfBlob = await response.blob();
@@ -837,6 +648,7 @@ function Analytics() {
         preview.showPdf(pdfUrl, filename);
       } else {
         window.open(pdfUrl, "_blank");
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
       }
     } catch (error) {
       console.error("Error opening analytics report:", error);
@@ -846,8 +658,9 @@ function Analytics() {
     }
   };
 
-  const topViewedVideos = topViewedVideosData?.topViewedVideos ?? [];
-  const topViewedPlaylists = topViewedPlaylistsData?.topViewedPlaylists ?? [];
+  const toggleMetric = (metric: PlatformTimeSeriesMetric) => {
+    setActiveTimeSeries((current) => ({ ...current, [metric]: !current[metric] }));
+  };
 
   return (
     <main className="myVideos analyticsPage videoAnalyticsPage">
@@ -861,112 +674,52 @@ function Analytics() {
               <h1>{t("platformAnalytics")}</h1>
               <p>{t("platformAnalyticsDescription")}</p>
             </div>
-            {can(P.analyticsExport) && <button
-              type="button"
-              className="platformAnalyticsPdfButton"
-              onClick={openAnalyticsReport}
-              disabled={isGeneratingReport}
-            >
-              <DownloadIcon />
-              {isGeneratingReport ? t("analyticsGeneratingPdf") : t("analyticsDownloadPdf")}
-            </button>}
+            {can(P.analyticsExport) && (
+              <button
+                type="button"
+                className="platformAnalyticsPdfButton"
+                onClick={openAnalyticsReport}
+                disabled={isGeneratingReport}
+              >
+                <DownloadIcon />
+                {isGeneratingReport ? t("analyticsGeneratingPdf") : t("analyticsDownloadPdf")}
+              </button>
+            )}
           </div>
 
-          <div className="videoAnalyticsFilters" aria-label={t("videoAnalyticsFilters")}>
-            <div className="videoAnalyticsSelect">
-              <CustomSelect
-                leadingContent={FilterSVG}
-                value={range}
-                onChange={(value) => setRange(value as AnalyticsRange)}
-                ariaLabel={t("analyticsRange")}
-                options={[
-                  { value: "last7", label: t("analyticsLast7Days") },
-                  { value: "last30", label: t("analyticsLast30Days") },
-                  { value: "last90", label: t("analyticsLast90Days") },
-                  { value: "last365", label: t("analyticsLast365Days") },
-                  { value: "all", label: t("analyticsAllTime") },
-                  { value: "custom", label: t("analyticsCustom") },
-                ]}
-              />
-            </div>
-            {range === "custom" && (
-              <>
-                <label className="videoAnalyticsDateField">
-                  <span>{t("analyticsFrom")}</span>
-                  <input
-                    type="date"
-                    value={customFromDate}
-                    max={customToDate}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (!value) return;
-                      setCustomFromDate(value);
-                      if (value > customToDate) setCustomToDate(value);
-                    }}
-                  />
-                </label>
-                <label className="videoAnalyticsDateField">
-                  <span>{t("analyticsTo")}</span>
-                  <input
-                    type="date"
-                    value={customToDate}
-                    min={customFromDate}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (!value) return;
-                      setCustomToDate(value);
-                      if (value < customFromDate) setCustomFromDate(value);
-                    }}
-                  />
-                </label>
-              </>
-            )}
-            <div className="videoAnalyticsSelect">
-              <CustomSelect
-                leadingContent={FilterSVG}
-                value={groupBy}
-                onChange={(value) => setGroupBy(value as AnalyticsGroupBy)}
-                ariaLabel={t("analyticsGroupBy")}
-                options={[
-                  { value: "day", label: t("analyticsDay") },
-                  { value: "week", label: t("analyticsWeek") },
-                  { value: "month", label: t("analyticsMonth") },
-                ]}
-              />
-            </div>
-          </div>
+          <AnalyticsFilterBar
+            range={range}
+            onRangeChange={setRange}
+            groupBy={groupBy}
+            onGroupByChange={setGroupBy}
+            customFromDate={customFromDate}
+            customToDate={customToDate}
+            onCustomFromChange={handleCustomFromChange}
+            onCustomToChange={handleCustomToChange}
+          />
 
-          <section className="videoAnalyticsOverview">
-            <h2>{t("videoAnalyticsOverview")}</h2>
-            <p className="videoAnalyticsSectionDescription">{t("platformAnalyticsOverviewDescription")}</p>
-
-            {isOverviewLoading ? (
-              <div className="videoAnalyticsOverviewGrid" aria-label={t("videoAnalyticsOverviewLoading")}>
-                {Array.from({ length: 8 }, (_, index) => (
-                  <div className="videoAnalyticsOverviewCard loading" key={index} />
-                ))}
-              </div>
-            ) : isOverviewError || !overview ? (
-              <p className="videoAnalyticsOverviewError">{t("videoAnalyticsOverviewFailed")}</p>
-            ) : (
-              <div className="videoAnalyticsOverviewGrid">
-                {overviewCards.map((card) => (
-                  <article className="videoAnalyticsOverviewCard" key={card.label}>
-                    <h3>{card.label}</h3>
-                    <strong>{card.value}</strong>
-                    <p>{card.description}</p>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
+          <AnalyticsOverviewGrid
+            title={t("videoAnalyticsOverview")}
+            description={t("platformAnalyticsOverviewDescription")}
+            loadingLabel={t("videoAnalyticsOverviewLoading")}
+            errorLabel={t("videoAnalyticsOverviewFailed")}
+            isLoading={isOverviewLoading}
+            isError={isOverviewError || !overview}
+            skeletonCount={8}
+            cards={overviewCards}
+          />
 
           <section className="videoAnalyticsEngagement">
             <h2>{t("platformAnalyticsAverageEngagement")}</h2>
-            <p className="videoAnalyticsSectionDescription">{t("platformAnalyticsAverageEngagementDescription")}</p>
+            <p className="videoAnalyticsSectionDescription">
+              {t("platformAnalyticsAverageEngagementDescription")}
+            </p>
 
             {isEngagementLoading ? (
-              <div className="videoAnalyticsEngagementLoading loading" aria-label={t("videoAnalyticsEngagementLoading")} />
+              <div
+                className="videoAnalyticsEngagementLoading loading"
+                aria-label={t("videoAnalyticsEngagementLoading")}
+              />
             ) : isEngagementError || !engagementData ? (
               <p className="videoAnalyticsOverviewError">{t("videoAnalyticsEngagementFailed")}</p>
             ) : (
@@ -980,61 +733,40 @@ function Analytics() {
 
           <section className="videoAnalyticsGraphs">
             <h2>{t("platformAnalyticsActivityOverTime")}</h2>
-            <p className="videoAnalyticsSectionDescription">{t("platformAnalyticsActivityOverTimeDescription")}</p>
+            <p className="videoAnalyticsSectionDescription">
+              {t("platformAnalyticsActivityOverTimeDescription")}
+            </p>
 
-            <div className="videoAnalyticsGraphTabs" aria-label={t("platformAnalyticsActivityOverTime")}>
-              <button
-                className="watchTime"
-                type="button"
-                aria-pressed={activeTimeSeries.watchTime}
-                onClick={() => setActiveTimeSeries((current) => ({
-                  ...current,
-                  watchTime: !current.watchTime,
-                }))}
-              >
-                <i aria-hidden="true" />
-                {t("videoAnalyticsWatchTimeOverTime")}
-              </button>
-              <button
-                className="views"
-                type="button"
-                aria-pressed={activeTimeSeries.views}
-                onClick={() => setActiveTimeSeries((current) => ({
-                  ...current,
-                  views: !current.views,
-                }))}
-              >
-                <i aria-hidden="true" />
-                {t("videoAnalyticsViewsOverTime")}
-              </button>
-              <button
-                className="signups"
-                type="button"
-                aria-pressed={activeTimeSeries.signups}
-                onClick={() => setActiveTimeSeries((current) => ({
-                  ...current,
-                  signups: !current.signups,
-                }))}
-              >
-                <i aria-hidden="true" />
-                {t("platformAnalyticsSignupsOverTime")}
-              </button>
-              <button
-                className="activeUsers"
-                type="button"
-                aria-pressed={activeTimeSeries.activeUsers}
-                onClick={() => setActiveTimeSeries((current) => ({
-                  ...current,
-                  activeUsers: !current.activeUsers,
-                }))}
-              >
-                <i aria-hidden="true" />
-                {t("platformAnalyticsActiveUsersOverTime")}
-              </button>
+            <div
+              className="videoAnalyticsGraphTabs"
+              aria-label={t("platformAnalyticsActivityOverTime")}
+            >
+              {(
+                [
+                  ["watchTime", "videoAnalyticsWatchTimeOverTime"],
+                  ["views", "videoAnalyticsViewsOverTime"],
+                  ["signups", "platformAnalyticsSignupsOverTime"],
+                  ["activeUsers", "platformAnalyticsActiveUsersOverTime"],
+                ] as const
+              ).map(([metric, labelKey]) => (
+                <button
+                  key={metric}
+                  className={metric}
+                  type="button"
+                  aria-pressed={activeTimeSeries[metric]}
+                  onClick={() => toggleMetric(metric)}
+                >
+                  <i aria-hidden="true" />
+                  {t(labelKey)}
+                </button>
+              ))}
             </div>
 
             {isTimeSeriesLoading ? (
-              <div className="videoAnalyticsLineChart loading" aria-label={t("videoAnalyticsGraphsLoading")} />
+              <div
+                className="videoAnalyticsLineChart loading"
+                aria-label={t("videoAnalyticsGraphsLoading")}
+              />
             ) : isTimeSeriesError ? (
               <p className="videoAnalyticsOverviewError">{t("videoAnalyticsGraphsFailed")}</p>
             ) : !hasActiveTimeSeries ? (
@@ -1042,275 +774,51 @@ function Analytics() {
             ) : !timeSeriesData.length ? (
               <p className="videoAnalyticsGraphEmpty">{t("videoAnalyticsGraphsEmpty")}</p>
             ) : (
-              <div className="videoAnalyticsLineChart">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={timeSeriesData} margin={{ top: 12, right: 8, bottom: 4, left: 4 }}>
-                    <CartesianGrid
-                      yAxisId={activeTimeSeries.watchTime ? "watchTime" : "counts"}
-                      stroke="var(--border1)"
-                      strokeDasharray="4 4"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="periodStart"
-                      tickFormatter={(value) => formatPeriodLabel(String(value), groupBy, locale)}
-                      tick={{ fill: "var(--text2)", fontSize: 13 }}
-                      tickLine={false}
-                      axisLine={{ stroke: "var(--border1)" }}
-                      minTickGap={28}
-                    />
-                    {activeTimeSeries.watchTime && (
-                      <YAxis
-                        yAxisId="watchTime"
-                        width={72}
-                        tickFormatter={(value) => formatWatchTime(Number(value))}
-                        tick={{ fill: "var(--text2)", fontSize: 13 }}
-                        tickLine={false}
-                        axisLine={false}
-                        allowDecimals={false}
-                      />
-                    )}
-                    {hasActiveCountSeries && (
-                      <YAxis
-                        yAxisId="counts"
-                        orientation={activeTimeSeries.watchTime ? "right" : "left"}
-                        width={48}
-                        tickFormatter={(value) => Number(value).toLocaleString(locale)}
-                        tick={{ fill: "var(--text2)", fontSize: 13 }}
-                        tickLine={false}
-                        axisLine={false}
-                        allowDecimals={false}
-                      />
-                    )}
-                    <Tooltip
-                      isAnimationActive={false}
-                      cursor={{ stroke: "var(--border1)", strokeDasharray: "4 4" }}
-                      content={(props) => (
-                        <PlatformTimeSeriesTooltip
-                          {...props}
-                          groupBy={groupBy}
-                          locale={locale}
-                          watchTimeLabel={t("videoAnalyticsWatchTimeOverTime")}
-                          viewsLabel={t("videoAnalyticsViewsOverTime")}
-                          signupsLabel={t("platformAnalyticsSignupsOverTime")}
-                          activeUsersLabel={t("platformAnalyticsActiveUsersOverTime")}
-                        />
-                      )}
-                    />
-                    {activeTimeSeries.watchTime && (
-                      <Line
-                        yAxisId="watchTime"
-                        type="monotone"
-                        dataKey="watchTime"
-                        name={t("videoAnalyticsWatchTimeOverTime")}
-                        stroke="var(--analyticsWatchTimeOverTime)"
-                        strokeWidth={3}
-                        dot={timeSeriesData.length <= 20
-                          ? { r: 3, fill: "var(--analyticsWatchTimeOverTime)", stroke: "var(--background1)", strokeWidth: 2 }
-                          : false}
-                        activeDot={{ r: 5, fill: "var(--analyticsWatchTimeOverTime)", stroke: "var(--background1)", strokeWidth: 2 }}
-                        isAnimationActive
-                        animationDuration={500}
-                      />
-                    )}
-                    {activeTimeSeries.views && (
-                      <Line
-                        yAxisId="counts"
-                        type="monotone"
-                        dataKey="views"
-                        name={t("videoAnalyticsViewsOverTime")}
-                        stroke="var(--analyticsViewsOverTime)"
-                        strokeWidth={3}
-                        dot={timeSeriesData.length <= 20
-                          ? { r: 3, fill: "var(--analyticsViewsOverTime)", stroke: "var(--background1)", strokeWidth: 2 }
-                          : false}
-                        activeDot={{ r: 5, fill: "var(--analyticsViewsOverTime)", stroke: "var(--background1)", strokeWidth: 2 }}
-                        isAnimationActive
-                        animationDuration={500}
-                      />
-                    )}
-                    {activeTimeSeries.signups && (
-                      <Line
-                        yAxisId="counts"
-                        type="monotone"
-                        dataKey="signups"
-                        name={t("platformAnalyticsSignupsOverTime")}
-                        stroke="var(--analyticsSignupsOverTime)"
-                        strokeWidth={3}
-                        dot={timeSeriesData.length <= 20
-                          ? { r: 3, fill: "var(--analyticsSignupsOverTime)", stroke: "var(--background1)", strokeWidth: 2 }
-                          : false}
-                        activeDot={{ r: 5, fill: "var(--analyticsSignupsOverTime)", stroke: "var(--background1)", strokeWidth: 2 }}
-                        isAnimationActive
-                        animationDuration={500}
-                      />
-                    )}
-                    {activeTimeSeries.activeUsers && (
-                      <Line
-                        yAxisId="counts"
-                        type="monotone"
-                        dataKey="activeUsers"
-                        name={t("platformAnalyticsActiveUsersOverTime")}
-                        stroke="var(--analyticsActiveUsersOverTime)"
-                        strokeWidth={3}
-                        dot={timeSeriesData.length <= 20
-                          ? { r: 3, fill: "var(--analyticsActiveUsersOverTime)", stroke: "var(--background1)", strokeWidth: 2 }
-                          : false}
-                        activeDot={{ r: 5, fill: "var(--analyticsActiveUsersOverTime)", stroke: "var(--background1)", strokeWidth: 2 }}
-                        isAnimationActive
-                        animationDuration={500}
-                      />
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <LazyAnalyticsTimeSeries
+                data={timeSeriesData}
+                series={activeSeriesConfigs}
+                groupBy={groupBy}
+                locale={locale}
+                loadingLabel={t("videoAnalyticsGraphsLoading")}
+              />
             )}
           </section>
 
-          <section className="channelAnalyticsBestVideos">
-            <h2>{t("platformAnalyticsTopViewedVideos")}</h2>
-            <p className="videoAnalyticsSectionDescription">{t("platformAnalyticsTopViewedVideosDescription")}</p>
+          <AnalyticsRankedMediaList
+            title={t("platformAnalyticsTopViewedVideos")}
+            description={t("platformAnalyticsTopViewedVideosDescription")}
+            loadingLabel={t("platformAnalyticsTopViewedVideosLoading")}
+            errorLabel={t("platformAnalyticsTopViewedVideosFailed")}
+            emptyLabel={t("platformAnalyticsTopViewedVideosEmpty")}
+            isLoading={isTopViewedVideosLoading}
+            isError={isTopViewedVideosError}
+            items={topVideoItems}
+          />
 
-            {isTopViewedVideosLoading ? (
-              <div className="channelAnalyticsBestVideoList" aria-label={t("platformAnalyticsTopViewedVideosLoading")}>
-                {Array.from({ length: 3 }, (_, index) => (
-                  <div className="channelAnalyticsBestVideo loading" key={index} />
-                ))}
-              </div>
-            ) : isTopViewedVideosError ? (
-              <p className="videoAnalyticsOverviewError">{t("platformAnalyticsTopViewedVideosFailed")}</p>
-            ) : !topViewedVideos.length ? (
-              <p className="videoAnalyticsGraphEmpty">{t("platformAnalyticsTopViewedVideosEmpty")}</p>
-            ) : (
-              <div className="channelAnalyticsBestVideoList">
-                {topViewedVideos.map((video, index) => (
-                  <article className="channelAnalyticsBestVideo" key={video.id}>
-                    <span className="channelAnalyticsBestVideoRank" aria-label={`${index + 1}`}>{index + 1}</span>
-                    <div className="channelAnalyticsBestVideoThumbnail" data-locked-banner={isRoleLocked(video) || undefined}>
-                      {isRoleLocked(video) && <VideoLockOverlay />}
-                      <img
-                        src={getVideoThumbnail(video) || DefaultThumbnail}
-                        alt={video.title}
-                        loading="lazy"
-                        decoding="async"
-                        onError={(event) => { event.currentTarget.src = DefaultThumbnail; }}
-                      />
-                      {!isRoleLocked(video) && <span>{formatDuration(video.duration_seconds)}</span>}
-                    </div>
-                    <div className="channelAnalyticsBestVideoInfo">
-                      <h3>{video.title}</h3>
-                      <p className="channelAnalyticsBestVideoDescription">
-                        {formatDescription(video.description || t("adminNoDescription"))}
-                      </p>
-                      <div className="channelAnalyticsBestVideoMeta">
-                        <span>{t("platformAnalyticsPeriodViews", { count: video.period_views.toLocaleString(locale) })}</span>
-                        <span>{formatViews(video.view_count)}</span>
-                        <span>{formatDate(video.created_at)}</span>
-                      </div>
-                    </div>
-                    <Link
-                      className="channelAnalyticsBestVideoAction"
-                      to={`/video-analytics?video=${video.id}`}
-                      aria-label={`${t("channelAnalyticsViewAnalytics")}: ${video.title}`}
-                    >
-                      {AnalyticsSVG}
-                      <span>{t("channelAnalyticsViewAnalytics")}</span>
-                    </Link>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
+          <AnalyticsRankedMediaList
+            title={t("platformAnalyticsTopViewedPlaylists")}
+            description={t("platformAnalyticsTopViewedPlaylistsDescription")}
+            loadingLabel={t("platformAnalyticsTopViewedPlaylistsLoading")}
+            errorLabel={t("platformAnalyticsTopViewedPlaylistsFailed")}
+            emptyLabel={t("platformAnalyticsTopViewedPlaylistsEmpty")}
+            isLoading={isTopViewedPlaylistsLoading}
+            isError={isTopViewedPlaylistsError}
+            items={topPlaylistItems}
+          />
 
-          <section className="channelAnalyticsBestVideos">
-            <h2>{t("platformAnalyticsTopViewedPlaylists")}</h2>
-            <p className="videoAnalyticsSectionDescription">{t("platformAnalyticsTopViewedPlaylistsDescription")}</p>
-
-            {isTopViewedPlaylistsLoading ? (
-              <div className="channelAnalyticsBestVideoList" aria-label={t("platformAnalyticsTopViewedPlaylistsLoading")}>
-                {Array.from({ length: 3 }, (_, index) => (
-                  <div className="channelAnalyticsBestVideo loading" key={index} />
-                ))}
-              </div>
-            ) : isTopViewedPlaylistsError ? (
-              <p className="videoAnalyticsOverviewError">{t("platformAnalyticsTopViewedPlaylistsFailed")}</p>
-            ) : !topViewedPlaylists.length ? (
-              <p className="videoAnalyticsGraphEmpty">{t("platformAnalyticsTopViewedPlaylistsEmpty")}</p>
-            ) : (
-              <div className="channelAnalyticsBestVideoList">
-                {topViewedPlaylists.map((playlist, index) => (
-                  <article className="channelAnalyticsBestVideo platformAnalyticsPlaylistCard" key={playlist.id}>
-                    <span className="channelAnalyticsBestVideoRank" aria-label={`${index + 1}`}>{index + 1}</span>
-                    <div className="channelAnalyticsBestVideoThumbnail">
-                      <img
-                        src={playlist.thumbnail_url || DefaultThumbnail}
-                        alt={playlist.title}
-                        loading="lazy"
-                        decoding="async"
-                        onError={(event) => { event.currentTarget.src = DefaultThumbnail; }}
-                      />
-                    </div>
-                    <div className="channelAnalyticsBestVideoInfo">
-                      <h3>{playlist.title}</h3>
-                      <p className="channelAnalyticsBestVideoDescription">
-                        {formatDescription(playlist.description || t("adminNoDescription"))}
-                      </p>
-                      <div className="channelAnalyticsBestVideoMeta">
-                        <span>{t("platformAnalyticsVideoCount", { count: playlist.video_count.toLocaleString(locale) })}</span>
-                        <span>{t("platformAnalyticsPeriodViews", { count: playlist.period_views.toLocaleString(locale) })}</span>
-                        <span>{formatViews(playlist.view_count)}</span>
-                        <span>{formatDate(playlist.created_at)}</span>
-                      </div>
-                    </div>
-                    <Link
-                      className="channelAnalyticsBestVideoAction"
-                      to={`/playlist/${playlist.id}`}
-                      aria-label={`${t("adminOpenPlaylist")}: ${playlist.title}`}
-                    >
-                      {PlaylistSVG}
-                      <span>{t("adminOpenPlaylist")}</span>
-                    </Link>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="videoAnalyticsAudience">
-            <h2>{t("videoAnalyticsAudienceBreakdown")}</h2>
-            <p className="videoAnalyticsSectionDescription">{t("platformAnalyticsAudienceDescription")}</p>
-
-            {isAudienceLoading ? (
-              <div className="videoAnalyticsAudienceGrid" aria-label={t("videoAnalyticsAudienceLoading")}>
-                <div className="videoAnalyticsChartCard loading" />
-                <div className="videoAnalyticsChartCard loading" />
-              </div>
-            ) : isAudienceError || !deviceSplit || !operatingSystemSplit ? (
-              <p className="videoAnalyticsOverviewError">{t("videoAnalyticsAudienceFailed")}</p>
-            ) : (
-              <div className="videoAnalyticsAudienceGrid">
-                <article className="videoAnalyticsChartCard">
-                  <h3>{t("videoAnalyticsDeviceSplit")}</h3>
-                  <DonutChart
-                    items={deviceItems}
-                    total={deviceSplit.totalViews}
-                    viewsLabel={t("videoAnalyticsViews")}
-                  />
-                </article>
-                <article className="videoAnalyticsChartCard">
-                  <h3>{t("videoAnalyticsOperatingSystems")}</h3>
-                  <DonutChart
-                    items={operatingSystemItems}
-                    total={operatingSystemSplit.totalViews}
-                    viewsLabel={t("videoAnalyticsViews")}
-                  />
-                </article>
-              </div>
-            )}
-          </section>
+          <AnalyticsAudienceSection
+            description={t("platformAnalyticsAudienceDescription")}
+            isLoading={isAudienceLoading}
+            isError={isAudienceError}
+            hasData={!!deviceSplit && !!operatingSystemSplit}
+            deviceItems={deviceItems}
+            deviceTotal={deviceSplit?.totalViews ?? 0}
+            operatingSystemItems={operatingSystemItems}
+            operatingSystemTotal={operatingSystemSplit?.totalViews ?? 0}
+          />
 
           <GeographicBreakdownSection
-            breakdown={geographicData?.platformGeographicBreakdown ?? {}}
+            breakdown={geographicBreakdown}
             isLoading={isGeographicLoading}
             isError={isGeographicError}
             description={t("platformAnalyticsGeographicDescription")}

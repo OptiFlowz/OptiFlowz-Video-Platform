@@ -1,6 +1,5 @@
 import { ArrowForwardSVG, passwordHideSVG, passwordShowSVG } from "~/constants";
 import {
-  useContext,
   useRef,
   useState,
   useLayoutEffect,
@@ -11,7 +10,6 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { fetchFn } from "~/API";
 import type { AuthFetchT } from "~/types";
 import { changeElementClass, getStoredUser } from "~/functions";
-import { CurrentNavContext } from "~/context";
 import Loader from "../loaders/loader";
 import MessagePopup from "../messagePopup/messagePopup";
 import { LOGO, BRAND_NAME, MARKETING_WEBSITE_URL, LOGIN_BACKGROUND_IMAGE, SUPPORT_EMAIL } from "~/changeables";
@@ -50,7 +48,6 @@ function LoginPage() {
   const isLoggingRef = useRef(false);
   const isMessageActiveRef = useRef(false);
 
-  const { setCurrentNav } = useContext(CurrentNavContext);
   const navigate = useNavigate();
 
   const myHeaders = new Headers();
@@ -108,7 +105,6 @@ function LoginPage() {
         saveSession(res, isRemember);
 
         localStorage.autoplay = "true";
-        setCurrentNav(0);
         window.location.replace(redirect);
       }
   }

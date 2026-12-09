@@ -1,5 +1,6 @@
 import { isolatePlayerSheet, isActivePlayerSheet } from "./sheetAccessibility";
 import { scrollWithinPlayerSheet } from "./sheetScroll";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 const mobileQuery = "(max-width: 500px)";
@@ -70,23 +71,31 @@ export default function PlayerSheet({ className = "", label, onClose, header, ch
   const drag = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
   const [open, setOpen] = useState(false);
-  const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [bounds, setBounds] = useState<{ top: number; height: number } | null>(null);
+  const isMobileViewport = useMediaQuery(mobileQuery);
+  const isMobileViewportRef = useRef(isMobileViewport);
+  isMobileViewportRef.current = isMobileViewport;
+
+  const applyDragTransform = useCallback((offsetY: number | null) => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    sheet.style.transform = offsetY === null ? "" : `translate3d(0, ${offsetY}px, 0)`;
+  }, []);
 
   useLayoutEffect(() => {
-    const media = window.matchMedia(mobileQuery);
+    if (!isMobileViewport) {
+      setBounds(previous => previous === null ? previous : null);
+      drag.current = null;
+      setDragging(previous => previous ? false : previous);
+      applyDragTransform(null);
+      return;
+    }
     const anchor = document.querySelector<HTMLElement>("main.play .player");
     const player = document.querySelector<HTMLElement>(".persistent-video-player--full");
     const pageHeader = document.querySelector("header");
+    let frame = 0;
     const update = () => {
-      if (!media.matches) {
-        setBounds(null);
-        drag.current = null;
-        setDragging(false);
-        setDragY(0);
-        return;
-      }
       const playerRect = player?.getBoundingClientRect();
       const rect = playerRect && playerRect.width > 0 && playerRect.height > 0
         ? playerRect : anchor?.getBoundingClientRect();
@@ -101,30 +110,41 @@ export default function PlayerSheet({ className = "", label, onClose, header, ch
       const height = Math.max(0, viewportBottom - top);
       setBounds(previous => previous?.top === top && previous.height === height ? previous : { top, height });
     };
+    const scheduleUpdate = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
+    };
+    const handleScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && sheetRef.current?.contains(target)) return;
+      scheduleUpdate();
+    };
     update();
-    const resizeObserver = new ResizeObserver(update);
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
     for (const element of [anchor, player, pageHeader]) if (element) resizeObserver.observe(element);
-    const positionObserver = new MutationObserver(update);
+    const positionObserver = new MutationObserver(scheduleUpdate);
     if (player) positionObserver.observe(player, { attributes: true, attributeFilter: ["style", "class"] });
     document.addEventListener("focusin", update);
     document.addEventListener("focusout", update);
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    window.visualViewport?.addEventListener("resize", update);
-    window.visualViewport?.addEventListener("scroll", update);
-    media.addEventListener("change", update);
+    window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+    window.visualViewport?.addEventListener("resize", scheduleUpdate);
+    window.visualViewport?.addEventListener("scroll", scheduleUpdate);
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       resizeObserver.disconnect();
       positionObserver.disconnect();
       document.removeEventListener("focusin", update);
       document.removeEventListener("focusout", update);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-      window.visualViewport?.removeEventListener("resize", update);
-      window.visualViewport?.removeEventListener("scroll", update);
-      media.removeEventListener("change", update);
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.visualViewport?.removeEventListener("resize", scheduleUpdate);
+      window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
     };
-  }, []);
+  }, [isMobileViewport, applyDragTransform]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setOpen(true));
@@ -138,14 +158,15 @@ export default function PlayerSheet({ className = "", label, onClose, header, ch
     if (closing.current) return;
     closing.current = true;
     drag.current = null;
+    applyDragTransform(null);
     setDragging(false);
     setOpen(false);
-    if (!window.matchMedia(mobileQuery).matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!isMobileViewportRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       onCloseRef.current();
     } else {
       closeTimer.current = setTimeout(() => onCloseRef.current(), animationDuration);
     }
-  }, []);
+  }, [applyDragTransform]);
 
   const mobile = bounds !== null;
   useLayoutEffect(() => {
@@ -233,7 +254,7 @@ export default function PlayerSheet({ className = "", label, onClose, header, ch
       }
       if (current.active) {
         current.offset = Math.max(0, delta);
-        setDragY(current.offset);
+        applyDragTransform(current.offset);
         return true;
       }
       return current.header || (atTop && step > 0);
@@ -246,7 +267,7 @@ export default function PlayerSheet({ className = "", label, onClose, header, ch
       const threshold = Math.min(140, sheet.getBoundingClientRect().height * 0.25);
       const fling = current.offset > 20 && current.velocity > 0.65 && time - current.lastTime < 120;
       if (!cancelled && current.active && (current.offset > threshold || fling)) close();
-      else setDragY(0);
+      else applyDragTransform(0);
     };
     const pointerDown = (event: globalThis.PointerEvent) => {
       if (event.pointerType === "touch" || !event.isPrimary || event.button !== 0) return;
@@ -319,7 +340,7 @@ export default function PlayerSheet({ className = "", label, onClose, header, ch
   const style: CSSProperties | undefined = bounds ? {
     top: bounds.top,
     height: bounds.height,
-    ...(open ? { transform: `translate3d(0, ${dragY}px, 0)` } : {}),
+    ...(open ? { transform: "translate3d(0, 0px, 0)" } : {}),
   } : undefined;
 
   return (

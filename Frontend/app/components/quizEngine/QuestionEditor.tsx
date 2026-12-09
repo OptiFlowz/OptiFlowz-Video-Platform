@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { useI18n } from '~/i18n';
 import { AddSVG, ArrowSVG, DeleteSVG } from '~/constants';
 import { request } from './api';
@@ -6,10 +6,11 @@ import { Field, Select, Notice, LoadState, useAction, useAccess, useAll, useDeta
 import { typeLabels, type Question, type QuestionInput, type Category, type QuestionType } from './model';
 import { numberDraftValue, type NumberDraft } from './numberDraft';
 import { questionReady } from './readiness';
-import CategoryEditor from './CategoryEditor';
 import EditorPopup, { EditorActions } from './EditorPopup';
 import { useConfirm } from '~/components/confirmPopup/useConfirm';
 import { ConfirmDialog } from '~/components/confirmPopup/confirmDialog';
+
+const LazyCategoryEditor = lazy(() => import('./CategoryEditor'));
 
 function CreateCategoryPopup({ onCreated, onClose }: { onCreated: (category: Category) => void; onClose: () => void }) {
   const { t } = useI18n(), { confirm, dialogProps } = useConfirm();
@@ -25,7 +26,9 @@ function CreateCategoryPopup({ onCreated, onClose }: { onCreated: (category: Cat
     setOpen(false);
   };
   return <><EditorPopup open={open} compact title={t('qeCreateCategory')} onClose={() => void close()} onAfterClose={onClose}>
-    <CategoryEditor id="new" onDirty={setDirty} onCreated={onCreated} onSaved={() => setOpen(false)} onClose={() => void close()} />
+    <Suspense fallback={null}>
+      <LazyCategoryEditor id="new" onDirty={setDirty} onCreated={onCreated} onSaved={() => setOpen(false)} onClose={() => void close()} />
+    </Suspense>
   </EditorPopup><ConfirmDialog {...dialogProps} /></>;
 }
 

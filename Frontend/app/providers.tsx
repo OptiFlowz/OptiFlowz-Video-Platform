@@ -7,7 +7,6 @@ import { AuthorizationProvider } from "~/authorization/authorization";
 
 import { useEffect, useState } from "react";
 import PageLoader from "~/components/loaders/pageLoader";
-import { CurrentNavProvider } from "~/context";
 import { I18nProvider, useI18n } from "~/i18n";
 import { checkServerReachability } from "~/serverReachability";
 import PersistentVideoProvider from "~/components/persistentVideo/persistentVideoProvider";
@@ -140,9 +139,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         <ConnectionStatus />
         <AuthorizationProvider>
         <PrivacyPreferencesProvider>
-          <CurrentNavProvider>
-            <PersistentVideoProvider><UploadSessionProvider>{children}</UploadSessionProvider></PersistentVideoProvider>
-          </CurrentNavProvider>
+          <PersistentVideoProvider><UploadSessionProvider>{children}</UploadSessionProvider></PersistentVideoProvider>
         </PrivacyPreferencesProvider>
         </AuthorizationProvider>
       </I18nProvider>

@@ -101,7 +101,7 @@ function EditAccountPopup({ open, onClose }: { open: boolean; onClose: () => voi
           headers: myHeaders.current,
         },
       }),
-    enabled: !!token,
+    enabled: !!token && open,
     staleTime: 0,
     refetchOnMount: "always",
   });

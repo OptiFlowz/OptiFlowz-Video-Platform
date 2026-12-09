@@ -77,11 +77,22 @@ function MyVideos() {
 
   useEffect(() => {
     setSelectedVideos([]);
-    if (selectAllRef.current) {
-      selectAllRef.current.checked = false;
-      selectAllRef.current.indeterminate = false;
-    }
   }, [search, page]);
+
+  const selectedVideoIds = useMemo(
+    () => new Set(selectedVideos.map((video) => video.id)),
+    [selectedVideos],
+  );
+
+  const handleToggleSelect = useCallback((video: VideoT, checked: boolean) => {
+    setSelectedVideos((prev) =>
+      checked
+        ? prev.some((v) => v.id === video.id)
+          ? prev
+          : [video, ...prev]
+        : prev.filter((v) => v.id !== video.id),
+    );
+  }, []);
 
   const handleSort = (column: SortColumn) => {
     if (sortColumn === column) {
@@ -175,17 +186,27 @@ function MyVideos() {
         }
       );
 
-      (document.querySelectorAll("table input") as NodeListOf<HTMLInputElement>).forEach((input: HTMLInputElement) => {
-        if(input.checked)
-          input.checked = false;
-      });
       setSelectedVideos([]);
     })
     .catch(console.error);
   };
 
-  const itemsArray = sortedVideos.map((item, index) => (
-    <VideoRow key={`${search}:${page}:${item.id}:${index}`} props={{...item, setSelectedVideos: setSelectedVideos}} />
+  const allSelected = sortedVideos.length > 0 && sortedVideos.every((video) => selectedVideoIds.has(video.id));
+  const someSelected = sortedVideos.some((video) => selectedVideoIds.has(video.id));
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
+  const itemsArray = sortedVideos.map((item) => (
+    <VideoRow
+      key={`${search}:${page}:${item.id}`}
+      video={item}
+      isSelected={selectedVideoIds.has(item.id)}
+      onToggleSelect={handleToggleSelect}
+    />
   ));
 
   const total = data?.total ?? 0;
@@ -238,27 +259,9 @@ function MyVideos() {
     }).catch(console.error);
   }, [selectedVideos, canDelete, confirm, t, queryClient, page, limit, sortColumn, sortDirection, search]);
 
-  useEffect(() => {
-    const el = selectAllRef.current;
-    if (!el) return;
-
-    const toggleInputs = () => {
-      if (data?.videos && el.checked) {
-        (document.querySelectorAll("td input") as NodeListOf<HTMLInputElement>).forEach(input => {
-          input.checked = true;
-        });
-        setSelectedVideos(data.videos);
-      } else {
-        (document.querySelectorAll("td input") as NodeListOf<HTMLInputElement>).forEach(input => {
-          input.checked = false;
-        });
-        setSelectedVideos([]);
-      }
-    };
-
-    el.addEventListener("change", toggleInputs);
-    return () => el.removeEventListener("change", toggleInputs);
-  }, [data]);
+  const handleSelectAll = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setSelectedVideos(event.target.checked ? sortedVideos : []);
+  };
 
   return (
     <main className="myVideos managementPage mediaManagementPage">
@@ -298,6 +301,8 @@ function MyVideos() {
                   <span>
                     <input
                       ref={selectAllRef}
+                      checked={allSelected}
+                      onChange={handleSelectAll}
                       className="appearance-none rounded-lg! p-3! border! border-(--border1)! cursor-pointer bg-(--background2) checked:bg-(--accentOrange)! transition-colors relative
                       checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
                       type="checkbox"

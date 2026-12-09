@@ -19,6 +19,7 @@ import DefaultProfile from "../../../../assets/DefaultProfile.webp";
 import { ConfirmDialog } from "../../confirmPopup/confirmDialog";
 import { useConfirm } from "../../confirmPopup/useConfirm";
 import { useI18n } from "~/i18n";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { fetchComments, fetchReplies } from "./api";
 import InfiniteScroll from "~/components/library/infiniteScroll";
 import { changeReplyCount, COMMENT_PAGE_SIZE, isThreadOpen, nextCommentPage, uniqueComments, updateRootPage, updateReplyPage, type ReplyPage } from "./cache";
@@ -48,6 +49,8 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   const sectionRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const focusResetTimeoutRef = useRef<number | null>(null);
+  const navigateTimerRef = useRef<number | null>(null);
+  const mobileCloseTimerRef = useRef<number | null>(null);
   const userProfileImage = getUserImageUrl() || DefaultProfile;
   const token = getToken() ?? "";
   const storedUser = getStoredUser();
@@ -55,10 +58,14 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   const currentUserName = storedUser?.user?.full_name ?? "";
   const currentUserId = user?.id ?? storedUser?.user?.id ?? "";
 
-  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 500px)").matches);
+  const isMobile = useMediaQuery("(max-width: 500px)");
   const [postedReplies, setPostedReplies] = useState<Record<string, VideoCommentT[]>>({});
   const [replyPages, setReplyPages] = useState<Record<string, ReplyPage>>({});
-  const [value, setValue] = useState("");
+  const [composerResetNonce, setComposerResetNonce] = useState(0);
+  const draftValueRef = useRef("");
+  const handleComposerChange = useCallback((next: string) => {
+    draftValueRef.current = next;
+  }, []);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [replyingTo, setReplyingTo] = useState<VideoCommentT | null>(null);
   const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
@@ -70,13 +77,6 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   const { confirm, dialogProps } = useConfirm();
   const mobileThreadId = isMobile ? mobileThreadStack.at(-1) ?? null : null;
 
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 500px)");
-    const update = () => setIsMobile(media.matches);
-    media.addEventListener?.("change", update);
-    return () => media.removeEventListener?.("change", update);
-  }, []);
-
   const headers = useMemo(() => {
     const nextHeaders = new Headers();
     nextHeaders.set("Content-Type", "application/json");
@@ -86,8 +86,14 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
     return nextHeaders;
   }, [token]);
 
-  const commentsKey = postId ? ["post-comments", postId, token, "infinite"] as const : ["video-comments", videoId, "infinite"] as const;
-  const repliesKey = postId ? ["post-comment-replies", postId, token] as const : ["comment-replies", videoId] as const;
+  const commentsKey = useMemo(
+    () => (postId ? (["post-comments", postId, token, "infinite"] as const) : (["video-comments", videoId, "infinite"] as const)),
+    [postId, videoId, token],
+  );
+  const repliesKey = useMemo(
+    () => (postId ? (["post-comment-replies", postId, token] as const) : (["comment-replies", videoId] as const)),
+    [postId, videoId, token],
+  );
   const rootQuery = useInfiniteQuery({
     queryKey: commentsKey,
     refetchInterval: refreshInterval ?? false,
@@ -110,15 +116,19 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   const videoCommentCount = useSyncExternalStore(subscribeToVideo,
     () => queryClient.getQueryData<VideoT>(["video", videoId])?.comment_count, () => undefined);
   const parents = useMemo(() => uniqueComments(data?.pages.flatMap(page => page.comments) ?? []), [data]);
-  const replyEntries = Object.entries(replyPages);
-  const replyRequests = replyEntries.flatMap(([id, state]) => Array.from({ length: state.pages }, (_, index) => ({ id, page: index + 1, state })));
-  const visibleCommentIds = new Set(parents.map(comment => comment.id));
+  const rootIdSet = useMemo(() => new Set(parents.map(comment => comment.id)), [parents]);
+  const replyEntries = useMemo(() => Object.entries(replyPages), [replyPages]);
+  const replyRequests = useMemo(
+    () => replyEntries.flatMap(([id, state]) => Array.from({ length: state.pages }, (_, index) => ({ id, page: index + 1, state }))),
+    [replyEntries],
+  );
+  const visibleCommentIds = new Set(rootIdSet);
   for (const { id, page } of replyRequests) {
     queryClient.getQueryData<FetchCommentRepliesT>([...repliesKey, id, page, COMMENT_PAGE_SIZE])?.replies.forEach(comment => visibleCommentIds.add(comment.id));
   }
   Object.values(postedReplies).flat().forEach(comment => visibleCommentIds.add(comment.id));
   const activeReplyIds = new Set(replyEntries.filter(([id, state]) => state.comment.reply_count > 0 &&
-    (isMobile ? id === mobileThreadId : isThreadOpen(id, parents, expanded, [], replyPages, visibleCommentIds))).map(([id]) => id));
+    (isMobile ? id === mobileThreadId : isThreadOpen(id, parents, expanded, [], replyPages, visibleCommentIds, rootIdSet))).map(([id]) => id));
   const repliesQueries = useQueries({
     queries: replyRequests.map(({ id, page }) => ({
       queryKey: [...repliesKey, id, page, COMMENT_PAGE_SIZE],
@@ -142,15 +152,27 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
     element.style.height = `${element.scrollHeight}px`;
   };
 
-  const repliesByParent: Record<string, VideoCommentT[]> = {};
-  const replyQueriesById: Record<string, typeof repliesQueries> = {};
-  replyRequests.forEach(({ id }, index) => (replyQueriesById[id] ??= []).push(repliesQueries[index]));
-  for (const [id, queries] of Object.entries(replyQueriesById)) {
-    repliesByParent[id] = uniqueComments([...queries.flatMap(query => query.data?.replies ?? []), ...(postedReplies[id] ?? [])]);
-  }
-  const hydratedCommentsMap = new Map<string, VideoCommentT>();
-  for (const comment of [...parents, ...Object.values(repliesByParent).flat()]) hydratedCommentsMap.set(comment.id, comment);
-  const repliesTreeByParent = buildRepliesTree(parents, repliesByParent);
+  const replyQueriesById = useMemo(() => {
+    const grouped: Record<string, typeof repliesQueries> = {};
+    replyRequests.forEach(({ id }, index) => (grouped[id] ??= []).push(repliesQueries[index]));
+    return grouped;
+  }, [replyRequests, repliesQueries]);
+  const repliesByParent = useMemo(() => {
+    const map: Record<string, VideoCommentT[]> = {};
+    for (const [id, queries] of Object.entries(replyQueriesById)) {
+      map[id] = uniqueComments([...queries.flatMap(query => query.data?.replies ?? []), ...(postedReplies[id] ?? [])]);
+    }
+    return map;
+  }, [replyQueriesById, postedReplies]);
+  const hydratedCommentsMap = useMemo(() => {
+    const map = new Map<string, VideoCommentT>();
+    for (const comment of parents) map.set(comment.id, comment);
+    for (const replies of Object.values(repliesByParent)) {
+      for (const comment of replies) map.set(comment.id, comment);
+    }
+    return map;
+  }, [parents, repliesByParent]);
+  const repliesTreeByParent = useMemo(() => buildRepliesTree(parents, repliesByParent), [parents, repliesByParent]);
   const replyResultsRef = useRef(replyQueriesById);
   replyResultsRef.current = replyQueriesById;
   const loadMoreReplies = useCallback((id: string) => {
@@ -210,7 +232,8 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
       const parentId = variables.parent_id ?? null;
       updateCachedComments(item => changeReplyCount(item, parentId, 1), normalized);
       changeTotalCount(1);
-      setValue("");
+      draftValueRef.current = "";
+      setComposerResetNonce(n => n + 1);
       setReplyingTo(null);
       autoResize();
       if (parentId) {
@@ -302,7 +325,7 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   const toggleReplies = (parentId: string) => {
     const parent = hydratedCommentsMap.get(parentId);
     if (parent) ensureReplyPage(parent);
-    if (typeof window !== "undefined" && window.matchMedia("(max-width: 500px)").matches) {
+    if (isMobile) {
       setMobileThreadDirection("forward");
       setMobileThreadPhase("enter");
       setMobileThreadStack((prev) => [...prev, parentId]);
@@ -357,9 +380,10 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
       if (scrollToComment(commentId)) return;
       if (attempts >= 8) return;
       attempts += 1;
-      window.setTimeout(tryScroll, 90);
+      navigateTimerRef.current = window.setTimeout(tryScroll, 90);
     };
 
+    if (navigateTimerRef.current !== null) window.clearTimeout(navigateTimerRef.current);
     requestAnimationFrame(() => {
       requestAnimationFrame(tryScroll);
     });
@@ -428,6 +452,12 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
       if (focusResetTimeoutRef.current) {
         window.clearTimeout(focusResetTimeoutRef.current);
       }
+      if (navigateTimerRef.current !== null) {
+        window.clearTimeout(navigateTimerRef.current);
+      }
+      if (mobileCloseTimerRef.current !== null) {
+        window.clearTimeout(mobileCloseTimerRef.current);
+      }
     };
   }, []);
 
@@ -474,13 +504,13 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
     deleteMutation.mutate(comment);
   };
 
-  const submitComment = () => {
+  const submitComment = (content?: string) => {
     if (!can(P.commentsCreate)) return;
-    const content = value.trim();
-    if (!content || submitMutation.isPending) return;
+    const trimmed = (typeof content === "string" ? content : draftValueRef.current).trim();
+    if (!trimmed || submitMutation.isPending) return;
 
     submitMutation.mutate({
-      content,
+      content: trimmed,
       ...(replyingTo ? { parent_id: replyingTo.id } : {}),
     });
   };
@@ -509,11 +539,14 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
   }, [mobileThreadId, mobileThreadPhase]);
 
   const closeMobileThreadLevel = () => {
+    if (mobileThreadPhase === "exit") return;
     if (mobileThreadId) void queryClient.cancelQueries({ queryKey: [...repliesKey, mobileThreadId] });
     setMobileThreadDirection("back");
     setMobileThreadPhase("exit");
 
-    window.setTimeout(() => {
+    if (mobileCloseTimerRef.current !== null) window.clearTimeout(mobileCloseTimerRef.current);
+    mobileCloseTimerRef.current = window.setTimeout(() => {
+      mobileCloseTimerRef.current = null;
       setMobileThreadStack((prev) => prev.slice(0, -1));
       setMobileThreadPhase("enter");
     }, 220);
@@ -542,9 +575,9 @@ function ContentComments({ videoId, postId, variant = "inline", onClose, refresh
         maxLength={postId ? 500 : undefined}
         userProfileImage={userProfileImage}
         replyingTo={replyingTo}
-        value={value}
+        resetNonce={composerResetNonce}
         textareaRef={taRef}
-        onChange={setValue}
+        onChange={handleComposerChange}
         onCancelReply={() => {setReplyingTo(null); scrollBackTo?.classList.remove("replying"); setScrollBackTo(null);}}
         onAutoResize={autoResize}
         onSubmit={submitComment}

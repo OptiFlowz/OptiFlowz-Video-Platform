@@ -5,6 +5,8 @@ const messages = catalogues as Partial<Record<Locale, Record<string, Translation
 const brandValues: Record<string, string> = { BRAND_NAME, PLATFORM_NAME, POWERED_BY_NAME };
 const pluralRules = new Map<Locale, Intl.PluralRules>();
 
+const TEMPLATE_TOKEN_PATTERN = /\{\{(brand|param|rawParam)\.([\w]+)\}\}/g;
+
 export function hasTranslation(key: string): boolean {
   return Object.hasOwn(messages.en, key);
 }
@@ -32,8 +34,10 @@ export function formatTranslation(locale: Locale, key: string, params?: Translat
     }
   }
 
+  if (!template.includes("{{")) return template;
+
   // A single replacement pass keeps user-supplied values out of template parsing.
-  return template.replace(/\{\{(brand|param|rawParam)\.([\w]+)\}\}/g, (_, kind: string, name: string) => {
+  return template.replace(TEMPLATE_TOKEN_PATTERN, (_, kind: string, name: string) => {
     if (kind === "brand") return brandValues[name] ?? "";
     if (kind === "rawParam") return String(params?.[name]);
     return String(params?.[name] ?? "");

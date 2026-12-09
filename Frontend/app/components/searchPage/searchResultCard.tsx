@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { VideoCardLink } from "~/components/shared/videoCardLink";
 import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
 import { isRoleLocked, type VideoCardAccess } from "~/authorization/videoAudience";
@@ -26,7 +26,7 @@ export type SearchResult = VideoCardAccess & {
   videoCount?: number;
 };
 
-export default function SearchResultCard({ result }: { result: SearchResult }) {
+function SearchResultCard({ result }: { result: SearchResult }) {
   const { t } = useI18n();
   const navigate = useSafeNavigate();
   const { isActive: previewActive, requested: previewRequested, start: startPreview, cancel: cancelPreview } = useDelayedHoverPreview();
@@ -102,3 +102,5 @@ export default function SearchResultCard({ result }: { result: SearchResult }) {
     </VideoCardLink>
   );
 }
+
+export default memo(SearchResultCard);

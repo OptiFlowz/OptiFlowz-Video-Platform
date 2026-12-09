@@ -109,7 +109,7 @@ function NestedReplyTree({
               onReact={onReact}
               isReactionPending={isReactionPending}
               isEditing={editingCommentId === reply.id}
-              editValue={editingValue}
+              editValue={editingCommentId === reply.id ? editingValue : ""}
               onEditStart={onEditStart}
               onEditChange={onEditChange}
               onEditCancel={onEditCancel}
@@ -231,7 +231,7 @@ export function CommentThread({
               onReact={onReact}
               isReactionPending={isReactionPending}
               isEditing={editingCommentId === comment.id}
-              editValue={editingValue}
+              editValue={editingCommentId === comment.id ? editingValue : ""}
               onEditStart={onEditStart}
               onEditChange={onEditChange}
               onEditCancel={onEditCancel}
@@ -358,7 +358,7 @@ export function MobileCommentThreadView({
             onReact={onReact}
             isReactionPending={isReactionPending}
             isEditing={editingCommentId === mobileThreadComment.id}
-            editValue={editingValue}
+            editValue={editingCommentId === mobileThreadComment.id ? editingValue : ""}
             onEditStart={onEditStart}
             onEditChange={onEditChange}
             onEditCancel={onEditCancel}
@@ -392,7 +392,7 @@ export function MobileCommentThreadView({
                     onReact={onReact}
                     isReactionPending={isReactionPending}
                     isEditing={editingCommentId === reply.id}
-                    editValue={editingValue}
+                    editValue={editingCommentId === reply.id ? editingValue : ""}
                     onEditStart={onEditStart}
                     onEditChange={onEditChange}
                     onEditCancel={onEditCancel}

@@ -31,7 +31,6 @@ function setup(t) {
     '~/functions': { formatDuration: () => '1:00' },
     '~/auth/session': { getToken: () => 'token' },
     '~/components/authPrompt/guestLoginGate': { useSafeNavigate: () => () => {}, navigateOrPromptOnAuthError: async () => {} },
-    '~/context': { CurrentNavContext: React.createContext({ setCurrentNav() {} }) },
     '~/i18n': { useI18n: () => ({ t: key => require('../app/locales/en.json')[key] ?? key }) },
     'next/image': { __esModule: true, default: ({ fill, ...props }) => React.createElement('img', props) },
   };
@@ -54,46 +53,44 @@ function setup(t) {
   return { root, load };
 }
 
-for (const vertical of [false, true]) {
-  test(`${vertical ? 'vertical' : 'collection'} role-locked card keeps its banner, with no preview or watch link`, async t => {
-    const { root, load } = setup(t);
-    const Item = load(vertical ? 'app/components/searchPage/verticalSlider/item.tsx' : 'app/components/itemSlider/item.tsx');
-    const props = { id: 'restricted', title: 'Members video', duration: 60, duration_seconds: 60,
-      thumbnail: '/banner.webp', thumbnail_url: '/banner.webp', preview_url: '/unused.webp',
-      audience_mode: 'selected_roles', can_watch: false };
-    await act(() => root.render(React.createElement(Item, { props })));
-    const banner = document.querySelector('[data-locked-banner="true"]');
-    assert.ok(banner.querySelector('svg'));
-    assert.equal(banner.querySelector('.duration'), null);
-    assert.equal(banner.querySelector('small').textContent, 'Insufficient permissions');
-    assert.equal(banner.querySelector('img').getAttribute('src'), '/banner.webp');
-    await act(() => banner.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })));
-    assert.equal(document.querySelector('img[src="/unused.webp"], a'), null);
-    await act(() => root.render(React.createElement(Item, { props: { ...props, can_watch: true } })));
-    assert.ok(document.querySelector('a[href="/video/restricted"]'));
-    assert.equal(document.querySelector('.duration').textContent, '1:00');
-    assert.equal(document.querySelector('.videoLockOverlay'), null);
-  });
+test('collection role-locked card keeps its banner, with no preview or watch link', async t => {
+  const { root, load } = setup(t);
+  const Item = load('app/components/itemSlider/item.tsx');
+  const props = { id: 'restricted', title: 'Members video', duration: 60, duration_seconds: 60,
+    thumbnail: '/banner.webp', thumbnail_url: '/banner.webp', preview_url: '/unused.webp',
+    audience_mode: 'selected_roles', can_watch: false };
+  await act(() => root.render(React.createElement(Item, { props })));
+  const banner = document.querySelector('[data-locked-banner="true"]');
+  assert.ok(banner.querySelector('svg'));
+  assert.equal(banner.querySelector('.duration'), null);
+  assert.equal(banner.querySelector('small').textContent, 'Insufficient permissions');
+  assert.equal(banner.querySelector('img').getAttribute('src'), '/banner.webp');
+  await act(() => banner.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })));
+  assert.equal(document.querySelector('img[src="/unused.webp"], a'), null);
+  await act(() => root.render(React.createElement(Item, { props: { ...props, can_watch: true } })));
+  assert.ok(document.querySelector('a[href="/video/restricted"]'));
+  assert.equal(document.querySelector('.duration').textContent, '1:00');
+  assert.equal(document.querySelector('.videoLockOverlay'), null);
+});
 
-  test(`${vertical ? 'vertical' : 'collection'} card requests signed preview only after pointer/focus intent`, async t => {
-    const { root, load } = setup(t);
-    const Item = load(vertical ? 'app/components/searchPage/verticalSlider/item.tsx' : 'app/components/itemSlider/item.tsx');
-    const signedPreview = 'https://image.mux.com/video/animated.webp?token=keep-exact-signature';
-    await act(() => root.render(React.createElement(Item, { props: {
-      id: 'video', title: 'Test', duration: 60, duration_seconds: 60,
-      thumbnail: '/thumbnail.webp', thumbnail_url: '/thumbnail.webp', preview_url: signedPreview,
-      percentage_watched: 0, progress_seconds: 0,
-    } })));
-    const thumbnail = document.querySelector('img[alt="Thumbnail"]');
-    assert.equal(thumbnail.getAttribute('loading'), 'lazy');
-    await act(() => thumbnail.dispatchEvent(new window.Event('load')));
-    assert.equal(document.querySelector('img[alt="Thumbnail preview"]'), null);
-    await act(() => document.querySelector('a').dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })));
-    assert.equal(document.querySelector('img[alt="Thumbnail preview"]').getAttribute('src'), signedPreview);
-    await act(() => document.querySelector('a').dispatchEvent(new window.FocusEvent('focusout', { bubbles: true })));
-    assert.equal(document.querySelectorAll('img[alt="Thumbnail preview"]').length, 1);
-  });
-}
+test('collection card requests signed preview only after pointer/focus intent', async t => {
+  const { root, load } = setup(t);
+  const Item = load('app/components/itemSlider/item.tsx');
+  const signedPreview = 'https://image.mux.com/video/animated.webp?token=keep-exact-signature';
+  await act(() => root.render(React.createElement(Item, { props: {
+    id: 'video', title: 'Test', duration: 60, duration_seconds: 60,
+    thumbnail: '/thumbnail.webp', thumbnail_url: '/thumbnail.webp', preview_url: signedPreview,
+    percentage_watched: 0, progress_seconds: 0,
+  } })));
+  const thumbnail = document.querySelector('img[alt="Thumbnail"]');
+  assert.equal(thumbnail.getAttribute('loading'), 'lazy');
+  await act(() => thumbnail.dispatchEvent(new window.Event('load')));
+  assert.equal(document.querySelector('img[alt="Thumbnail preview"]'), null);
+  await act(() => document.querySelector('a').dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })));
+  assert.equal(document.querySelector('img[alt="Thumbnail preview"]').getAttribute('src'), signedPreview);
+  await act(() => document.querySelector('a').dispatchEvent(new window.FocusEvent('focusout', { bubbles: true })));
+  assert.equal(document.querySelectorAll('img[alt="Thumbnail preview"]').length, 1);
+});
 
 const bannerFile = path.join(__dirname, '../app/components/homePage/HomeBanner.tsx');
 if (fs.existsSync(bannerFile)) {

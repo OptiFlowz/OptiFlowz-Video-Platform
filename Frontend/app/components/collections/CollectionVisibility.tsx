@@ -5,6 +5,7 @@ import { useAuthorization } from '~/authorization/authorization';
 import { P } from '~/authorization/permissions';
 import { PrivateSVG, PublicSVG } from '~/constants';
 import { useI18n } from '~/i18n';
+import { useMediaQuery } from '~/hooks/useMediaQuery';
 import { usePopupPresence } from '~/hooks/usePopupPresence';
 import RowActionSheet from '~/components/library/rowActionSheet';
 import { updateCollectionVisibility } from './api';
@@ -15,7 +16,8 @@ export default function CollectionVisibility({ collection, disabled = false }: {
   const { canOwn } = useAuthorization();
   const client = useQueryClient();
   const canEdit = canOwn(P.collectionsUpdateOwn, P.collectionsUpdateAny, collection.created_by);
-  const [open, setOpen] = useState(false), [mobile, setMobile] = useState(false);
+  const [open, setOpen] = useState(false);
+  const mobile = useMediaQuery('(max-width: 768px)');
   const presence = usePopupPresence(open);
   const [draft, setDraft] = useState(collection.visibility);
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
@@ -25,12 +27,6 @@ export default function CollectionVisibility({ collection, disabled = false }: {
   const dialogId = useId();
   const close = () => { if (!pending.current) setOpen(false); };
 
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 768px)');
-    const update = () => setMobile(media.matches);
-    update(); media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
   useEffect(() => { if (!canEdit || disabled) setOpen(false); }, [canEdit, disabled]);
   useLayoutEffect(() => {
     if (!presence.mounted || mobile) return;
@@ -48,8 +44,6 @@ export default function CollectionVisibility({ collection, disabled = false }: {
   useEffect(() => {
     if (!open || !presence.mounted) return;
     const button = trigger.current;
-    const overflow = document.body.style.overflow;
-    if (mobile) document.body.style.overflow = 'hidden';
     panel.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
     const outside = (event: MouseEvent) => {
       if (!panel.current?.contains(event.target as Node) && !button?.contains(event.target as Node)) close();
@@ -66,7 +60,6 @@ export default function CollectionVisibility({ collection, disabled = false }: {
     document.addEventListener('mousedown', outside); document.addEventListener('keydown', keys);
     return () => {
       document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', keys);
-      if (mobile) document.body.style.overflow = overflow;
       if (button?.isConnected) button.focus({ preventScroll: true });
     };
   }, [open, presence.mounted, mobile]);

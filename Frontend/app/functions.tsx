@@ -9,13 +9,47 @@ function getIntlLocale(locale: string): string {
     return locale;
 }
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+const compactNumberFormatters = new Map<string, Intl.NumberFormat>();
+const plainNumberFormatters = new Map<string, Intl.NumberFormat>();
+
+function getDateFormatter(locale: string): Intl.DateTimeFormat {
+    let formatter = dateFormatters.get(locale);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat(locale, {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+        });
+        dateFormatters.set(locale, formatter);
+    }
+    return formatter;
+}
+
+function getCompactNumberFormatter(locale: string): Intl.NumberFormat {
+    let formatter = compactNumberFormatters.get(locale);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat(locale, {
+            notation: "compact",
+            maximumFractionDigits: 1,
+        });
+        compactNumberFormatters.set(locale, formatter);
+    }
+    return formatter;
+}
+
+function getPlainNumberFormatter(locale: string): Intl.NumberFormat {
+    let formatter = plainNumberFormatters.get(locale);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat(locale);
+        plainNumberFormatters.set(locale, formatter);
+    }
+    return formatter;
+}
+
 export function formatDate(date: string): string{
     const locale = getIntlLocale(getCurrentLocale());
-    return new Intl.DateTimeFormat(locale, {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(date));
+    return getDateFormatter(locale).format(new Date(date));
 }
 
 export function formatViews(views: number): string{
@@ -25,13 +59,10 @@ export function formatViews(views: number): string{
 
     if(views >= 1000)
         return translate("viewsLabel", {
-          count: new Intl.NumberFormat(locale, {
-            notation: "compact",
-            maximumFractionDigits: 1,
-          }).format(views)
+          count: getCompactNumberFormatter(locale).format(views)
         });
 
-    return translate("pluralViews", { count: new Intl.NumberFormat(locale).format(views) });
+    return translate("pluralViews", { count: getPlainNumberFormatter(locale).format(views) });
 }
 
 export function formatDuration(duration: number): string{

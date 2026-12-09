@@ -3,7 +3,7 @@ import { useI18n } from '~/i18n';
 import { SearchSVG } from '~/constants';
 import Pagination from '~/components/library/pagination';
 import EditorPopup from './EditorPopup';
-import { CertificateTemplateCard } from './CertificateTemplates';
+import { CertificateTemplateCard } from './CertificatePreviewParts';
 import type { CertificateTemplate } from './certificateApi';
 import { styles } from './shared';
 

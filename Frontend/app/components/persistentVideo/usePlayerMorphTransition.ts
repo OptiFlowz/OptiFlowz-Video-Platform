@@ -51,21 +51,42 @@ export function usePlayerMorphTransition(
   // player scrolls naturally with the document, while this ref is only read if
   // a later route change starts a morph animation.
   useEffect(() => {
-    if (mode === "hidden") return;
+    if (mode !== "full") return;
 
+    let frame = 0;
     const capture = () => {
+      frame = 0;
       if (currentModeRef.current !== "full" || animationRef.current) return;
       const player = playerRef.current;
       if (!player) return;
       previousRectRef.current = readVisualRect(player);
     };
 
-    window.addEventListener("scroll", capture, { capture: true, passive: true });
-    window.visualViewport?.addEventListener("scroll", capture, { passive: true });
+    const scheduleCapture = (event?: Event) => {
+      const player = playerRef.current;
+      if (!player) return;
+      const target = event?.target;
+      if (
+        target &&
+        target !== window &&
+        target !== document &&
+        target !== window.visualViewport &&
+        target instanceof Node &&
+        !target.contains(player)
+      ) {
+        return;
+      }
+      if (frame) return;
+      frame = requestAnimationFrame(capture);
+    };
+
+    window.addEventListener("scroll", scheduleCapture, { capture: true, passive: true });
+    window.visualViewport?.addEventListener("scroll", scheduleCapture, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", capture, true);
-      window.visualViewport?.removeEventListener("scroll", capture);
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleCapture, true);
+      window.visualViewport?.removeEventListener("scroll", scheduleCapture);
     };
   }, [mode, playerRef]);
 

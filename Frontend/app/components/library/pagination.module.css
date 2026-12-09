@@ -56,12 +56,16 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), border-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease);
 }
 
 .pages .pageButton:hover:not(:disabled) {
   background: var(--background3);
   border-color: var(--accentBlue2);
+}
+
+.pages .pageButton:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .pages .pageButton[aria-current="page"] {

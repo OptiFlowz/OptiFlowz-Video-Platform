@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '~/i18n';
 import { AddSVG, DeleteSVG } from '~/constants';
 import { formatDuration } from '~/functions';
@@ -13,10 +13,11 @@ import { typeLabels, type Quiz, type Candidate, type Question, type Category, ty
 import { allocationValid, nextPosition, questionCount } from './readiness';
 import { numberDraftValue, type NumberDraft } from './numberDraft';
 import CandidateList from './CandidateList';
-import QuestionEditor from './QuestionEditor';
 import { saveRequirement } from './saveRequirement';
 import { PartSelectionHeader, usePartSelection } from './PartSelection';
 import RequirementCard, { type RuleThreshold } from './RequirementCard';
+
+const LazyQuestionEditor = lazy(() => import('./QuestionEditor'));
 
 type PartProps = { quiz: Quiz; editable: boolean; onBack?: () => void };
 const scrollClass = `quizPopupScroll ${styles.popupScroll} ${styles.partBody}`;
@@ -76,8 +77,8 @@ export function Candidates({ quiz, editable, onBack, onDirty = () => {} }: PartP
   const { t } = useI18n(), bankAccess = useAccess('questions');
   const linked = useAll<Candidate>(`/${quiz.id}/questions`, 'questions');
   const sources = useAll<Source>(`/${quiz.id}/sources`, 'sources');
-  const bank = useAll<Question>('/questions', 'questions', bankAccess.read);
   const [adding, setAdding] = useState(false), [filter, setFilter] = useState(''), [categoryFilter, setCategoryFilter] = useState('');
+  const bank = useAll<Question>('/questions', 'questions', bankAccess.read && adding);
   const bankCategories = [...new Map((bank.data ?? []).filter(q => q.user_id === quiz.user_id && q.category).map(q => [q.category!.id, q.category!])).values()];
   const [selected, setSelected] = useState<string[]>([]);
   const selectAll = useRef<HTMLInputElement>(null);
@@ -136,13 +137,13 @@ export function Candidates({ quiz, editable, onBack, onDirty = () => {} }: PartP
       {!linked.data?.length && linked.isSuccess && <p className={styles.partEmpty}>{t('quizNoQuestionsYet')}</p>}
     </div><Footer onBack={onBack} busy={action.busy} />
     <EditorPopup open={adding} title={t('quizAddQuestion')} description={t('qeCandidatesHelp')} onClose={() => { if (!action.busy) setAdding(false); }} wide>
-      <div className={scrollClass}><Notice {...action} /><LoadState query={bank} /><LoadState query={sources} variant="inline" /><Select label={t('qeCategory')} value={categoryFilter} values={[{ value: '', label: t('qeAllCategories') }, { value: '__uncategorized__', label: t('qeUncategorized') }, ...bankCategories.map(category => ({ value: category.id, label: category.name }))]} onChange={setCategoryFilter} /><input className={styles.partFilter} type="search" placeholder={t('qeFilterQuestions')} aria-label={t('qeFilterQuestions')} value={filter} onChange={e => setFilter(e.target.value)} />
+      {adding && <><div className={scrollClass}><Notice {...action} /><LoadState query={bank} /><LoadState query={sources} variant="inline" /><Select label={t('qeCategory')} value={categoryFilter} values={[{ value: '', label: t('qeAllCategories') }, { value: '__uncategorized__', label: t('qeUncategorized') }, ...bankCategories.map(category => ({ value: category.id, label: category.name }))]} onChange={setCategoryFilter} /><input className={styles.partFilter} type="search" placeholder={t('qeFilterQuestions')} aria-label={t('qeFilterQuestions')} value={filter} onChange={e => setFilter(e.target.value)} />
         {bank.data?.filter(q => q.user_id === quiz.user_id && q.content.toLowerCase().includes(filter.toLowerCase()) && (!categoryFilter || (q.category?.id ?? '__uncategorized__') === categoryFilter)).map(q => <div className={`${styles.partCard} ${included.has(q.id) ? styles.usedQuestion : ''}`} key={q.id}><div className={styles.partCardBody}><div className={styles.partText}><p>{q.content || t('qeUntitledQuestion')}</p><small>{t(typeLabels[q.type])} · {q.category?.name || t('qeUncategorized')}</small></div><button type="button" className={`${styles.icon} ${styles.addIcon}`} aria-label={`${t('quizAddQuestion')}: ${q.content}`} disabled={action.busy || !linked.isSuccess || !sources.isSuccess || included.has(q.id)} onClick={() => void mutate(async () => { await request(`/${quiz.id}/questions`, 'POST', { question_id: q.id, position: nextPosition(linked.data!, sources.data!) }); })}>{AddSVG}</button></div></div>)}
-      </div><Footer busy={action.busy} onBack={() => setAdding(false)} />
+      </div><Footer busy={action.busy} onBack={() => setAdding(false)} /></>}
     </EditorPopup>
     <EditorPopup wide open={!!editingQuestion} title={t('quizEditQuestion')} onClose={() => void closeQuestion()}>
-      {editingQuestion && <QuestionEditor key={editingQuestion} id={editingQuestion} onDirty={reportQuestionDirty} onClose={() => void closeQuestion()}
-        onSaved={() => { reportQuestionDirty(false); setEditingQuestion(null); }} />}
+      {editingQuestion && <Suspense fallback={null}><LazyQuestionEditor key={editingQuestion} id={editingQuestion} onDirty={reportQuestionDirty} onClose={() => void closeQuestion()}
+        onSaved={() => { reportQuestionDirty(false); setEditingQuestion(null); }} /></Suspense>}
     </EditorPopup>
     <ConfirmDialog {...dialogProps} />
   </>;

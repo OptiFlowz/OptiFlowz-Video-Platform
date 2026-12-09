@@ -7,6 +7,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -167,15 +168,24 @@ function GeographicBreakdownSection({
   const mapPanFrameRef = useRef<number | null>(null);
   const pendingMapViewRef = useRef<MapView | null>(null);
   const countryPopupRef = useRef<CountryPopupHandle | null>(null);
+  const mapRectRef = useRef<DOMRect | null>(null);
 
-  const geographicCountries = Object.entries(breakdown)
-    .filter(([, country]) => country.totalViews > 0)
-    .sort(([, a], [, b]) => b.totalViews - a.totalViews);
-  const maxCountryViews = Math.max(
-    1,
-    ...geographicCountries
-      .filter(([code]) => code.toUpperCase() !== "OTHER")
-      .map(([, country]) => country.totalViews),
+  const geographicCountries = useMemo(
+    () =>
+      Object.entries(breakdown)
+        .filter(([, country]) => country.totalViews > 0)
+        .sort(([, a], [, b]) => b.totalViews - a.totalViews),
+    [breakdown],
+  );
+  const maxCountryViews = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...geographicCountries
+          .filter(([code]) => code.toUpperCase() !== "OTHER")
+          .map(([, country]) => country.totalViews),
+      ),
+    [geographicCountries],
   );
 
   const applyMapView = useCallback((view: MapView) => {
@@ -268,7 +278,8 @@ function GeographicBreakdownSection({
   }, [isError, isLoading, scheduleMapView]);
 
   const updateMapTooltip = (country: WorldMapCountry, event: React.MouseEvent<SVGPathElement>) => {
-    const rect = mapRef.current?.getBoundingClientRect();
+    const rect = mapRef.current?.getBoundingClientRect() ?? null;
+    mapRectRef.current = rect;
     const tooltip = mapTooltipRef.current;
     if (!rect || !tooltip) return;
     const data = breakdown[country.id.toUpperCase()];
@@ -282,15 +293,19 @@ function GeographicBreakdownSection({
   };
 
   const moveMapTooltip = (_country: WorldMapCountry, event: React.MouseEvent<SVGPathElement>) => {
-    const rect = mapRef.current?.getBoundingClientRect();
+    const rect = mapRectRef.current ?? mapRef.current?.getBoundingClientRect() ?? null;
     const tooltip = mapTooltipRef.current;
     if (!rect || !tooltip) return;
+    mapRectRef.current = rect;
 
     tooltip.style.left = `${event.clientX - rect.left}px`;
     tooltip.style.top = `${event.clientY - rect.top}px`;
   };
 
-  const hideMapTooltip = () => mapTooltipRef.current?.removeAttribute("data-visible");
+  const hideMapTooltip = () => {
+    mapRectRef.current = null;
+    mapTooltipRef.current?.removeAttribute("data-visible");
+  };
   const openCountryPopup = (code: string, data: GeographicCountry) => countryPopupRef.current?.open(code, data);
 
   return (

@@ -1,7 +1,6 @@
 import DefaultThumbnail from "../../../assets/DefaultThumbnail.webp";
-import { useContext, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { Link } from "react-router";
-import { CurrentNavContext } from "~/context";
 import type { VideoPlaylistT } from "~/types";
 import PlaylistInfo from "../playlistInfo";
 import { LibrarySVG, LockSVG } from "~/constants";
@@ -14,8 +13,12 @@ function PlaylistItem({props, featured}: {props: VideoPlaylistT, featured?:boole
     const newThumbnailUrl = failedThumbnail === requestedThumbnail ? DefaultThumbnail : requestedThumbnail;
     const [loadedThumbnail, setLoadedThumbnail] = useState<string>();
     const isLoading = loadedThumbnail !== newThumbnailUrl;
-
-    const {setCurrentNav} = useContext(CurrentNavContext);
+    const thumbnailRef = useCallback(
+        (image: HTMLImageElement | null) => {
+            if (image?.complete && image.naturalWidth > 0) setLoadedThumbnail(newThumbnailUrl);
+        },
+        [newThumbnailUrl],
+    );
 
     const playlistLink = featured ? `/playlist/${props.id || 0}` : `?p=${props.id || 0}`;
 
@@ -24,7 +27,6 @@ function PlaylistItem({props, featured}: {props: VideoPlaylistT, featured?:boole
             className={`item playlistItem ${featured ? "featured" : ""}`}
             to={playlistLink}
             preventScrollReset={!featured}
-            onClick={() => setCurrentNav(-1)}
         >
             <span className="itemThumbnail">
                 {isLoading && <span className="itemThumbnailSkeleton skeleton-thumbnail" aria-hidden="true" />}
@@ -34,7 +36,7 @@ function PlaylistItem({props, featured}: {props: VideoPlaylistT, featured?:boole
                     alt={t("thumbnail")}
                     loading="lazy"
                     decoding="async"
-                    ref={image => { if (image?.complete && image.naturalWidth > 0) setLoadedThumbnail(newThumbnailUrl); }}
+                    ref={thumbnailRef}
                     onLoad={() => setLoadedThumbnail(newThumbnailUrl)}
                     onError={() => { setFailedThumbnail(requestedThumbnail); setLoadedThumbnail(newThumbnailUrl); }}
                 />
@@ -61,4 +63,4 @@ function PlaylistItem({props, featured}: {props: VideoPlaylistT, featured?:boole
     );
 }
 
-export default PlaylistItem;
+export default memo(PlaylistItem);

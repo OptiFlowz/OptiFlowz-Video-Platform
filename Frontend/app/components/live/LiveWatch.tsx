@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { isGuestAuthError, leaveGatedRouteForLoginPrompt } from '~/components/authPrompt/guestLoginGate';
@@ -11,7 +11,7 @@ import type { SimilarT, VideoT } from '~/types';
 import { fetchVectorVideos } from '~/videoDiscovery';
 import { usePersistentVideo } from '../persistentVideo/persistentVideoProvider';
 import VideoInfo from '../playPage/playerCollection/videoInfo';
-import CommentsSection from '../playPage/commentsSection';
+import CommentsLoading from '../playPage/commentCollection/commentsLoading';
 import Similar from '../playPage/playerCollection/similar';
 import InPlaylist from '../playPage/inPlaylist';
 import LiveStatus from './LiveStatus';
@@ -19,6 +19,8 @@ import { useLiveDetails } from './useLiveStream';
 import LivePlaybackView from './LivePlaybackView';
 import { liveRequest, type LiveDetails } from './api';
 import './live.css';
+
+const CommentsSection = lazy(() => import('../playPage/commentsSection'));
 
 export default function LiveWatch() {
   useLocalizedPageTitle('liveTitle');
@@ -136,7 +138,7 @@ function LiveWatchContent({ live }: { live: LiveDetails }) {
         </div>
         {hasRecording && <>
           {!!video.playlists?.length && <InPlaylist props={video.playlists}/>}
-          <div className="liveWatchComments"><CommentsSection key={recordingId} videoId={recordingId!} refreshInterval={15000}/></div>
+          <div className="liveWatchComments"><Suspense fallback={<CommentsLoading />}><CommentsSection key={recordingId} videoId={recordingId!} refreshInterval={15000}/></Suspense></div>
         </>}
       </div>
     </div>

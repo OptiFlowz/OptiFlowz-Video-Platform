@@ -39,19 +39,6 @@ export default function MyPostsPage() {
   const [menuPost, setMenuPost] = useState<{ id: string; title: string }>();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPresence = usePopupPresence(menuOpen);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [menuOpen]);
   const [saveError, setSaveError] = useState('');
   const [busy, setBusy] = useState<string>();
   const [querySearch, setQuerySearch] = useState('');

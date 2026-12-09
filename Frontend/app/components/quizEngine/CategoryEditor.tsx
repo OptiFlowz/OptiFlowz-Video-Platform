@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useI18n } from '~/i18n';
 import { AddSVG, DeleteSVG, EditSVG, MatchingQuestionSVG, MultipleChoiceQuestionSVG, SearchSVG, SingleChoiceQuestionSVG } from '~/constants';
 import Pagination from '~/components/library/pagination';
@@ -8,8 +8,9 @@ import { request } from './api';
 import { Field, Notice, LoadState, useAction, useAccess, useAll, useDetail, styles } from './shared';
 import { typeLabels, type Category, type Question } from './model';
 import { reconcileCategoryMembers, sameCategoryMembers } from './categoryMembership';
-import QuestionEditor from './QuestionEditor';
 import EditorPopup, { EditorActions } from './EditorPopup';
+
+const LazyQuestionEditor = lazy(() => import('./QuestionEditor'));
 
 type CategoryCallbacks = { onSaved: (id: string) => void; onDirty: (dirty: boolean) => void; onCreated?: (category: Category) => void; onClose?: () => void; presentation?: 'page' | 'popup' };
 const questionIcons = { single_choice: SingleChoiceQuestionSVG, multiple_choice: MultipleChoiceQuestionSVG, matching: MatchingQuestionSVG };
@@ -90,7 +91,7 @@ function CategoryForm({ initial, onSaved, onDirty, onCreated, onClose, presentat
       {addingQuestions && <CategoryQuestionPicker questions={candidates.filter(q => !ids.includes(q.id))} onAdd={id => setIds(current => current.includes(id) ? current : [...current, id])} onClose={() => setAddingQuestions(false)} />}
     </EditorPopup>
     <EditorPopup wide open={!!editingQuestion} title={t('quizEditQuestion')} onClose={() => void closeQuestion()}>
-      {editingQuestion && <QuestionEditor key={editingQuestion} id={editingQuestion} onDirty={setQuestionDirty} onClose={() => void closeQuestion()} onSaved={() => { setQuestionDirty(false); setEditingQuestion(null); }} />}
+      {editingQuestion && <Suspense fallback={null}><LazyQuestionEditor key={editingQuestion} id={editingQuestion} onDirty={setQuestionDirty} onClose={() => void closeQuestion()} onSaved={() => { setQuestionDirty(false); setEditingQuestion(null); }} /></Suspense>}
     </EditorPopup><ConfirmDialog {...dialogProps} />
   </>;
 }

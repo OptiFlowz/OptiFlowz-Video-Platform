@@ -2,13 +2,25 @@ import type { VideoCommentT } from "~/types";
 import { getCurrentLocale } from "~/i18n";
 import type { CommentTreeNode } from "./types";
 
+const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+
+function getRelativeTimeFormatter(locale: string): Intl.RelativeTimeFormat {
+  let formatter = relativeTimeFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    relativeTimeFormatters.set(locale, formatter);
+  }
+  return formatter;
+}
+
 export function timeAgo(iso: string) {
   const then = new Date(iso).getTime();
   const now = Date.now();
   const diffSec = Math.round((now - then) / 1000);
 
-  const locale = getCurrentLocale() === "sr" ? "sr-Latn-RS" : getCurrentLocale();
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const currentLocale = getCurrentLocale();
+  const locale = currentLocale === "sr" ? "sr-Latn-RS" : currentLocale;
+  const rtf = getRelativeTimeFormatter(locale);
 
   const abs = Math.abs(diffSec);
   const minute = 60;

@@ -57,11 +57,13 @@ function ColorControl({ label, value, onChange }: { label: string; value: string
 export default function QrStyler() {
   const { t } = useI18n();
   const headingId = useId();
+  const [opened, setOpened] = useState(false);
   const [code, setCode] = useState(() => snippet('certificate.qr_code_data_uri'));
   const [preview, setPreview] = useState({ code: '', image: '', error: '' });
   const [copied, setCopied] = useState(false), [copyError, setCopyError] = useState('');
   const parsed = useMemo(() => { try { return { value: readQrSnippet(code), error: '' }; } catch (error) { return { value: null, error: (error as Error).message }; } }, [code]);
   useEffect(() => {
+    if (!opened) return;
     setCopied(false); setCopyError('');
     if (!parsed.value) return;
     let cancelled = false;
@@ -70,7 +72,7 @@ export default function QrStyler() {
         .catch(error => { if (!cancelled) setPreview({ code, image: '', error: (error as Error).message }); });
     }, 160);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [code, parsed]);
+  }, [opened, code, parsed]);
   useEffect(() => { if (!copied) return; const timer = window.setTimeout(() => setCopied(false), 2000); return () => window.clearTimeout(timer); }, [copied]);
   const patch = (values: Record<string, string | null>) => { if (parsed.value) setCode(updateQrSnippet(code, values)); };
   const params = parsed.value?.parameters ?? {};
@@ -95,9 +97,9 @@ export default function QrStyler() {
       </div>}
     </div>;
   };
-  return <details className={styles.qrStyler} aria-labelledby={headingId}>
+  return <details className={styles.qrStyler} aria-labelledby={headingId} onToggle={event => { if (event.currentTarget.open) setOpened(true); }}>
     <summary><h2 id={headingId}>QR · {t('privacyCustomize')}</h2></summary>
-    <div className={styles.qrStylerContent}>
+    {opened && <div className={styles.qrStylerContent}>
       <div className={styles.qrStylerLayout}>
         <aside className={styles.qrPreviewPanel} aria-label={`QR ${t('postPreview')}`}>
           <div className={styles.qrPreviewHeading}><h3>{t('postPreview')}</h3><span>{params.size ?? '512'} × {params.size ?? '512'} px</span></div>
@@ -124,6 +126,6 @@ export default function QrStyler() {
         <Suspense fallback={<textarea aria-label="QR HTML" readOnly value={code} />}><CodeEditor language="html" label="QR HTML" value={code} onChange={setCode} /></Suspense>
       </div>
       {error && <p role="alert" className={styles.qrError}>{error}</p>}
-    </div>
+    </div>}
   </details>;
 }

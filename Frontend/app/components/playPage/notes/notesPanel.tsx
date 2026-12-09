@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MutableRefObject } from "react";
 import { Link } from "react-router";
 import { NotesSVG, AddSVG, BookmarkSVG, CloseSVG, DeleteSVG, EditSVG } from "~/constants";
 import { useI18n } from "~/i18n";
@@ -6,10 +6,28 @@ import { noteColor, noteColors, noteTime, parseNoteTime, useVideoNotes, type Not
 import { ConfirmDialog } from "~/components/confirmPopup/confirmDialog";
 import styles from "./notes.module.css";
 
+function LiveNoteTime({ videoId, timeRef }: { videoId: string; timeRef: MutableRefObject<number> }) {
+  const [wholeSeconds, setWholeSeconds] = useState(() => Math.floor(timeRef.current));
+  useEffect(() => {
+    setWholeSeconds(Math.floor(timeRef.current));
+    const receive = (event: Event) => {
+      const detail = (event as CustomEvent<{ videoId?: string; seconds: number }>).detail;
+      if (detail?.videoId === videoId && Number.isFinite(detail.seconds)) {
+        const nextWhole = Math.floor(detail.seconds);
+        setWholeSeconds(prev => prev === nextWhole ? prev : nextWhole);
+      }
+    };
+    window.addEventListener("player:time", receive);
+    window.dispatchEvent(new CustomEvent("player:time-request", { detail: { videoId } }));
+    return () => window.removeEventListener("player:time", receive);
+  }, [videoId, timeRef]);
+  return <span className={styles.addTime}>{noteTime(wholeSeconds)}</span>;
+}
+
 export default function NotesPanel({ videoId, duration, request }: { videoId: string; duration: number; request?: OpenNotesDetail }) {
   const { t } = useI18n();
   const notes = useVideoNotes(videoId);
-  const [time, setTime] = useState(0);
+  const timeRef = useRef(0);
   const [draft, setDraft] = useState<{ note?: VideoNote; time: number } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -17,7 +35,7 @@ export default function NotesPanel({ videoId, duration, request }: { videoId: st
   useEffect(() => {
     const receive = (event: Event) => {
       const detail = (event as CustomEvent<{ videoId?: string; seconds: number }>).detail;
-      if (detail?.videoId === videoId && Number.isFinite(detail.seconds)) setTime(detail.seconds);
+      if (detail?.videoId === videoId && Number.isFinite(detail.seconds)) timeRef.current = detail.seconds;
     };
     window.addEventListener("player:time", receive);
     window.dispatchEvent(new CustomEvent("player:time-request", { detail: { videoId } }));
@@ -42,7 +60,7 @@ export default function NotesPanel({ videoId, duration, request }: { videoId: st
   if (!notes.canRead) return <p className={styles.message} role="status">{t(notes.authError ? "notesLoadError" : "notesNoAccess")}</p>;
   return <section className={styles.panel} aria-label={t("myNotes")}>
     <ConfirmDialog open={deleting !== null} title={t("notesDelete")} message={t("notesDeleteConfirm")} yesText={t("delete")} noText={t("cancel")} onYes={() => { if (deleting && !notes.mutation.isPending) { const id = deleting; setDeleting(null); void remove(id); } }} onNo={() => { if (!notes.mutation.isPending) setDeleting(null); }} />
-    <div className={styles.toolbar}><p>{t("notesPrivate")}</p>{notes.canCreate && !draft && <button className={styles.addNote} disabled={notes.notes.length >= 100 || notes.mutation.isPending} onClick={() => { setError(""); setDeleting(null); setDraft({ time }); }}><span className={styles.addIcon}>{AddSVG}</span><span>{t("notesAdd")}</span><span className={styles.addTime}>{noteTime(time)}</span></button>}</div>
+    <div className={styles.toolbar}><p>{t("notesPrivate")}</p>{notes.canCreate && !draft && <button className={styles.addNote} disabled={notes.notes.length >= 100 || notes.mutation.isPending} onClick={() => { setError(""); setDeleting(null); setDraft({ time: timeRef.current }); }}><span className={styles.addIcon}>{AddSVG}</span><span>{t("notesAdd")}</span><LiveNoteTime videoId={videoId} timeRef={timeRef} /></button>}</div>
     {notes.notes.length >= 100 && <p className={styles.muted}>{t("notesLimit")}</p>}
     {notes.isError && <div className={styles.error} role="alert">{t("notesLoadError")} <button onClick={() => void notes.refetch()}>{t("notesRetry")}</button></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}

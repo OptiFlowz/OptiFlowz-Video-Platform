@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useI18n } from '~/i18n';
 import { LoadState, styles, useAccess, useDetail } from './shared';
 import { ManagedAttemptQuestions } from './AttemptPlayer';
-import { AttemptFacts, OutcomeLabel, ParticipantAvatar } from './QuizResults';
+import { AttemptFacts, OutcomeLabel, ParticipantAvatar } from './QuizResultsShared';
 import { attemptStatusLabels, managedReviewQuestions, type ManagedAttemptDetail } from './quizResultsModel';
 import type { Quiz } from './model';
 import css from './quizResults.module.css';

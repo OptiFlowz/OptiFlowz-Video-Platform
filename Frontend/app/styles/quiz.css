@@ -670,7 +670,7 @@
 .videoQuizPage .videoQuizDangerButton,
 .videoQuizPage .videoQuizGridButton,
 .videoQuizPage .videoQuizReviewLink {
-  transition: all 0.18s ease;
+  transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), border-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease), opacity var(--motion-fast, 165ms) ease;
 }
 
 .videoQuizPage .videoQuizGhostButton,

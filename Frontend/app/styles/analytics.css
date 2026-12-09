@@ -313,12 +313,13 @@ main.videoAnalyticsPage .videoAnalyticsOverviewCard{
   border-radius: 20px;
   background-color: var(--background3);
   box-shadow: 0 2px 6px var(--background15);
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition: box-shadow var(--motion-base, 230ms) var(--ease-out-smooth, ease), border-color var(--motion-base, 230ms) var(--ease-out-smooth, ease), transform var(--motion-base, 230ms) var(--ease-out-smooth, ease);
 }
 
 main.videoAnalyticsPage .videoAnalyticsOverviewCard:hover{
-  box-shadow: 0 6px 14px var(--background15);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accentBlue2) 38%, var(--border1));
+  box-shadow: 0 8px 20px var(--background15);
+  transform: translateY(-2px);
 }
 
 main.videoAnalyticsPage .videoAnalyticsOverviewCard:nth-child(2),
@@ -356,6 +357,18 @@ main.videoAnalyticsPage .videoAnalyticsOverviewCard.loading{
   background: var(--backgroundGradient1);
   background-size: 200% 100%;
   animation: shimmer 2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce){
+  main.videoAnalyticsPage .videoAnalyticsOverviewCard{
+    transition: none;
+  }
+  main.videoAnalyticsPage .videoAnalyticsOverviewCard:hover{
+    transform: none;
+  }
+  main.videoAnalyticsPage .videoAnalyticsOverviewCard.loading{
+    animation: none;
+  }
 }
 
 main.videoAnalyticsPage .videoAnalyticsOverviewError{

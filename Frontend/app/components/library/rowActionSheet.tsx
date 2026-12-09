@@ -21,6 +21,21 @@ export default function RowActionSheet({ label, open, visible, onClose, classNam
     return setupSettingsSheetDrag(sheet, () => closeRef.current(), () => true);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape") return;
+      closeRef.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   return <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={label}
     className={`rowActionSheet relative w-full max-w-lg rounded-t-3xl bg-(--background1) pb-safe popupMotionPanel ${visible ? "isOpen" : ""} ${className}`}
     onClick={event => event.stopPropagation()}>

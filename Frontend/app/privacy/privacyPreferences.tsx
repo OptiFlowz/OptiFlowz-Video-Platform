@@ -80,7 +80,7 @@ export function PrivacyPreferencesProvider({ children }: { children: React.React
   const [isHydrated, setIsHydrated] = useState(false);
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
   const preferencesPopup = usePopupPresence(showPrivacyUi && isPreferencesOpen);
-  const [draft, setDraft] = useState<PrivacyPreferences>(defaultPreferences);
+  const [draft, setDraft] = useState<PrivacyPreferences>({ necessary: true, personalization: true });
 
   useEffect(() => {
     const stored = readStoredPreferences();
@@ -112,9 +112,9 @@ export function PrivacyPreferencesProvider({ children }: { children: React.React
   }, []);
 
   const openPreferences = useCallback(() => {
-    setDraft(preferences);
+    setDraft(hasDecision ? preferences : { necessary: true, personalization: true });
     setIsPreferencesOpen(true);
-  }, [preferences]);
+  }, [hasDecision, preferences]);
 
   useEffect(() => {
     if (!isPreferencesOpen) return;

@@ -10,7 +10,7 @@ import { LoadState, Notice, useAction, styles } from './shared';
 import { engineKey, request } from './api';
 import type { Quiz } from './model';
 import { QuizSVG } from '~/constants';
-import { CertificateHtmlPreview } from './CertificateTemplates';
+import { CertificateHtmlPreview } from './CertificatePreviewParts';
 import CertificateChooser from './CertificateChooser';
 
 export default function QuizCertificate({ quiz, editable, onDirty }: { quiz: Quiz; editable: boolean; onDirty: (dirty: boolean) => void }) {

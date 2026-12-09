@@ -4,7 +4,7 @@ import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
 import { AddSVG, SearchSVG } from "~/constants";
 import Sidebar from "../myVideosPage/sidebar/sidebar";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getToken } from "~/functions";
 import type { FetchMyPlaylistsT, MyPlaylistT } from "~/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,12 +89,16 @@ function MyPlaylistsPage() {
   };
 
   const currentPlaylists = data?.playlists ?? EMPTY_PLAYLISTS;
+  const selectedPlaylistIds = useMemo(
+    () => new Set(selectedPlaylists.map((playlist) => playlist.id)),
+    [selectedPlaylists],
+  );
 
-  const itemsArray = currentPlaylists.map((item, index) => (
+  const itemsArray = currentPlaylists.map((item) => (
     <PlaylistRow
-      key={`${item.id}${index}`}
+      key={item.id}
       props={item}
-      isSelected={selectedPlaylists.some((playlist) => playlist.id === item.id)}
+      isSelected={selectedPlaylistIds.has(item.id)}
       setSelectedPlaylists={setSelectedPlaylists}
     />
   ));

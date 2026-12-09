@@ -3,6 +3,7 @@ import { ThumbnailDropZone, isThumbnailImage } from "../shared/thumbnailDropZone
 import "~/styles/editor.css";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -132,16 +133,23 @@ function EditPlaylistPage() {
   const { data: playlistVideosData, isPending: videosLoading, isError: videosError, refetch: reloadVideos } = useQuery({
     queryKey: [`playlist-edit-videos-${playlistId}`],
     queryFn: async ({ signal }) => {
-      const videos: PlaylistVideoT[] = [];
-      let page = 1;
-      while (true) {
-        const result = await fetchFn<PlaylistVideosT>({ route: `api/playlists/${playlistId}/videos?limit=100&page=${page}`,
-          options: { method: "GET", headers: myHeaders.current, signal } });
-        videos.push(...result.videos);
-        if (!result.pagination.hasNextPage || page >= result.pagination.totalPages) break;
-        page++;
+      const first = await fetchFn<PlaylistVideosT>({
+        route: `api/playlists/${playlistId}/videos?limit=100&page=1`,
+        options: { method: "GET", headers: myHeaders.current, signal },
+      });
+      if (!first.pagination.hasNextPage || first.pagination.totalPages <= 1) {
+        return { videos: first.videos };
       }
-      return { videos };
+      const restPages = Array.from({ length: first.pagination.totalPages - 1 }, (_, i) => i + 2);
+      const rest = await Promise.all(
+        restPages.map(page =>
+          fetchFn<PlaylistVideosT>({
+            route: `api/playlists/${playlistId}/videos?limit=100&page=${page}`,
+            options: { method: "GET", headers: myHeaders.current, signal },
+          }),
+        ),
+      );
+      return { videos: [...first.videos, ...rest.flatMap(r => r.videos)] };
     },
     enabled: !!token && !!playlistId,
     refetchOnWindowFocus: false,
@@ -498,6 +506,13 @@ function EditPlaylistPage() {
     }
   };
 
+  const includedVideoIds = useMemo(() => playlistVideos.map(video => video.id), [playlistVideos]);
+  const videoActionsRef = useRef({ handlePlaylistVideoMove, handleDeletePlaylistVideo, handleAddPlaylistVideo });
+  videoActionsRef.current = { handlePlaylistVideoMove, handleDeletePlaylistVideo, handleAddPlaylistVideo };
+  const stablePlaylistVideoMove = useCallback((id: string, targetId: string) => void videoActionsRef.current.handlePlaylistVideoMove(id, targetId), []);
+  const stableDeletePlaylistVideo = useCallback((id: string) => void videoActionsRef.current.handleDeletePlaylistVideo(id), []);
+  const stableAddPlaylistVideo = useCallback((video: PlaylistVideoT) => void videoActionsRef.current.handleAddPlaylistVideo(video), []);
+
   if (!playlistId) {
     return (
       <main className={`uploadMain ${statusStyles.page} ${styles.page}`}>
@@ -775,7 +790,7 @@ function EditPlaylistPage() {
                   <div className="formGroup">
                     {videosLoading ? <p className="formHint" role="status">{t("playlistLoading")}</p> : videosError ? <div role="alert"><p>{t("playlistLoadFailed")}</p><button type="button" className="saveCaptionsBtn" onClick={() => void reloadVideos()}>{t("usersRetry")}</button></div> : playlistVideos.length ? (
                       <>
-                        <PlaylistVideoList videos={playlistVideos} disabled={videosBusy} onMove={handlePlaylistVideoMove} onDelete={handleDeletePlaylistVideo} />
+                        <PlaylistVideoList videos={playlistVideos} disabled={videosBusy} onMove={stablePlaylistVideoMove} onDelete={stableDeletePlaylistVideo} />
 
                         <div className="captionsActions">
                           <p className="formHint">
@@ -797,7 +812,7 @@ function EditPlaylistPage() {
                 <section className="editSection">
                   <h2 className="editSectionTitle">{t('playlistAddVideos')}</h2>
                   <p className="formHint">{t('playlistVideoPickerHelp')}</p>
-                  <PlaylistVideoPicker included={playlistVideos.map(video => video.id)} busy={videosBusy || videosLoading || videosError} addingId={isAddingVideoId} onAdd={video => void handleAddPlaylistVideo(video)} />
+                  <PlaylistVideoPicker included={includedVideoIds} busy={videosBusy || videosLoading || videosError} addingId={isAddingVideoId} onAdd={stableAddPlaylistVideo} />
                 </section>
             </aside>
           </div>

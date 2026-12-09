@@ -11,7 +11,7 @@ import { getPost, reactToPost } from './api';
 import { withPostReaction, type Post, type PostReaction } from './model';
 import { postFeedFilter, updatePostReaction } from './reactionCache';
 
-const CommentsSection = lazy(() => import('../playPage/commentCollection/commentsSection'));
+const CommentsSection = lazy(() => import('../playPage/commentsSection'));
 
 type CommentControls = { commentsOpen: boolean; commentsId: string; onToggleComments: () => void };
 

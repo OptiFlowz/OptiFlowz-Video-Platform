@@ -15,7 +15,8 @@ main.channelPage .postCard > .postAuthor { display: flex; flex-direction: row; f
 .postImage { width: 100%; max-height: 600px; object-fit: cover; border-radius: 8px; }
 .postInset figcaption { margin-bottom: 10px; }
 .postOptions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-.postOption { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 12px 14px; border-radius: 10px; background: var(--background2); color: var(--text1); text-align: start; cursor: pointer; }
+.postOption { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 12px 14px; border-radius: 10px; background: var(--background2); color: var(--text1); text-align: start; cursor: pointer; transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease); }
+.postOption:enabled:active { transform: scale(0.99); }
 .postOption:enabled:hover, a.postVideoMention:hover { background: var(--background3); }
 .postOptionFill { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: -1; border-radius: inherit; background: var(--background2); min-width: 0; transition: width .55s cubic-bezier(.22, 1, .36, 1), min-width .55s cubic-bezier(.22, 1, .36, 1), background-color .25s ease; }
 .postOption.isSelected .postOptionFill { background: var(--accentOrange); }
@@ -42,9 +43,10 @@ main.channelPage .postCard > .postAuthor { display: flex; flex-direction: row; f
 .postPollResultFeedback .postPollFeedback { margin: 0; padding-top: 10px; }
 
 .postVideoBlock > p { margin-bottom: 14px; }
-.postVideoMention { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--background2); color: var(--text1); }
+.postVideoMention { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--background2); color: var(--text1); transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease); }
 .postVideoBanner { width: 32%; aspect-ratio: 16/9; overflow: hidden; border-radius: 8px; }
-.postVideoBanner > img { width: 100%; height: 100%; object-fit: cover; }
+.postVideoBanner > img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--motion-slow, 320ms) var(--ease-out-smooth, ease); }
+a.postVideoMention:hover .postVideoBanner > img { transform: scale(1.04); }
 .postVideoMention > div { min-width: 0; }
 .postVideoMention strong { font-size: .95rem; line-height: 1.4; display: block; }
 .postVideoMention small { display: block; margin-block: 4px 8px; color: var(--text2); }
@@ -83,10 +85,12 @@ main.myPostsPage #selectedButtons { flex-wrap: wrap; margin-left: 0; }
 .postDialogHeading h2 { font-size: 1.4rem; font-weight: 600; }
 .postDialog button { cursor: pointer; }
 .postDialog button:disabled { cursor: not-allowed; opacity: .5; }
-.postIconButton, .postBlockActions button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; background: var(--background2); color: var(--text1); border-radius: 50%; }
+.postIconButton, .postBlockActions button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; background: var(--background2); color: var(--text1); border-radius: 50%; transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease); }
+.postIconButton:enabled:active, .postBlockActions button:enabled:active { transform: scale(0.93); }
 .postDialog svg { width: 20px; height: 20px; flex-shrink: 0; }
 .postEditorTabs { display: flex; gap: 8px; margin-block: 20px; }
-.postEditorTabs button { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; background: var(--background2); color: var(--text1); }
+.postEditorTabs button { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; background: var(--background2); color: var(--text1); transition: background-color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), color var(--motion-fast, 165ms) var(--ease-out-smooth, ease), transform var(--motion-instant, 110ms) var(--ease-press, ease); }
+.postEditorTabs button:enabled:active { transform: scale(0.97); }
 .postIconButton:enabled:hover, .postBlockActions button:enabled:hover,
 .postSecondary:enabled:hover, .postEditorTabs button[aria-pressed="false"]:enabled:hover { background: var(--background3); }
 .postEditorTabs button[aria-pressed="true"] { background: var(--accentBlue); color: var(--borderWhite); }

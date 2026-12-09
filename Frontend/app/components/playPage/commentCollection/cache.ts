@@ -3,7 +3,7 @@ import type { FetchCommentRepliesT, FetchVideoCommentsT, VideoCommentT } from "~
 export const COMMENT_PAGE_SIZE = 20;
 export type ReplyPage = { comment: VideoCommentT; pages: number };
 
-export function isThreadOpen(id: string, roots: VideoCommentT[], expanded: Record<string, boolean>, mobileStack: string[], pages: Record<string, ReplyPage>, visibleIds: Set<string>) {
+export function isThreadOpen(id: string, roots: VideoCommentT[], expanded: Record<string, boolean>, mobileStack: string[], pages: Record<string, ReplyPage>, visibleIds: Set<string>, rootIds?: Set<string>) {
   const visited = new Set<string>();
   let current: string | null = id;
   while (current) {
@@ -11,7 +11,7 @@ export function isThreadOpen(id: string, roots: VideoCommentT[], expanded: Recor
     visited.add(current);
     const parent: VideoCommentT | undefined = pages[current]?.comment;
     if (!parent) return false;
-    if (!parent.parent_id) return roots.some(root => root.id === parent.id);
+    if (!parent.parent_id) return rootIds ? rootIds.has(parent.id) : roots.some(root => root.id === parent.id);
     current = parent.parent_id;
   }
   return false;

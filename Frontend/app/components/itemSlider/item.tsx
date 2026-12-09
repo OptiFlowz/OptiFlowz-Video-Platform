@@ -5,13 +5,12 @@ import { getVideoThumbnail } from "~/components/shared/videoMedia";
 import { isRoleLocked } from "~/authorization/videoAudience";
 import { VideoCardLink } from "~/components/shared/videoCardLink";
 import { VideoLockOverlay } from "~/components/shared/videoLockOverlay";
-import { useCallback, useContext, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import ContentInfo from "~/components/contentInfo";
 import { formatDuration } from "~/functions";
 import { getToken } from "~/auth/session";
 import { navigateOrPromptOnAuthError, useSafeNavigate } from "~/components/authPrompt/guestLoginGate";
 import type { PlaylistVideoT } from "~/types";
-import { CurrentNavContext } from "~/context";
 import { useDelayedHoverPreview } from "~/components/shared/useDelayedHoverPreview";
 
 function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<PlaylistVideoT, "people"> & { people: { name: string }[] }, playlistIndex?: number, playlistId?: string, href?: string, live?: { status: import("../live/api").LiveStatus; scheduled_at?: string | null }}){
@@ -33,7 +32,6 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
         if (image?.complete && image.naturalWidth > 0) setLoadedThumbnail(newThumbnailUrl);
     }, [newThumbnailUrl]);
 
-    const {setCurrentNav} = useContext(CurrentNavContext);
     const navigate = useSafeNavigate();
     const params = new URLSearchParams();
     if (playlistId) {
@@ -62,12 +60,10 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
                             apiRoute,
                             targetHref,
                             navigate,
-                            onNavigate: () => setCurrentNav(-1),
                         });
                         return;
                     }
                 }
-                setCurrentNav(-1);
             }}
         >
             <span className="itemThumbnail" data-locked-banner={locked || undefined}>
@@ -118,4 +114,4 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
     );
 }
 
-export default Item;
+export default memo(Item);

@@ -1,7 +1,7 @@
 'use client';
 import '~/styles/editor.css';
 import '~/styles/quiz.css';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n } from '~/i18n';
@@ -114,18 +114,59 @@ function ResourceList({ headerTransfer, onCloseTransfer, resource, onEdit, onRes
   const { page: _page, limit: _limit, ...allFilters } = params;
   const allRows = useQuery({ queryKey: [...engineKey, token, access.user?.id, 'resource-filter', resource, allFilters], enabled: !!token && !!access.user?.id && access.read && filterLocally, retry: false,
     queryFn: ({ signal }) => all<Row>(resourcePaths[resource], resource, allFilters, signal) });
-  const query = filterLocally ? { ...allRows, data: allRows.data ? filterResourcePage(allRows.data, access.user?.id, scope, searchingQuestions ? search : '', page, limit) : undefined } : pagedQuery;
+  const filteredData = useMemo(
+    () => (filterLocally && allRows.data ? filterResourcePage(allRows.data, access.user?.id, scope, searchingQuestions ? search : '', page, limit) : undefined),
+    [filterLocally, allRows.data, access.user?.id, scope, searchingQuestions, search, page, limit],
+  );
+  const query = filterLocally ? { ...allRows, data: filteredData } : pagedQuery;
   const categories = useAll<Category>('/question-categories', 'categories', resource === 'questions' && categoryAccess.read);
-  const rows = query.data?.items ?? [];
-  const deletable = rows.filter(row => access.canOwn(resourcePermission(resource, 'delete_own'), resourcePermission(resource, 'delete_any'), row.user_id));
-  const selectable = resource === 'questions' ? rows.filter(row => row.user_id === access.user?.id || deletable.some(item => item.id === row.id)) : deletable;
-  const selectedDeletable = selected.filter(id => deletable.some(row => row.id === id));
-  const selectedOwn = selected.filter(id => rows.some(row => row.id === id && row.user_id === access.user?.id));
-  const checked = selectable.length > 0 && selectable.every(row => selected.includes(row.id));
+  const rows = useMemo(() => query.data?.items ?? [], [query.data?.items]);
+  const canOwn = access.canOwn;
+  const userId = access.user?.id;
+  const deletable = useMemo(
+    () => rows.filter(row => canOwn(resourcePermission(resource, 'delete_own'), resourcePermission(resource, 'delete_any'), row.user_id)),
+    [rows, canOwn, resource],
+  );
+  const deletableIds = useMemo(() => new Set(deletable.map(item => item.id)), [deletable]);
+  const selectable = useMemo(
+    () => (resource === 'questions' ? rows.filter(row => row.user_id === userId || deletableIds.has(row.id)) : deletable),
+    [resource, rows, userId, deletableIds, deletable],
+  );
+  const selectableIds = useMemo(() => new Set(selectable.map(item => item.id)), [selectable]);
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const selectedDeletable = useMemo(() => selected.filter(id => deletableIds.has(id)), [selected, deletableIds]);
+  const selectedOwn = useMemo(() => {
+    const ownIds = new Set(rows.filter(row => row.user_id === userId).map(row => row.id));
+    return selected.filter(id => ownIds.has(id));
+  }, [selected, rows, userId]);
+  const checked = selectable.length > 0 && selectable.every(row => selectedSet.has(row.id));
   useEffect(() => { if (selectAll.current) selectAll.current.indeterminate = selected.length > 0 && !checked; }, [selected, checked]);
   const remove = async (ids: string[]) => {
     if (!await confirm({ title: t('adminDelete'), message: t(resource === 'quizzes' ? 'qeDeleteQuiz' : resource === 'questions' ? 'qeDeleteQuestion' : 'qeDeleteCategory'), yesText: t('adminDelete'), noText: t('adminCancel') })) return;
-    await action.run(async () => { for (const id of ids) { await request(`${resourcePaths[resource]}/${id}`, 'DELETE'); setSelected(current => current.filter(value => value !== id)); } });
+    await action.run(async () => {
+      const removed = new Set<string>();
+      const concurrency = 4;
+      let firstError: unknown = null;
+      try {
+        for (let index = 0; index < ids.length; index += concurrency) {
+          const batch = ids.slice(index, index + concurrency);
+          const results = await Promise.allSettled(
+            batch.map(async id => {
+              await request(`${resourcePaths[resource]}/${id}`, 'DELETE');
+              removed.add(id);
+            }),
+          );
+          const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+          if (failed) {
+            firstError = failed.reason;
+            break;
+          }
+        }
+      } finally {
+        if (removed.size > 0) setSelected(current => current.filter(value => !removed.has(value)));
+      }
+      if (firstError !== null) throw firstError;
+    });
   };
   const createLabel = t(resource === 'quizzes' ? 'createQuiz' : resource === 'questions' ? 'quizAddQuestion' : 'qeCreateCategory');
   const sortHeading = (column: string, label: string) => <th className={`sortable ${sort === column ? 'active' : ''}`} aria-sort={sort === column ? order === 'asc' ? 'ascending' : 'descending' : 'none'}><LibrarySortButton label={t(label)} direction={sort === column ? order as 'asc' | 'desc' : null} onClick={() => { setSort(column); setOrder(sort === column && order === 'asc' ? 'desc' : 'asc'); setPage(1); }} /></th>;
@@ -157,10 +198,10 @@ function ResourceList({ headerTransfer, onCloseTransfer, resource, onEdit, onRes
       {resource !== 'categories' && <>{sortHeading('created_at', 'adminTableDate')}{resource === 'quizzes' && sortHeading('question_count', 'quizQuestionCount')}{sortHeading('updated_at', 'usersUpdated')}</>}
     </tr></thead><tbody>
       {rows.map(row => <tr key={row.id} data-question-type={resource === 'questions' ? row.type : undefined}><td><div className={styles.listIdentity}>
-        <input className={checkbox} type="checkbox" aria-label={`${t('quizSelect')}: ${row.title || row.name || row.content || row.id}`} disabled={action.busy || !selectable.some(item => item.id === row.id)} checked={selected.includes(row.id)} onChange={e => setSelected(e.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id))} />
+        <input className={checkbox} type="checkbox" aria-label={`${t('quizSelect')}: ${row.title || row.name || row.content || row.id}`} disabled={action.busy || !selectableIds.has(row.id)} checked={selectedSet.has(row.id)} onChange={e => setSelected(e.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id))} />
         <>{resource === 'quizzes' ? <QuizThumbnail src={row.thumbnail_url} /> : <span className={styles.quizThumbnail} aria-hidden="true">{resource === 'questions' ? (row.type ? questionIcons[row.type] : QuestionSVG) : CollectionsSVG}</span>}</>
         <div className={styles.listInfo}><button type="button" className={styles.rowTitle} title={row.title || row.name || row.content} onClick={() => onEdit(row.id)}>{row.title || row.name || row.content || t('qeUntitledQuestion')}</button>
-          <div className="managementRowActions">{resource === 'quizzes' && access.can('quizzes.participate') && <button type="button" title={t('quizStartQuiz')} aria-label={`${t('quizStartQuiz')}: ${row.title}`} onClick={() => navigateTo(`/quiz/${row.id}`)}>{PlaySVG}</button>}{resource === 'categories' && access.canAny(['questions.read_own', 'questions.read_any']) && <button type="button" title={t('qeBank')} aria-label={`${t('qeBank')}: ${row.name}`} onClick={() => onBrowseCategory(row.id, row.user_id)}>{SearchSVG}</button>}<button type="button" aria-label={`${t('adminOpen')}: ${row.title || row.name || row.content}`} title={t('adminOpen')} onClick={() => onEdit(row.id)}>{EditSVG}</button>{resource === 'quizzes' && canReadQuizResults(access, row.user_id) && <button type="button" title={t('quizResults')} aria-label={`${t('quizResults')}: ${row.title}`} onClick={() => onResults(row.id)}>{AnalyticsSVG}</button>}{deletable.some(item => item.id === row.id) && <button type="button" className="danger" disabled={action.busy} aria-label={`${t('adminDelete')}: ${row.title || row.name || row.content}`} title={t('adminDelete')} onClick={() => void remove([row.id])}>{DeleteSVG}</button>}</div>
+          <div className="managementRowActions">{resource === 'quizzes' && access.can('quizzes.participate') && <button type="button" title={t('quizStartQuiz')} aria-label={`${t('quizStartQuiz')}: ${row.title}`} onClick={() => navigateTo(`/quiz/${row.id}`)}>{PlaySVG}</button>}{resource === 'categories' && access.canAny(['questions.read_own', 'questions.read_any']) && <button type="button" title={t('qeBank')} aria-label={`${t('qeBank')}: ${row.name}`} onClick={() => onBrowseCategory(row.id, row.user_id)}>{SearchSVG}</button>}<button type="button" aria-label={`${t('adminOpen')}: ${row.title || row.name || row.content}`} title={t('adminOpen')} onClick={() => onEdit(row.id)}>{EditSVG}</button>{resource === 'quizzes' && canReadQuizResults(access, row.user_id) && <button type="button" title={t('quizResults')} aria-label={`${t('quizResults')}: ${row.title}`} onClick={() => onResults(row.id)}>{AnalyticsSVG}</button>}{deletableIds.has(row.id) && <button type="button" className="danger" disabled={action.busy} aria-label={`${t('adminDelete')}: ${row.title || row.name || row.content}`} title={t('adminDelete')} onClick={() => void remove([row.id])}>{DeleteSVG}</button>}</div>
         </div></div></td>
         <td data-label={t(resource === 'questions' ? 'quizQuestionType' : resource === 'categories' ? 'description' : 'adminTableStatus')}>{resource === 'questions' ? <span className={`managementStatus ${styles.questionTypeBadge}`}>{t(typeLabels[row.type!])}</span> : resource === 'categories' ? <span className={styles.tableText} title={row.description ?? undefined}>{row.description}</span> : <QuizStatus quiz={{ id: row.id, user_id: row.user_id, title: row.title ?? '', status: row.status! }} disabled={action.busy} />}</td>
         {resource === 'categories' && <td data-label={t('quizQuestionCount')} className={styles.questionCount}>{(row.question_count ?? 0).toLocaleString(locale)}</td>}

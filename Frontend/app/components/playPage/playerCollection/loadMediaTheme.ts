@@ -408,6 +408,18 @@ export function loadMediaTheme() {
  * instead. iOS native fullscreen temporarily falls back to Safari's native
  * cue renderer because custom DOM overlays are not included in that player.
  */
+const captionCleanups = new WeakMap<ShadowRoot, () => void>();
+
+export function cleanupMuxPlayerCaptions(player: MuxPlayerElement | null) {
+  const mediaRoot = player?.media?.shadowRoot;
+  if (!mediaRoot) return;
+  const cleanup = captionCleanups.get(mediaRoot);
+  if (cleanup) {
+    captionCleanups.delete(mediaRoot);
+    cleanup();
+  }
+}
+
 export function styleMuxPlayerCaptions(player: MuxPlayerElement | null) {
   if (player) setupCaptionPreferenceMenus(player);
 
@@ -433,7 +445,7 @@ export function styleMuxPlayerCaptions(player: MuxPlayerElement | null) {
   overlay.setAttribute("aria-hidden", "true");
   mediaRoot.append(overlay);
 
-  const trackedTextTracks = new WeakSet<TextTrack>();
+  const trackedTextTracks = new Set<TextTrack>();
   let captionPreferences = getCaptionPreferences();
   let captionBackgroundFrame = 0;
 
@@ -688,4 +700,24 @@ export function styleMuxPlayerCaptions(player: MuxPlayerElement | null) {
   applyCaptionPreferences(captionPreferences);
   syncControlVisibility();
   syncTextTracks();
+
+  captionCleanups.set(mediaRoot, () => {
+    if (captionBackgroundFrame) {
+      cancelAnimationFrame(captionBackgroundFrame);
+      captionBackgroundFrame = 0;
+    }
+    resizeObserver.disconnect();
+    controlVisibilityObserver.disconnect();
+    window.removeEventListener(CAPTION_PREFERENCES_EVENT, handleCaptionPreferences);
+    video.textTracks.removeEventListener("addtrack", syncTextTracks);
+    video.textTracks.removeEventListener("removetrack", syncTextTracks);
+    video.textTracks.removeEventListener("change", syncTextTracks);
+    trackedTextTracks.forEach((track) => {
+      track.removeEventListener("cuechange", renderCaptions);
+    });
+    trackedTextTracks.clear();
+    video.removeEventListener("webkitbeginfullscreen", enterNativeFullscreen);
+    video.removeEventListener("webkitendfullscreen", exitNativeFullscreen);
+    overlay.remove();
+  });
 }

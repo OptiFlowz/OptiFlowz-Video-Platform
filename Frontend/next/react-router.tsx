@@ -3,7 +3,7 @@
 import NextLink from "next/link";
 import { useParams as useNextParams, usePathname, useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
-import { forwardRef, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 type NavigationState = "idle" | "loading" | "submitting";
 type OnNavigateEventHandler = (event: { preventDefault: () => void }) => void;
@@ -131,47 +131,50 @@ export function NavLink({ to, className, children, end, ...props }: NavLinkProps
 export function useNavigate() {
   const router = useRouter();
 
-  return (
-    to:
-      | string
-      | number
-      | {
-          pathname?: string;
-          search?: string;
-          hash?: string;
-        },
-    options?: { replace?: boolean; preventScrollReset?: boolean; shallow?: boolean },
-  ) => {
-    if (typeof to === "number") {
-      if (to < 0) {
-        router.back();
+  return useCallback(
+    (
+      to:
+        | string
+        | number
+        | {
+            pathname?: string;
+            search?: string;
+            hash?: string;
+          },
+      options?: { replace?: boolean; preventScrollReset?: boolean; shallow?: boolean },
+    ) => {
+      if (typeof to === "number") {
+        if (to < 0) {
+          router.back();
+        }
+        return;
       }
-      return;
-    }
 
-    const href =
-      typeof to === "string"
-        ? to
-        : `${to.pathname ?? ""}${to.search ?? ""}${to.hash ?? ""}`;
+      const href =
+        typeof to === "string"
+          ? to
+          : `${to.pathname ?? ""}${to.search ?? ""}${to.hash ?? ""}`;
 
-    // Only opt in for URL-driven views within the same mounted page. Next's
-    // native History integration updates usePathname and preserves Back/Forward
-    // without fetching a new server component tree or remounting the page.
-    if (options?.shallow) {
-      if (options.replace) window.history.replaceState(null, "", href);
-      else window.history.pushState(null, "", href);
-      return;
-    }
+      // Only opt in for URL-driven views within the same mounted page. Next's
+      // native History integration updates usePathname and preserves Back/Forward
+      // without fetching a new server component tree or remounting the page.
+      if (options?.shallow) {
+        if (options.replace) window.history.replaceState(null, "", href);
+        else window.history.pushState(null, "", href);
+        return;
+      }
 
-    startNavigation(href);
+      startNavigation(href);
 
-    if (options?.replace) {
-      router.replace(href, { scroll: !options?.preventScrollReset });
-      return;
-    }
+      if (options?.replace) {
+        router.replace(href, { scroll: !options?.preventScrollReset });
+        return;
+      }
 
-    router.push(href, { scroll: !options?.preventScrollReset });
-  };
+      router.push(href, { scroll: !options?.preventScrollReset });
+    },
+    [router],
+  );
 }
 
 export function useLocation() {

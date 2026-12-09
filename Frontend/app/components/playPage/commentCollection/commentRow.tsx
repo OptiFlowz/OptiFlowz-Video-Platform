@@ -1,6 +1,6 @@
 import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { DeleteSVG, EditSVG, ReplySVG, ThumbIcon } from "~/constants";
 import { getToken } from "~/functions";
 import type { VideoCommentT } from "~/types";
@@ -53,13 +53,19 @@ function CommentRow({
 }: CommentRowProps) {
   const { t } = useI18n();
   const { can } = useAuthorization();
+  const isSignedIn = !!getToken();
   const userReaction = comment.my_reaction;
   const isLiked = userReaction === 1;
   const isDisliked = userReaction === -1;
   const trimmedEditValue = editValue.trim();
   const editTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const animTimerRef = useRef<number | null>(null);
   const [likeAnimation, setLikeAnimation] = useState(false);
   const [dislikeAnimation, setDislikeAnimation] = useState(false);
+
+  useEffect(() => () => {
+    if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -73,12 +79,13 @@ function CommentRow({
   }, [isEditing]);
 
   const handleReact = (reaction: "like" | "dislike") => {
+    if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
     if (reaction === "like") {
       setLikeAnimation(true);
-      window.setTimeout(() => setLikeAnimation(false), 300);
+      animTimerRef.current = window.setTimeout(() => setLikeAnimation(false), 300);
     } else {
       setDislikeAnimation(true);
-      window.setTimeout(() => setDislikeAnimation(false), 300);
+      animTimerRef.current = window.setTimeout(() => setDislikeAnimation(false), 300);
     }
 
     onReact(comment, reaction);
@@ -152,7 +159,7 @@ function CommentRow({
             aria-pressed={isLiked}
             onClick={() => handleReact("like")}
             className={`flex items-center transition ${isLiked ? "bookmarked" : ""}`}
-            disabled={isReactionPending || (!!getToken() && !can(P.commentsReact))}
+            disabled={isReactionPending || (isSignedIn && !can(P.commentsReact))}
           >
             <span className={`comment-reaction-icon ${likeAnimation ? "like-animate" : ""}`}>
               <ThumbIcon filled={isLiked} />
@@ -166,7 +173,7 @@ function CommentRow({
             aria-pressed={isDisliked}
             onClick={() => handleReact("dislike")}
             className={`flex items-center transition ${isDisliked ? "bookmarked" : ""}`}
-            disabled={isReactionPending || (!!getToken() && !can(P.commentsReact))}
+            disabled={isReactionPending || (isSignedIn && !can(P.commentsReact))}
           >
             <span className={`comment-reaction-icon rotated ${dislikeAnimation ? "dislike-animate" : ""}`}>
               <ThumbIcon filled={isDisliked} />
@@ -212,4 +219,4 @@ function CommentRow({
   );
 }
 
-export default CommentRow;
+export default memo(CommentRow);

@@ -65,35 +65,38 @@ function CustomSelect({
   const selectedOption = allOptions.find((option) => String(option.value) === stringValue) ?? options[selectedIndex];
 
   // Opening and positioning the menu leave even a long language list untouched.
-  const optionButtons = useMemo(() => options.map((option, index) => {
-    const selected = String(option.value) === stringValue;
-    return (
-      <button
-        key={`${option.value}-${index}`}
-        ref={(node) => {
-          optionRefs.current[index] = node;
-        }}
-        type="button"
-        role="option"
-        aria-selected={selected}
-        data-option-index={index}
-        disabled={option.disabled}
-        className={`customSelectOption ${selected ? "isSelected" : ""}`}
-      >
-        <span>{option.label}</span>
-        {option.completionLabel && (
-          <span className="customSelectCompletion" role="img" aria-label={option.completionLabel} title={option.completionLabel}>
-            {CheckSVG}
-          </span>
-        )}
-        {selected && option.completionLabel === undefined ? (
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m4.5 10.5 3.4 3.4 7.6-7.8" />
-          </svg>
-        ) : null}
-      </button>
-    );
-  }), [options, stringValue]);
+  const optionButtons = useMemo(() => {
+    if (!open) return null;
+    return options.map((option, index) => {
+      const selected = String(option.value) === stringValue;
+      return (
+        <button
+          key={`${option.value}-${index}`}
+          ref={(node) => {
+            optionRefs.current[index] = node;
+          }}
+          type="button"
+          role="option"
+          aria-selected={selected}
+          data-option-index={index}
+          disabled={option.disabled}
+          className={`customSelectOption ${selected ? "isSelected" : ""}`}
+        >
+          <span>{option.label}</span>
+          {option.completionLabel && (
+            <span className="customSelectCompletion" role="img" aria-label={option.completionLabel} title={option.completionLabel}>
+              {CheckSVG}
+            </span>
+          )}
+          {selected && option.completionLabel === undefined ? (
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m4.5 10.5 3.4 3.4 7.6-7.8" />
+            </svg>
+          ) : null}
+        </button>
+      );
+    });
+  }, [open, options, stringValue]);
 
   const prepareMenu = () => {
     const rect = rootRef.current?.getBoundingClientRect();
@@ -291,60 +294,61 @@ function CustomSelect({
         </span>
       </button>
 
-      <div
-        ref={menuRef}
-        className={`customSelectMenu ${openUpward ? "opensUpward" : ""}`}
-        aria-hidden={!open}
-      >
+      {open && (
         <div
-          id={listboxId}
-          className="customSelectMenuScroll"
-          role="listbox"
-          aria-label={ariaLabel}
-          ref={scrollerRef}
-          onClick={event => {
-            const button = (event.target as Element).closest<HTMLButtonElement>("[data-option-index]");
-            if (button) selectOption(options[Number(button.dataset.optionIndex)]);
-          }}
-          onKeyDown={event => {
-            const button = (event.target as Element).closest<HTMLButtonElement>("[data-option-index]");
-            if (!button) return;
-            const index = Number(button.dataset.optionIndex);
-            const option = options[index];
-            if (typeAhead && event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.stopPropagation();
-              focusMatchingOption(event.key, index);
-              return;
-            }
-            if (event.key !== "Shift") typeAheadRef.current = { text: "", lastTypedAt: 0 };
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              focusOption(findEnabledIndex(index, 1));
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              focusOption(findEnabledIndex(index, -1));
-            } else if (event.key === "Home") {
-              event.preventDefault();
-              focusOption(firstEnabledIndex);
-            } else if (event.key === "End") {
-              event.preventDefault();
-              const lastEnabled = [...options].reverse().findIndex((item) => !item.disabled);
-              focusOption(lastEnabled < 0 ? firstEnabledIndex : options.length - 1 - lastEnabled);
-            } else if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              selectOption(option);
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              closeMenu(true);
-            } else if (event.key === "Tab") {
-              closeMenu();
-            }
-          }}
+          ref={menuRef}
+          className={`customSelectMenu ${openUpward ? "opensUpward" : ""}`}
         >
-          {optionButtons}
+          <div
+            id={listboxId}
+            className="customSelectMenuScroll"
+            role="listbox"
+            aria-label={ariaLabel}
+            ref={scrollerRef}
+            onClick={event => {
+              const button = (event.target as Element).closest<HTMLButtonElement>("[data-option-index]");
+              if (button) selectOption(options[Number(button.dataset.optionIndex)]);
+            }}
+            onKeyDown={event => {
+              const button = (event.target as Element).closest<HTMLButtonElement>("[data-option-index]");
+              if (!button) return;
+              const index = Number(button.dataset.optionIndex);
+              const option = options[index];
+              if (typeAhead && event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+                focusMatchingOption(event.key, index);
+                return;
+              }
+              if (event.key !== "Shift") typeAheadRef.current = { text: "", lastTypedAt: 0 };
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                focusOption(findEnabledIndex(index, 1));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                focusOption(findEnabledIndex(index, -1));
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                focusOption(firstEnabledIndex);
+              } else if (event.key === "End") {
+                event.preventDefault();
+                const lastEnabled = [...options].reverse().findIndex((item) => !item.disabled);
+                focusOption(lastEnabled < 0 ? firstEnabledIndex : options.length - 1 - lastEnabled);
+              } else if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                selectOption(option);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                closeMenu(true);
+              } else if (event.key === "Tab") {
+                closeMenu();
+              }
+            }}
+          >
+            {optionButtons}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

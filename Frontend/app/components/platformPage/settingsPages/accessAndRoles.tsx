@@ -1,405 +1,28 @@
-import { permissionLabel, permissionGroupLabel } from "~/authorization/permissionLabels";
+"use client";
+
 import { useI18n } from "~/i18n";
 import { getRoleLabel } from "~/authorization/roleLabels";
 import { roleCatalogQuery, type ApiRole } from "~/authorization/roleCatalog";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { fetchFn } from "~/API";
 import { ConfirmDialog } from "~/components/confirmPopup/confirmDialog";
 import { useConfirm } from "~/components/confirmPopup/useConfirm";
-import {
-  AutoPlaySVG,
-  BookmarkSVG,
-  LibrarySVG,
-  PermissionAddCircleSVG,
-  PermissionAnalyticsSVG,
-  PermissionChatSVG,
-  PermissionClearSVG,
-  PermissionEditSVG,
-  PermissionEyeSVG,
-  PermissionHandSVG,
-  PermissionPaletteSVG,
-  PermissionSettingsSVG,
-  PermissionUsersSVG,
-  RoleAddSVG,
-  RoleDeleteSVG,
-  RoleWrenchSVG,
-  ShareSVG,
-  ThumbIcon,
-  UploadSVG,
-} from "~/constants";
+import { RoleAddSVG, RoleDeleteSVG, RoleWrenchSVG } from "~/constants";
 import PlatformSettingsHeader from "./platformSettingsHeader";
+import {
+  RoleEditorModal,
+  type PermissionGroup,
+  type PermissionId,
+  type PlatformRole,
+} from "./roleEditorModal";
 
-type PermissionId = string;
-
-type RolePermission = {
-  id: PermissionId;
-  key: string;
-  description: string;
-  group_name: string;
-  resource_type: string | null;
-  risk_level: "normal" | "sensitive" | "dangerous";
-};
-
-type PermissionGroup = {
-  name: string;
-  permissions: RolePermission[];
-};
+const LazyRoleOverviewChart = lazy(() => import("./roleOverviewChart"));
 
 type RolePermissionsResponse = {
   success: boolean;
   groups: PermissionGroup[];
 };
-
-type PlatformRole = {
-  id: string;
-  name: string;
-  type: "System" | "Custom";
-  users: number;
-  permissions: PermissionId[];
-  deniedPermissions: PermissionId[];
-  position: number;
-  isDefault: boolean;
-  canUpdate: boolean;
-  canDelete: boolean;
-};
-
-function getPermissionIcon(permission: RolePermission) {
-  const group = permission.group_name.toLowerCase();
-  const key = permission.key.toLowerCase();
-
-  if (key.includes("delete")) return RoleDeleteSVG;
-  if (key.includes("react")) return <ThumbIcon />;
-  if (key.includes("progress") || key.includes("participate")) return AutoPlaySVG;
-  if (key.includes("export")) return ShareSVG;
-  if (key.includes("save")) return BookmarkSVG;
-  if (key === "videos.create") return UploadSVG;
-  if (key.includes("library.read")) return LibrarySVG;
-  if (group === "analytics" || group === "reports") return PermissionAnalyticsSVG;
-  if (group === "comments") return PermissionChatSVG;
-  if (group === "members" || group === "people") return PermissionUsersSVG;
-  if (group === "roles") return PermissionSettingsSVG;
-  if (key.includes("create")) return PermissionAddCircleSVG;
-  if (key.includes("update") || key.includes("manage")) return PermissionEditSVG;
-  if (group === "quizzes") return PermissionPaletteSVG;
-  return PermissionEyeSVG;
-}
-
-const chartColors = [
-	"var(--analyticsChart1)",
-	"var(--analyticsChart2)",
-	"var(--analyticsChart3)",
-	"var(--analyticsChart4)",
-	"var(--analyticsChart5)",
-];
-
-function RoleOverview({ roles }: { roles: PlatformRole[] }) {
-  const { t, locale } = useI18n();
-  const label = (role: PlatformRole) => getRoleLabel(role.name, role.type === "System", t);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const totalUsers = roles.reduce((total, role) => total + role.users, 0);
-  const activeRole = activeIndex === null ? null : roles[activeIndex];
-
-  return (
-    <section className="platformSettingsCard roleOverviewCard">
-      <h2>{t("rolesOverview")}</h2>
-      <div className="roleOverviewLayout">
-        <div className="roleOverviewChart">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={roles}
-                dataKey="users"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                innerRadius="62%"
-                outerRadius="92%"
-                paddingAngle={1}
-                cornerRadius={3}
-                stroke="var(--background1)"
-                strokeWidth={2}
-                animationDuration={500}
-                onMouseEnter={(_, index) => setActiveIndex(index)}
-                onMouseLeave={() => setActiveIndex(null)}
-              >
-                {roles.map((role, index) => (
-                  <Cell key={role.id} fill={chartColors[index % chartColors.length]} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="roleOverviewCenter">
-            <strong>{activeRole?.users ?? totalUsers}</strong>
-            <span>{activeRole ? label(activeRole) : t("rolesAssignments")}</span>
-          </div>
-        </div>
-
-        <div className="roleOverviewLegend">
-          {roles.map((role, index) => {
-            const percentage = new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(totalUsers > 0 ? role.users / totalUsers : 0);
-            return (
-              <div className="roleOverviewLegendItem" key={role.id}>
-                <i style={{ backgroundColor: chartColors[index % chartColors.length] }} />
-                <span><strong>{label(role)}</strong><small>{role.users} ({percentage})</small></span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function RolePopup({
-  open,
-  role,
-  permissionGroups,
-  isPermissionsLoading,
-  permissionsError,
-  onRetryPermissions,
-  isSaving,
-  saveError,
-  onClose,
-  onSave,
-}: {
-  open: boolean;
-  role: PlatformRole | null;
-  permissionGroups: PermissionGroup[];
-  isPermissionsLoading: boolean;
-  permissionsError: Error | null;
-  onRetryPermissions: () => void;
-  isSaving: boolean;
-  saveError: Error | null;
-  onClose: () => void;
-  onSave: (name: string, selectedPermissions: PermissionId[], isDefault: boolean) => void;
-}) {
-  const { t } = useI18n();
-  const duration = 200;
-  const [mounted, setMounted] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [name, setName] = useState("");
-  const [selectedPermissions, setSelectedPermissions] = useState<PermissionId[]>([]);
-  const [isDefault, setIsDefault] = useState(false);
-  const nameInputRef = useRef<HTMLInputElement | null>(null);
-  const closeTimerRef = useRef<number | null>(null);
-  const permissions = useMemo(
-    () => permissionGroups.flatMap((group) => group.permissions),
-    [permissionGroups]
-  );
-  const allPermissionIds = useMemo(
-    () => permissions.map((permission) => permission.id),
-    [permissions]
-  );
-
-  useEffect(() => () => {
-    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-      setVisible(false);
-      setName(role?.name ?? "");
-      setSelectedPermissions(role?.permissions ?? []);
-      setIsDefault(role?.isDefault ?? false);
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        setVisible(true);
-        if (!role) nameInputRef.current?.focus();
-      }));
-      return;
-    }
-
-    setVisible(false);
-    closeTimerRef.current = window.setTimeout(() => setMounted(false), duration);
-  }, [open, role]);
-
-  useEffect(() => {
-    if (!open || !role || !permissions.length) return;
-
-    if (role.permissions.includes("*")) {
-      setSelectedPermissions(allPermissionIds);
-      return;
-    }
-
-    setSelectedPermissions(
-      permissions
-        .filter((permission) =>
-          role.permissions.includes(permission.id) ||
-          role.permissions.includes(permission.key)
-        )
-        .map((permission) => permission.id)
-    );
-  }, [allPermissionIds, open, permissions, role]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, open]);
-
-  if (!mounted) return null;
-
-  const togglePermission = (permission: PermissionId) => {
-    setSelectedPermissions((current) =>
-      current.includes(permission)
-        ? current.filter((item) => item !== permission)
-        : [...current, permission]
-    );
-  };
-
-  return createPortal(
-    <div
-      className={`platformRolePopup ${visible ? "visible" : ""}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={role ? `${t("rolesEdit")}: ${getRoleLabel(role.name, role.type === "System", t)}` : t("rolesAdd")}
-      onMouseDown={onClose}
-    >
-      <div className="platformRolePopupBackdrop bg-(--backgroundC1)" />
-      <form
-        className="platformRolePopupPanel"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const normalizedName = name.trim();
-          if (!normalizedName) return;
-          onSave(normalizedName, selectedPermissions, isDefault);
-        }}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="platformRolePopupHeader">
-          <h3>{t(role ? "rolesEdit" : "rolesAdd")}</h3>
-          <p>{t(role ? "rolesEditHelp" : "rolesAddHelp")}</p>
-        </div>
-
-        <div className="platformRolePopupBody">
-          <label className="platformRoleNameField">
-            <span>{t("usersName")}</span>
-            <span className="platformRoleNameControl">
-              <input
-                ref={nameInputRef}
-                value={role?.type === "System" ? getRoleLabel(name, true, t) : name}
-                onChange={(event) => setName(event.target.value)}
-                readOnly={role?.type === "System"}
-                maxLength={50}
-                required
-              />
-              <small
-                className={`roleTypeBadge roleBadgeTooltip ${(role?.type ?? "Custom").toLowerCase()}`}
-                data-tooltip={(role?.type ?? "Custom") === "System" ? t("rolesSystemHelp") : t("rolesCustomHelp")}
-                tabIndex={0}
-              >
-                {t(role?.type === "System" ? "rolesSystem" : "rolesCustom")}
-              </small>
-            </span>
-          </label>
-
-          <div className="platformPermissionsHeader">
-            <strong>{t("rolesPermissions")}</strong>
-            <div>
-              <button
-                type="button"
-                disabled={isPermissionsLoading || !!permissionsError || !permissions.length}
-                onClick={() => setSelectedPermissions(allPermissionIds)}
-              >
-                {PermissionHandSVG}
-                {t("rolesGiveAll")}
-              </button>
-              <button
-                type="button"
-                disabled={isPermissionsLoading || !!permissionsError || !permissions.length}
-                onClick={() => setSelectedPermissions([])}
-              >
-                {PermissionClearSVG}
-                {t("rolesClear")}
-              </button>
-            </div>
-          </div>
-
-          <div className="platformPermissionList">
-            {isPermissionsLoading ? (
-              <div className="platformPermissionState">
-                <div className="uploadSpinner tiny" />
-                <span>{t("rolesPermissionsLoading")}</span>
-              </div>
-            ) : permissionsError ? (
-              <div className="errorBanner platformPermissionState">
-                <p>{t("rolesPermissionsFailed")}</p>
-                <button type="button" onClick={onRetryPermissions}>{t("usersRetry")}</button>
-              </div>
-            ) : permissionGroups.length ? (
-              permissionGroups.map((group) => (
-                <section className="platformPermissionGroup" key={group.name}>
-                  <h4>{permissionGroupLabel(group.name, t)}</h4>
-                  <div>
-                    {group.permissions.map((permission) => {
-                      const checked = selectedPermissions.includes(permission.id);
-                      return (
-                        <label className="platformPermissionItem" key={permission.id}>
-                          <span className="platformPermissionIcon">{getPermissionIcon(permission)}</span>
-                          <span className="platformPermissionText">
-                            <strong>{permissionLabel(permission.key, permission.description, t)}</strong>
-                            <small>{permission.key}</small>
-                          </span>
-                          <input
-                            className="quizPopupCheckbox appearance-none rounded-[6px]! p-2.25! border-2 cursor-pointer checked:bg-(--accentOrange)! transition-colors relative checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => togglePermission(permission.id)}
-                            aria-label={permissionLabel(permission.key, permission.description, t)}
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))
-            ) : (
-              <div className="platformPermissionState">{t("rolesPermissionsEmpty")}</div>
-            )}
-          </div>
-
-          {role ? (
-            <div className="platformDefaultRoleSection">
-              <strong>{t("rolesDefault")}</strong>
-              <label className="platformDefaultRoleControl">
-                <span>
-                  <strong>{t("rolesAssignOnRegistration")}</strong>
-                  <small>{t("rolesDefaultHelp")}</small>
-                </span>
-                <input
-                  className="quizPopupCheckbox appearance-none rounded-[6px]! p-2.25! border-2 cursor-pointer checked:bg-(--accentOrange)! transition-colors relative checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
-                  type="checkbox"
-                  checked={isDefault}
-                  onChange={(event) => setIsDefault(event.target.checked)}
-                />
-              </label>
-            </div>
-          ) : null}
-        </div>
-
-        {saveError ? (
-          <p className="platformRoleMutationError" role="alert">
-            {t(role ? "rolesUpdateFailed" : "rolesCreateFailed")}
-          </p>
-        ) : null}
-
-        <div className="platformRolePopupActions">
-          <button type="button" className="cancelBtn platformRoleCancelButton" onClick={onClose}>{t("cancel")}</button>
-          <button type="submit" className="saveCaptionsBtn platformRoleSaveButton" disabled={isSaving}>
-            {t(isSaving ? (role ? "saving" : "rolesAdding") : role ? "rolesSave" : "rolesAdd")}
-          </button>
-        </div>
-      </form>
-    </div>,
-    document.body
-  );
-}
 
 export default function AccessAndRoles() {
   const { t } = useI18n();
@@ -461,7 +84,7 @@ export default function AccessAndRoles() {
           headers: roleHeadersRef.current,
         },
       }),
-    enabled: !!token,
+    enabled: !!token && isPopupOpen,
     refetchOnWindowFocus: false,
   });
 
@@ -662,10 +285,12 @@ export default function AccessAndRoles() {
           <p className="rolesTotal">{t("rolesTotal", { count: roles.length })}</p>
         </section>
 
-        <RoleOverview roles={roles} />
+        <Suspense fallback={<section className="platformSettingsCard roleOverviewCard" />}>
+          <LazyRoleOverviewChart roles={roles} />
+        </Suspense>
       </div>
 
-      <RolePopup
+      <RoleEditorModal
         open={isPopupOpen}
         role={selectedRole}
         permissionGroups={permissionGroups}

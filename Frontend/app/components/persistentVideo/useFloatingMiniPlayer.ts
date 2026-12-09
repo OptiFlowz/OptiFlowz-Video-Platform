@@ -35,6 +35,7 @@ type DragState = {
   originPosition: Position;
   velocity: Velocity;
   moved: boolean;
+  layout?: FloatingLayout;
 };
 
 export const MINI_RESIZE_CORNERS = ["nw", "ne", "sw", "se"] as const;
@@ -214,7 +215,9 @@ export function useFloatingMiniPlayer(active: boolean) {
       stopAnimation();
 
       const start = positionRef.current;
-      if (!start) return;
+      const layout = getLayout();
+      const target = resolveSnapPoint(snapPointRef.current, layout);
+      if (!start || !layout || !target) return;
       let current = start;
       let velocity = initialVelocity;
       let previousTimestamp = performance.now();
@@ -222,12 +225,6 @@ export function useFloatingMiniPlayer(active: boolean) {
       const damping = 29;
 
       const tick = (timestamp: number) => {
-        const layout = getLayout();
-        const target = resolveSnapPoint(snapPointRef.current, layout);
-        if (!layout || !target) {
-          stopAnimation();
-          return;
-        }
         const deltaSeconds = Math.min((timestamp - previousTimestamp) / 1000, 0.032);
         previousTimestamp = timestamp;
 
@@ -331,8 +328,9 @@ export function useFloatingMiniPlayer(active: boolean) {
         setIsDragging(true);
       }
 
-      const layout = getLayout();
+      const layout = drag.layout ?? getLayout();
       if (!layout) return;
+      drag.layout = layout;
 
       const timestamp = performance.now();
       const elapsedMs = Math.max(timestamp - drag.lastTimestamp, 1);
@@ -545,9 +543,11 @@ export function useFloatingMiniPlayer(active: boolean) {
       return true;
     };
     if (!attachChatObservers()) {
+      let chatCheckAttempts = 0;
       chatCheckInterval = window.setInterval(() => {
         if (document.visibilityState === "hidden") return;
-        if (attachChatObservers() && chatCheckInterval !== null) {
+        chatCheckAttempts += 1;
+        if ((attachChatObservers() || chatCheckAttempts >= 20) && chatCheckInterval !== null) {
           window.clearInterval(chatCheckInterval);
           chatCheckInterval = null;
         }

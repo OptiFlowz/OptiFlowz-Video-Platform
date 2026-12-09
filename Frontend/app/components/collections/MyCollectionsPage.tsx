@@ -6,6 +6,7 @@ import { P } from '~/authorization/permissions';
 import { AddSVG, DeleteSVG, EditSVG, PermissionEyeSVG, SearchSVG } from '~/constants';
 import { formatDate, getToken } from '~/functions';
 import { useI18n } from '~/i18n';
+import { useMediaQuery } from '~/hooks/useMediaQuery';
 import Sidebar from '~/components/myVideosPage/sidebar/sidebar';
 import Pagination from '~/components/library/pagination';
 import LibrarySortButton from '~/components/library/librarySortButton';
@@ -24,6 +25,7 @@ const EMPTY_COLLECTIONS: Collection[] = [];
 
 export default function MyCollectionsPage() {
   const { t } = useI18n(); const { user, can, canOwn } = useAuthorization(); const client = useQueryClient();
+  const isMobile = useMediaQuery('(max-width: 768px)');
   const [filter, setFilter] = useState(''), [search, setSearch] = useState('');
   const [page, setPage] = useState(1), [limit, setLimit] = useState(20);
   const [sortBy, setSortBy] = useState<CollectionSort>('created_at'), [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -114,8 +116,8 @@ export default function MyCollectionsPage() {
               {canOwn(P.collectionsUpdateOwn, P.collectionsUpdateAny, item.created_by) && <Link to={`/edit-collection?collection=${item.id}`} aria-label={`${t('collectionEdit')}: ${item.title}`} title={t('collectionEdit')}>{EditSVG}</Link>}
               {canOwn(P.collectionsDeleteOwn, P.collectionsDeleteAny, item.created_by) && <button type="button" disabled={busy} onClick={() => void remove(item)} aria-label={`${t('adminDelete')}: ${item.title}`} title={t('adminDelete')}>{DeleteSVG}</button>}
             </div>
-            <div className="collectionMobileStatus"><CollectionVisibility collection={item} disabled={busy} /></div>
-          </span></span></span></td><td><div><CollectionVisibility collection={item} disabled={busy} /></div></td><td><p>{formatDate(item.created_at)}</p></td><td><p>{formatDate(item.updated_at)}</p></td></tr>)}
+            <div className="collectionMobileStatus">{isMobile && <CollectionVisibility collection={item} disabled={busy} />}</div>
+          </span></span></span></td><td><div>{!isMobile && <CollectionVisibility collection={item} disabled={busy} />}</div></td><td><p>{formatDate(item.created_at)}</p></td><td><p>{formatDate(item.updated_at)}</p></td></tr>)}
           {query.isPending && <tr><td colSpan={4} className="p-6 text-center text-(--text2)" role="status">{t('collectionsLoading')}</td></tr>}
           {query.data && !query.data.collections.length && <tr><td colSpan={4} className="p-6 text-center text-(--text2)">{t(search ? 'noResultsTitle' : 'collectionsEmpty')}</td></tr>}
         </tbody>

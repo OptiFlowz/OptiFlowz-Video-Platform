@@ -1,10 +1,11 @@
 import RowActionSheet from "~/components/library/rowActionSheet";
+import { RowVisibilityPopover, type VisibilityValue } from "~/components/library/rowVisibilityPopover";
 import { usePopupPresence } from "~/hooks/usePopupPresence";
 import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
 import {
   memo,
-  useEffect,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,8 +20,6 @@ import {
   DeleteSVG,
   EditSVG,
   PermissionEyeSVG,
-  PrivateSVG,
-  PublicSVG,
   ThreeDotMenuSVG,
 } from "~/constants";
 import {
@@ -48,113 +47,11 @@ function PlaylistRow({
   const { canAny } = useAuthorization();
   const canDelete = canAny([P.playlistsDeleteOwn, P.playlistsDeleteAny]);
   const [isHidden, setIsHidden] = useState(false);
-  const [visOpen, setVisOpen] = useState(false);
-  const visibilityPresence = usePopupPresence(visOpen);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuPresence = usePopupPresence(mobileMenuOpen);
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
-  const [draftVisibility, setDraftVisibility] = useState<"public" | "private">(
-    props?.status === "public" ? "public" : "private"
-  );
-  const visRef = useRef<HTMLDivElement | null>(null);
-  const visPopupRef = useRef<HTMLDivElement | null>(null);
-  const [visPopupStyle, setVisPopupStyle] = useState<React.CSSProperties>({});
   const myHeaders = useRef(new Headers());
   const queryClient = useQueryClient();
   const { confirm, dialogProps } = useConfirm();
-
-  const positionVisibilityPopup = () => {
-    const trigger = visRef.current;
-    if (!trigger) return;
-
-    const rect = trigger.getBoundingClientRect();
-    const popupWidth = 224;
-    const gap = 8;
-    const viewportPadding = 12;
-
-    let left = rect.left;
-    if (left + popupWidth > window.innerWidth - viewportPadding) {
-      left = window.innerWidth - popupWidth - viewportPadding;
-    }
-    if (left < viewportPadding) {
-      left = viewportPadding;
-    }
-
-    let top = rect.bottom + gap;
-    const estimatedPopupHeight = visPopupRef.current?.offsetHeight ?? 170;
-    if (top + estimatedPopupHeight > window.innerHeight - viewportPadding) {
-      top = Math.max(viewportPadding, rect.top - estimatedPopupHeight - gap);
-    }
-
-    setVisPopupStyle({
-      position: "fixed",
-      top,
-      left,
-      width: popupWidth,
-    });
-  };
-
-  useEffect(() => {
-    setDraftVisibility(props?.status === "public" ? "public" : "private");
-  }, [props?.status]);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 768px)");
-    const updateViewport = () => setIsMobileViewport(mediaQuery.matches);
-
-    updateViewport();
-    mediaQuery.addEventListener("change", updateViewport);
-
-    return () => mediaQuery.removeEventListener("change", updateViewport);
-  }, []);
-
-  useEffect(() => {
-    if (!visOpen) return;
-
-    const onMouseDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (!visRef.current) return;
-      if (
-        !visRef.current.contains(target) &&
-        !visPopupRef.current?.contains(target)
-      ) {
-        setVisOpen(false);
-        setDraftVisibility(props?.status === "public" ? "public" : "private");
-      }
-    };
-
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [visOpen, props?.status]);
-
-  useLayoutEffect(() => {
-    if (!visibilityPresence.mounted) return;
-
-    positionVisibilityPopup();
-
-    const onReposition = () => positionVisibilityPopup();
-    window.addEventListener("resize", onReposition);
-    window.addEventListener("scroll", onReposition, true);
-
-    return () => {
-      window.removeEventListener("resize", onReposition);
-      window.removeEventListener("scroll", onReposition, true);
-    };
-  }, [visibilityPresence.mounted]);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [mobileMenuOpen]);
 
   useLayoutEffect(() => {
     const userToken = getToken();
@@ -164,28 +61,14 @@ function PlaylistRow({
     myHeaders.current.append("Authorization", `Bearer ${userToken}`);
   }, []);
 
-  const openVisibilityPopup = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setDraftVisibility(props?.status === "public" ? "public" : "private");
-    setVisOpen(true);
-  };
-
-  const cancelVisibility = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setVisOpen(false);
-    setDraftVisibility(props?.status === "public" ? "public" : "private");
-  };
-
-  const saveVisibility = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-
+  const saveVisibility = useCallback(async (nextVisibility: VisibilityValue) => {
     await fetchFn<{ success: boolean }>({
       route: `api/playlists-moderation/playlist-details/${props.id}`,
       options: {
         method: "PATCH",
         headers: myHeaders.current,
         body: JSON.stringify({
-          status: draftVisibility,
+          status: nextVisibility,
         }),
       },
     });
@@ -199,15 +82,13 @@ function PlaylistRow({
           ...old,
           playlists: old.playlists.map((playlist) =>
             playlist.id === props.id
-              ? { ...playlist, status: draftVisibility }
+              ? { ...playlist, status: nextVisibility }
               : playlist
           ),
         };
       }
     );
-
-    setVisOpen(false);
-  };
+  }, [props.id, queryClient]);
 
   const handleDelete = async () => {
     if (!canDelete) return;
@@ -396,146 +277,11 @@ function PlaylistRow({
       </td>
 
       <td>
-        <div className="relative inline-block" ref={visRef}>
-          <button
-            type="button"
-            onClick={openVisibilityPopup}
-            className={`visibility ${
-              props?.status == "public" ? "public" : "private"
-            }`}
-            aria-haspopup="dialog"
-            aria-expanded={visOpen}
-          >
-            {props?.status == "public" ? PublicSVG : PrivateSVG}
-            &nbsp;{props?.status === "public" ? t("adminPublic") : t("adminPrivate")}
-          </button>
-
-          {visibilityPresence.mounted &&
-            typeof document !== "undefined" &&
-            createPortal(
-              isMobileViewport ? (
-                <div
-                  className={`fixed inset-0 z-100 flex items-end justify-center popupMotionLayer ${visibilityPresence.visible ? "isOpen" : ""}`} inert={!visOpen}
-                  onClick={() => setVisOpen(false)}
-                >
-                  <div className="absolute inset-0 bg-(--seethroughtBlack)" />
-                  <div
-                    className={`rowVisibilitySheet relative w-full max-w-lg rounded-t-3xl bg-(--background1) pb-safe popupMotionPanel ${visibilityPresence.visible ? "isOpen" : ""}`}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="flex justify-center py-3">
-                      <div className="h-1 w-10 rounded-full bg-(--border1)" />
-                    </div>
-                    <div className="px-4 pb-2">
-                      <h3 className="text-base font-semibold">{t("adminChangeVisibility")}</h3>
-                    </div>
-
-                    <div className="flex flex-col gap-2 px-4 py-2">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name={`visibility-${props?.id}`}
-                          value="public"
-                          checked={draftVisibility === "public"}
-                          onChange={() => setDraftVisibility("public")}
-                          className="appearance-none rounded-full! p-3! border! border-(--border1)! cursor-pointer bg-(--background2) checked:bg-(--accentOrange)! transition-colors relative
-                              checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
-                        />
-                        <span className="visibilityOptionIcon">{PublicSVG}</span>{t("adminPublic")}
-                      </label>
-
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name={`visibility-${props?.id}`}
-                          value="private"
-                          checked={draftVisibility === "private"}
-                          onChange={() => setDraftVisibility("private")}
-                          className="appearance-none rounded-full! p-3! border! border-(--border1)! cursor-pointer bg-(--background2) checked:bg-(--accentOrange)! transition-colors relative
-                              checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
-                        />
-                        <span className="visibilityOptionIcon">{PrivateSVG}</span>{t("adminPrivate")}
-                      </label>
-                    </div>
-
-                    <div className="px-4 pb-4 pt-2 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={cancelVisibility}
-                        className="flex-1 rounded-full border border-(--border1) bg-(--background2) py-3 font-medium hover:bg-(--background3) transition-colors cursor-pointer"
-                      >
-                        {t("adminCancel")}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={saveVisibility}
-                        className="flex-1 rounded-full text-(--text1) bg-(--accentBlue) hover:bg-(--accentBlue2) py-3 font-medium transition-colors cursor-pointer"
-                      >
-                        {t("adminSave")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  ref={visPopupRef}
-                  role="dialog"
-                  aria-label={t("adminChangeVisibility")}
-                  style={visPopupStyle}
-                  className={`rowVisibilityPopup z-50 rounded-2xl border! border-(--border1)! bg-(--background1) p-3 shadow-2xl shadow-(color:--seethroughtBlack) popupMotionPanel ${visibilityPresence.visible ? "isOpen" : ""}`} inert={!visOpen}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex flex-col gap-2">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name={`visibility-${props?.id}`}
-                        value="public"
-                        checked={draftVisibility === "public"}
-                        onChange={() => setDraftVisibility("public")}
-                        className="appearance-none rounded-full! p-3! border! border-(--border1)! cursor-pointer bg-(--background2) checked:bg-(--accentOrange)! transition-colors relative
-                            checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
-                      />
-                      <span className="visibilityOptionIcon">{PublicSVG}</span>{t("adminPublic")}
-                    </label>
-
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name={`visibility-${props?.id}`}
-                        value="private"
-                        checked={draftVisibility === "private"}
-                        onChange={() => setDraftVisibility("private")}
-                        className="appearance-none rounded-full! p-3! border! border-(--border1)! cursor-pointer bg-(--background2) checked:bg-(--accentOrange)! transition-colors relative
-                            checked:after:content-['✓'] checked:after:absolute checked:after:text-(--text1) checked:after:text-sm checked:after:left-1/2 checked:after:top-1/2 checked:after:-translate-x-1/2 checked:after:-translate-y-1/2"
-                      />
-                      <span className="visibilityOptionIcon">{PrivateSVG}</span>{t("adminPrivate")}
-                    </label>
-                  </div>
-
-                  <div className="mt-3 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={cancelVisibility}
-                      className="rounded-full border border-(--border1) duration-200 bg-(--background2) hover:bg-(--background3) px-4 py-1.5 text-sm cursor-pointer"
-                    >
-                      {t("adminCancel")}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={saveVisibility}
-                      className="rounded-full text-(--text1) bg-(--accentBlue) duration-200 hover:bg-(--accentBlue2) px-4 py-1.5 text-sm cursor-pointer"
-                    >
-                      {t("adminSave")}
-                    </button>
-                  </div>
-                </div>
-              ),
-              document.body
-            )}
-        </div>
+        <RowVisibilityPopover
+          id={props.id}
+          value={props?.status === "public" ? "public" : "private"}
+          onSave={saveVisibility}
+        />
       </td>
 
       <td>

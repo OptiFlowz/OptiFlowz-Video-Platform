@@ -1,5 +1,5 @@
 import { useI18n } from "~/i18n";
-import { useId, useState, useRef, useEffect, useLayoutEffect, memo } from "react";
+import { useId, useState, useMemo, useRef, useEffect, useLayoutEffect, memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { VideoSectionHeading } from "../shared/videoSectionHeading";
 import { PeopleSVG } from "~/constants";
@@ -54,6 +54,7 @@ function ContributorSearch({
 
   // Close dropdown when clicking outside
   useEffect(() => {
+    if (!isOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (
         containerRef.current &&
@@ -64,7 +65,7 @@ function ContributorSearch({
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [isOpen]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["contributors-search", token, debouncedQuery],
@@ -76,18 +77,23 @@ function ContributorSearch({
     enabled: !!token && debouncedQuery.length >= 2,
   });
 
+  const selectedIdSet = useMemo(
+    () => new Set(selectedContributors.map((c) => c.id)),
+    [selectedContributors],
+  );
+
   const handleSelect = (contributor: Contributor) => {
-    if (!selectedContributors.some((c) => c.id === contributor.id)) {
+    if (!selectedIdSet.has(contributor.id)) {
       onAdd(contributor);
     }
     setQuery("");
     setIsOpen(false);
   };
 
-  const filteredResults =
-    data?.people?.filter(
-      (person) => !selectedContributors.some((c) => c.id === person.id)
-    ) ?? [];
+  const filteredResults = useMemo(
+    () => data?.people?.filter((person) => !selectedIdSet.has(person.id)) ?? [],
+    [data?.people, selectedIdSet],
+  );
 
   return (
     <div className="formGroup" ref={containerRef}>
