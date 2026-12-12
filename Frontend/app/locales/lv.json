@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Nepieciešams konts",
+  "loginRequiredMessage": "Lai turpinātu, pierakstieties savā kontā.",
+  "loginRequiredTermsPrefix": "Turpinot jūs piekrītat šādiem dokumentiem",
+  "loginRequiredTermsAnd": "un",
+  "qeSaving": "Saglabā izmaiņas…",
+  "quizWatchTimeRequired": "Ievadiet skatīšanās laiku, kas ir vismaz viena sekunde.",
+  "quizWatchTimeExceedsVideo": "Obligātais skatīšanās laiks nedrīkst pārsniegt videoklipa ilgumu ({{param.duration}})."
 }

@@ -63,7 +63,7 @@ test('candidate cards edit points inline and send only the moved question positi
           return row;
         });
       }
-      if (method === 'POST') rows = [...rows, { ...body, question: bank.find(question => question.id === body.question_id) }];
+      if (method === 'POST') rows = [...rows, { max_points: 1, ...body, question: bank.find(question => question.id === body.question_id) }];
       if (method === 'DELETE' && failRemoval && route.endsWith('/first')) throw new Error('Removal failed');
       if (method === 'DELETE') rows = rows.filter(row => !route.endsWith(`/${row.question_id}`));
     } },
@@ -174,6 +174,7 @@ test('candidate cards edit points inline and send only the moved question positi
   await click(document.querySelector('[aria-label="quizAddQuestion: Third question"]'));
   assert.deepEqual(requests.at(-1), ['/quiz/questions', 'POST', { question_id: 'third', position: 11 }]);
   assert.ok(rows.some(row => row.question_id === 'third'));
+  assert.equal(document.querySelector('[aria-label="quizPoints: Third question"]').value, '1');
   const beforeRemove = requests.length;
   allowRemove = false;
   await click(document.querySelector('[aria-label="quizRemove: Third question"]'));

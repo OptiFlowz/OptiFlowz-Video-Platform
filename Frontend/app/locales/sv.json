@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Konto krävs",
+  "loginRequiredMessage": "Logga in på ditt konto för att fortsätta.",
+  "loginRequiredTermsPrefix": "Genom att fortsätta godkänner du våra",
+  "loginRequiredTermsAnd": "och",
+  "qeSaving": "Sparar ändringar…",
+  "quizWatchTimeRequired": "Ange en visningstid på minst en sekund.",
+  "quizWatchTimeExceedsVideo": "Den obligatoriska visningstiden får inte överstiga videons längd ({{param.duration}})."
 }

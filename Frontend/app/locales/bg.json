@@ -1942,5 +1942,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Изисква се профил",
+  "loginRequiredMessage": "Влезте в профила си, за да продължите.",
+  "loginRequiredTermsPrefix": "Като продължите, приемате нашите",
+  "loginRequiredTermsAnd": "и",
+  "qeSaving": "Запазване на промените…",
+  "quizWatchTimeRequired": "Въведете време за гледане от поне една секунда.",
+  "quizWatchTimeExceedsVideo": "Задължителното време за гледане не може да надвишава продължителността на видеото ({{param.duration}})."
 }

@@ -33,21 +33,25 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
     }, [newThumbnailUrl]);
 
     const navigate = useSafeNavigate();
-    const params = new URLSearchParams();
-    if (playlistId) {
-        params.set("p", playlistId);
+    const query = playlistId ? `?${new URLSearchParams({ p: playlistId })}` : "";
+    const targetHref = href || `/video/${props.id || 0}${query}`;
+    function enter() {
+        setIsHovered(true);
+        if (animGifUrl) startPreview();
     }
-    const videoHref = `/video/${props?.id || 0}${params.toString() ? `?${params.toString()}` : ""}`;
-    const targetHref = href || videoHref;
+    function leave() {
+        setIsHovered(false);
+        cancelPreview();
+    }
 
     return (
         <VideoCardLink locked={locked}
             className={`item ${playlistId ? "playlistVideo" : ""}`}
             to={targetHref}
-            onMouseEnter={() => { setIsHovered(true); startPreview(); }}
-            onFocus={() => { setIsHovered(true); startPreview(); }}
-            onBlur={() => { setIsHovered(false); cancelPreview(); }}
-            onMouseLeave={() => { setIsHovered(false); cancelPreview(); }}
+            onMouseEnter={enter}
+            onFocus={enter}
+            onBlur={leave}
+            onMouseLeave={leave}
             onClick={event => {
                 if (!locked && !getToken()) {
                     const liveMatch = targetHref.startsWith("/live/") ? targetHref.slice("/live/".length).split(/[?#]/, 1)[0] : null;
@@ -103,13 +107,13 @@ function Item({props, playlistIndex, playlistId, href, live}: {props: Omit<Playl
                 </span> : ""}
             </span>
 
-            <ContentInfo props={{
-                title: props?.title,
-                author: props?.people?.map(person => person.name).join(", ") || props?.uploader_name,
-                views: live ? undefined : props?.view_count,
-                date: props?.created_at,
-                uploader_name: props?.uploader_name,
-            }} />
+            <ContentInfo
+                title={props.title}
+                people={props.people}
+                views={live ? undefined : props.view_count}
+                date={props.created_at}
+                uploaderName={props.uploader_name}
+            />
         </VideoCardLink>
     );
 }

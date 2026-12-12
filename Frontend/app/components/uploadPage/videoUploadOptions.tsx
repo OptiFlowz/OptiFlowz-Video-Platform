@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import { VideoSectionHeading } from "../shared/videoSectionHeading";
 import { LanguageMenuSVG, MUX_SPOKEN_LANGUAGES } from "~/constants";
 import { useI18n } from "~/i18n";
@@ -21,7 +21,17 @@ export function VideoUploadOptions({ subtitleOption, onSubtitleChange, normalize
 }) {
   const { t, locale } = useI18n();
   const id = useId();
-  const languageNames = new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" });
+  const options = useMemo(() => {
+    const languageNames = new Intl.DisplayNames([locale === "sr" ? "sr-Latn" : locale], { type: "language" });
+    return [
+      { value: "none", label: t("uploadNoSubtitles") },
+      { value: "auto", label: t("spokenLanguageAuto") },
+      ...MUX_SPOKEN_LANGUAGES.map((lang) => ({
+        value: lang.code,
+        label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
+      })),
+    ];
+  }, [locale, t]);
   return <>
     <div className={`formGroup mt-2 ${statusStyles.languageGroup}`}>
       <VideoSectionHeading as="label" htmlFor={id} icon={LanguageMenuSVG}>{t("spokenLanguage")}</VideoSectionHeading>
@@ -32,14 +42,7 @@ export function VideoUploadOptions({ subtitleOption, onSubtitleChange, normalize
           rootClassName="spokenLanguageSelect"
           value={subtitleOption}
           onChange={onSubtitleChange}
-          options={[
-            { value: "none", label: t("uploadNoSubtitles") },
-            { value: "auto", label: t("spokenLanguageAuto") },
-            ...MUX_SPOKEN_LANGUAGES.map((lang) => ({
-              value: lang.code,
-              label: `${languageNames.of(lang.code) || lang.name} - ${lang.code}`,
-            })),
-          ]}
+          options={options}
           ariaLabel={t("spokenLanguage")}
           triggerClassName={`languageSelect ${disabled ? "disabled" : ""}`}
           disabled={disabled}

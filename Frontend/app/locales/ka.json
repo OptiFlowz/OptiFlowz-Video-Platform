@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "საჭიროა ანგარიში",
+  "loginRequiredMessage": "გასაგრძელებლად შედით თქვენს ანგარიშში.",
+  "loginRequiredTermsPrefix": "გაგრძელებით ეთანხმებით შემდეგს",
+  "loginRequiredTermsAnd": "და",
+  "qeSaving": "ცვლილებები ინახება…",
+  "quizWatchTimeRequired": "მიუთითეთ ნახვის დრო მინიმუმ ერთი წამი.",
+  "quizWatchTimeExceedsVideo": "ნახვის სავალდებულო დრო არ უნდა აღემატებოდეს ვიდეოს ხანგრძლივობას ({{param.duration}})."
 }

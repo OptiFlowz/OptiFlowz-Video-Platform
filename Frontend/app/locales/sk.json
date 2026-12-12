@@ -1942,5 +1942,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Vyžaduje sa účet",
+  "loginRequiredMessage": "Ak chcete pokračovať, prihláste sa do svojho účtu.",
+  "loginRequiredTermsPrefix": "Pokračovaním prijímate naše",
+  "loginRequiredTermsAnd": "a",
+  "qeSaving": "Ukladajú sa zmeny…",
+  "quizWatchTimeRequired": "Zadajte čas sledovania aspoň jednu sekundu.",
+  "quizWatchTimeExceedsVideo": "Požadovaný čas sledovania nesmie prekročiť dĺžku videa ({{param.duration}})."
 }

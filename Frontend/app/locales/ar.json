@@ -1837,5 +1837,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "يلزم وجود حساب",
+  "loginRequiredMessage": "سجّل الدخول إلى حسابك للمتابعة.",
+  "loginRequiredTermsPrefix": "بالمتابعة، فإنك توافق على",
+  "loginRequiredTermsAnd": "و",
+  "qeSaving": "جارٍ حفظ التغييرات…",
+  "quizWatchTimeRequired": "أدخل مدة مشاهدة لا تقل عن ثانية واحدة.",
+  "quizWatchTimeExceedsVideo": "لا يمكن أن تتجاوز مدة المشاهدة المطلوبة طول الفيديو ({{param.duration}})."
 }

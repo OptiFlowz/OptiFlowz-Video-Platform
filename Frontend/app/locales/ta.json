@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "கணக்கு தேவை",
+  "loginRequiredMessage": "தொடர உங்கள் கணக்கில் உள்நுழையவும்.",
+  "loginRequiredTermsPrefix": "தொடர்வதன் மூலம் பின்வருவனவற்றை ஏற்கிறீர்கள்",
+  "loginRequiredTermsAnd": "மற்றும்",
+  "qeSaving": "மாற்றங்கள் சேமிக்கப்படுகின்றன…",
+  "quizWatchTimeRequired": "குறைந்தது ஒரு வினாடி பார்க்கும் நேரத்தை உள்ளிடவும்.",
+  "quizWatchTimeExceedsVideo": "கட்டாயப் பார்வை நேரம் காணொளியின் நீளத்தை ({{param.duration}}) விட அதிகமாக இருக்கக்கூடாது."
 }

@@ -1,7 +1,7 @@
 import LatestPosts from "../posts/LatestPosts";
 import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { fetchVideo, ItemSliderT, fetchFeaturedPlaylist } from "~/types";
 import { Link } from "react-router";
 import { ArrowSVG } from "~/constants";
@@ -15,6 +15,16 @@ import { getCollections } from "../collections/api";
 import { getToken } from "~/functions";
 import { useI18n } from "~/i18n";
 import { usePrivacyPreferences } from "~/privacy/privacyPreferences";
+
+const sliders = [
+    { route: "videos/user/continue", title: "continueWatching", layout: "row", auth: true },
+    { route: "videos/user/recommended", title: "recommendedForYou", layout: "grid", auth: true },
+    { route: "videos/trending", title: "navTrending", layout: "grid", auth: false },
+    { route: "videos/user/liked", title: "likedVideos", layout: "row", auth: true },
+    { route: "videos/user/history", title: "watchHistory", layout: "row", auth: true },
+    { route: "playlists/featured", title: "featuredPlaylists", layout: "playlist", auth: false },
+    { route: "playlists/user/saved", title: "savedPlaylists", layout: "playlist", auth: true },
+] as const;
 
 const SkeletonItem = () => (
     <div className="skeleton-item">
@@ -30,59 +40,18 @@ const SkeletonItem = () => (
 function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = false}: {props: ItemSliderT; showFeaturedCollections?: boolean; showLatestPosts?: boolean}){
     const { t } = useI18n();
     const { preferences } = usePrivacyPreferences();
-    // const { onDataStateChange } = props;
     const [hydrated, setHydrated] = useState(false);
     const token = hydrated ? getToken() : null;
     const collectionRef = useRef<HTMLDivElement>(null);
-    const sliderTitle = useRef('');
-    const [hasOverflow, setHasOverflow] = useState(false);
-    const [showLeftFade, setShowLeftFade] = useState(false);
-    const [showRightFade, setShowRightFade] = useState(false);
-    const requiresAuth = props.type === 0 || props.type === 1 || props.type === 3 || props.type === 4 || props.type === 6;
-
-    let route = null;
-    const isPlaylist = props.type === 5 || props.type === 6;
+    const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
+    const slider = sliders[props.type];
+    const route = slider && `api/${slider.route}?limit=${props.limit || 20}`;
+    const isPlaylist = slider?.layout === "playlist";
+    const isGrid = slider?.layout === "grid";
+    const requiresAuth = slider?.auth;
     const hasFeaturedCollections = props.type === 5 && showFeaturedCollections;
-    const isGrid = props.type === 1 || props.type === 2;
     const { can } = useAuthorization();
-    const hasLibraryAccess = !requiresAuth || can(props.type === 6 ? P.playlistsLibrary : P.videosLibrary);
-    switch(props.type){
-        case 0: {
-            route = `api/videos/user/continue?limit=${props.limit || 20}`;
-            sliderTitle.current = t("continueWatching");
-            break;
-        }
-        case 1: {
-            route = `api/videos/user/recommended?limit=${props.limit || 20}`;
-            sliderTitle.current = t("recommendedForYou");
-            break;
-        }
-        case 2: {
-            route = `api/videos/trending?limit=${props.limit || 20}`;
-            sliderTitle.current = t("navTrending");
-            break;
-        }
-        case 3: {
-            route = `api/videos/user/liked?limit=${props.limit || 20}`;
-            sliderTitle.current = t("likedVideos");
-            break;
-        }
-        case 4: {
-            route = `api/videos/user/history?limit=${props.limit || 20}`;
-            sliderTitle.current = t("watchHistory");
-            break;
-        }
-        case 5:
-            route = `api/playlists/featured?limit=${props.limit || 20}`;
-            sliderTitle.current = t("featuredPlaylists");
-            break;
-        case 6:
-            route = `api/playlists/user/saved?limit=${props.limit || 20}`;
-            sliderTitle.current = t("savedPlaylists");
-            break;
-        default:
-            break;
-    }
+    const hasLibraryAccess = !requiresAuth || can(isPlaylist ? P.playlistsLibrary : P.videosLibrary);
 
     useLayoutEffect(() => setHydrated(true), []);
 
@@ -91,13 +60,12 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
     const { data, isError, refetch } = useQuery<SliderData>({
         queryKey: [isPlaylist ? "playlist" : "video", props.type, props.limit, token],
         queryFn: ({ signal }) => {
-            if (!route) throw new Error("Route is null");
-
+            if (!route) throw new Error("Unknown slider type");
             const headers = new Headers();
             if (token) headers.set("Authorization", `Bearer ${token}`);
-            return isPlaylist
-            ? fetchFn<fetchFeaturedPlaylist>({ route, options: { method: "GET", headers, signal } })
-            : (props.type === 1 ? fetchRecommendedVideos<fetchVideo> : fetchFn<fetchVideo>)({ route, options: { method: "GET", headers, signal } });
+            const request = { route, options: { method: "GET", headers, signal } };
+            if (isPlaylist) return fetchFn<fetchFeaturedPlaylist>(request);
+            return props.type === 1 ? fetchRecommendedVideos<fetchVideo>(request) : fetchFn<fetchVideo>(request);
         },
         enabled: hydrated && hasLibraryAccess && !!route && (!requiresAuth || !!token) && (props.type !== 1 || preferences.personalization),
         gcTime: 30 * 60 * 1000,
@@ -125,11 +93,11 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
 
             const { scrollLeft, scrollWidth, clientWidth } = collectionRef.current;
             const maxScrollLeft = scrollWidth - clientWidth;
-            const hasScrollableContent = (data !== null) && maxScrollLeft > 1;
-
-            setHasOverflow(hasScrollableContent);
-            setShowLeftFade(hasScrollableContent && scrollLeft > 1);
-            setShowRightFade(hasScrollableContent && scrollLeft < maxScrollLeft - 1);
+            const overflow = data !== null && maxScrollLeft > 1;
+            const left = overflow && scrollLeft > 1;
+            const right = overflow && scrollLeft < maxScrollLeft - 1;
+            setEdges(prev => prev.overflow === overflow && prev.left === left && prev.right === right
+                ? prev : { overflow, left, right });
         };
 
         updateScrollState();
@@ -144,44 +112,23 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
         };
     }, [data, isGrid, featuredCollections.data, featuredCollections.isPending]);
 
+    const itemsArray = useMemo(() => {
+        if (!data) return null;
+        if ("videos" in data) {
+            return data.videos.slice(0, props.limit).map(item => <Item key={item.id} props={item} />);
+        }
+        return data.playlists.map(item => <PlaylistItem key={item.id} props={item} featured />);
+    }, [data, props.limit]);
+
     if (!hasLibraryAccess || !route || (requiresAuth && !token) || (props.type === 1 && !preferences.personalization)) return null;
 
     const empty = !data || (("videos" in data) && data.videos.length === 0) || (("playlists" in data) && data.playlists.length === 0);
     if (empty && data && !collectionItems.length && !(hasFeaturedCollections && featuredCollections.isPending) && !featuredError && props.type != 1) return null;
 
-    // Funkcije za skrolovanje
-    const scrollLeft = () => {
-        if (collectionRef.current) {
-            collectionRef.current.scrollBy({
-                left: -800,
-                behavior: 'smooth'
-            });
-        }
-    };
-
-    const scrollRight = () => {
-        if (collectionRef.current) {
-            collectionRef.current.scrollBy({
-                left: 800,
-                behavior: 'smooth'
-            });
-        }
-    };
-
-    const skeletonArray = Array.from({ length: props.limit || 4 }).map((_, index) => (
-        <SkeletonItem key={`skeleton-${index}`} />
+    const scroll = (left: number) => collectionRef.current?.scrollBy({ left, behavior: "smooth" });
+    const skeletons = () => Array.from({ length: props.limit || 4 }, (_, index) => (
+        <SkeletonItem key={index} />
     ));
-
-    const itemsArray = data &&
-    ("videos" in data)
-        ? data.videos.slice(0, props.limit).map(item => (
-            <Item key={item.id} props={item} />
-        ))
-        : data && ("playlists" in data)
-        ? data.playlists.map((pl) => (
-            <PlaylistItem key={pl.id} props={pl} featured={true}/>
-        ))
-    : null;
 
     return (
         <>
@@ -189,7 +136,7 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
         <div className="contentSection mt-8 max-[450px]:mt-3">
             <span className="collection-header">
                 <span className="flex items-center gap-5">
-                    <h2 className="subTitle p-0!">{collectionItems.length ? t("featured") : sliderTitle.current}</h2>
+                    <h2 className="subTitle p-0!">{collectionItems.length ? t("featured") : t(slider.title)}</h2>
 
                     {props.type != 1 && !collectionItems.length && itemsArray && (props.type === 2 ? itemsArray.length > 0 : itemsArray.length >= 5) && <Link className="button flex items-center gap-2 z-1" to={`/videos/${props.type}`}>
                         <p className="font-semibold">{t("viewAll")}</p>
@@ -197,18 +144,18 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
                     </Link>}
                 </span>
                 
-                {(data || collectionItems.length > 0) && !isGrid && hasOverflow && (
+                {(data || collectionItems.length > 0) && !isGrid && edges.overflow && (
                     <div className="scroll-buttons">
                         <button 
                             className="scrollLeftBtn" 
-                            onClick={scrollLeft}
+                            onClick={() => scroll(-800)}
                             aria-label={t("scrollLeft")}
                         >
                             {ArrowSVG}
                         </button>
                         <button 
                             className="scrollRightBtn" 
-                            onClick={scrollRight}
+                            onClick={() => scroll(800)}
                             aria-label={t("scrollRight")}
                         >
                             {ArrowSVG}
@@ -233,10 +180,10 @@ function ItemSlider({props, showFeaturedCollections = false, showLatestPosts = f
                 <div className="watchToRecommend">{t(data && "hasWatchHistory" in data && data.hasWatchHistory ? "noMoreRecommendations" : "watchSomeVideos")}</div>
                 : 
                 <div
-                    className={`collectionViewport ${!isGrid && showLeftFade ? "show-left-fade" : ""} ${!isGrid && showRightFade ? "show-right-fade" : ""} ${isGrid ? 'notscrollable' : ''}`}
+                    className={`collectionViewport ${!isGrid && edges.left ? "show-left-fade" : ""} ${!isGrid && edges.right ? "show-right-fade" : ""} ${isGrid ? 'notscrollable' : ''}`}
                 >
                     <div ref={collectionRef} className={`collection ${isGrid ? 'notscrollable' : ''} ${isPlaylist ? "featuredColl" : ""}`}>
-                        {!data && !(hasFeaturedCollections && isError) ? skeletonArray : itemsArray}
+                        {!data && !(hasFeaturedCollections && isError) ? skeletons() : itemsArray}
                         {collectionItems.map(collection => <CollectionItem key={`collection-${collection.id}`} collection={collection} />)}
                         {hasFeaturedCollections && featuredCollections.isPending && data && <SkeletonItem />}
                     </div>

@@ -1874,5 +1874,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Potreban je račun",
+  "loginRequiredMessage": "Prijavite se na svoj račun da biste nastavili.",
+  "loginRequiredTermsPrefix": "Nastavkom prihvatate naše",
+  "loginRequiredTermsAnd": "i",
+  "qeSaving": "Spremanje izmjena…",
+  "quizWatchTimeRequired": "Unesite vrijeme gledanja od najmanje jedne sekunde.",
+  "quizWatchTimeExceedsVideo": "Obavezno vrijeme gledanja ne može biti duže od trajanja videa ({{param.duration}})."
 }

@@ -1942,5 +1942,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Kërkohet llogari",
+  "loginRequiredMessage": "Hyni në llogarinë tuaj për të vazhduar.",
+  "loginRequiredTermsPrefix": "Duke vazhduar, pranoni dokumentet e mëposhtme",
+  "loginRequiredTermsAnd": "dhe",
+  "qeSaving": "Po ruhen ndryshimet…",
+  "quizWatchTimeRequired": "Vendosni një kohë shikimi prej të paktën një sekonde.",
+  "quizWatchTimeExceedsVideo": "Koha e detyrueshme e shikimit nuk mund të tejkalojë kohëzgjatjen e videos ({{param.duration}})."
 }

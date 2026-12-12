@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Konto påkrævet",
+  "loginRequiredMessage": "Log ind på din konto for at fortsætte.",
+  "loginRequiredTermsPrefix": "Ved at fortsætte accepterer du vores",
+  "loginRequiredTermsAnd": "og",
+  "qeSaving": "Gemmer ændringer…",
+  "quizWatchTimeRequired": "Angiv en visningstid på mindst ét sekund.",
+  "quizWatchTimeExceedsVideo": "Den påkrævede visningstid kan ikke overstige videoens længde ({{param.duration}})."
 }

@@ -1857,5 +1857,9 @@
   "quizThumbnailSaveFirst": "Prvo sačuvajte kviz da biste dodali sliku.",
   "quizResetAttempts": "Obriši sve pokušaje",
   "quizResetAttemptsConfirm": "Trajno obrisati sve pokušaje i sačuvane odgovore svih učesnika ovog kviza, uključujući pokušaje skrivene filterima? Limiti pokušaja biće resetovani. Izdati sertifikati ostaju. Ova radnja se ne može poništiti.",
-  "quizResetAttemptsProgress": "Obrisano {{param.deleted}} od {{param.total}} pokušaja."
+  "quizResetAttemptsProgress": "Obrisano {{param.deleted}} od {{param.total}} pokušaja.",
+  "loginRequiredTitle": "Potreban je nalog",
+  "loginRequiredMessage": "Prijavite se na svoj nalog da biste nastavili.",
+  "loginRequiredTermsPrefix": "Nastavkom prihvatate naše",
+  "loginRequiredTermsAnd": "i"
 }

@@ -44,9 +44,7 @@ function CommentComposer({
     if (lastResetNonceRef.current === resetNonce) return;
     lastResetNonceRef.current = resetNonce;
     setValue("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "32px";
-    }
+    textareaRef.current?.style.removeProperty("height");
   }, [resetNonce, textareaRef]);
 
   useEffect(() => {
@@ -100,7 +98,7 @@ function CommentComposer({
 
       <div className="flex-1 min-w-0">
         {replyingTo && (
-          <div className="flex items-center gap-1 mb-2 text-sm opacity-80">
+          <div className="relative z-1 flex items-center gap-1 mb-2 text-sm opacity-80">
             <span
               onClick={handleReplyClick}
               className="replyIndicator"
@@ -118,23 +116,20 @@ function CommentComposer({
         )}
 
         <div className="flex items-start gap-3">
-          <div className="flex-1 min-w-0 min-h-9 pt-1">
-            <textarea
-              ref={textareaRef}
-              placeholder={replyingTo ? t("replyToPlaceholder", { name: replyingTo.author_full_name }) : t("addCommentPlaceholder")}
-              rows={1}
-              maxLength={maxLength}
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                onChange?.(e.target.value);
-              }}
-              onInput={onAutoResize}
-              onFocus={onAutoResize}
-              className="block w-full outline-none text-lg font-medium resize-none bg-transparent leading-6 overflow-hidden min-h-6 max-h-40 py-1"
-              style={{ height: "32px" }}
-            />
-          </div>
+          <textarea
+            ref={textareaRef}
+            placeholder={replyingTo ? t("replyToPlaceholder", { name: replyingTo.author_full_name }) : t("addCommentPlaceholder")}
+            rows={1}
+            maxLength={maxLength}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              onChange?.(e.target.value);
+            }}
+            onInput={onAutoResize}
+            onFocus={onAutoResize}
+            className="flex-1 min-w-0 outline-none text-lg font-medium resize-none bg-transparent leading-6 overflow-hidden -my-3 min-h-16 max-h-47 pt-5 pb-4"
+          />
 
           {isSubmitError && <span className="text-sm text-(--accentRed) mr-auto self-center">{t("failedToPostComment")}</span>}
 

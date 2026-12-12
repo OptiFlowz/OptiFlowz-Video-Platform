@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "נדרש חשבון",
+  "loginRequiredMessage": "כדי להמשיך יש להיכנס לחשבון שלך.",
+  "loginRequiredTermsPrefix": "המשך הפעולה מהווה הסכמה למסמכים הבאים",
+  "loginRequiredTermsAnd": "וגם",
+  "qeSaving": "השינויים נשמרים…",
+  "quizWatchTimeRequired": "יש להזין זמן צפייה של שנייה אחת לפחות.",
+  "quizWatchTimeExceedsVideo": "זמן הצפייה הנדרש לא יכול לעלות על אורך הסרטון ({{param.duration}})."
 }

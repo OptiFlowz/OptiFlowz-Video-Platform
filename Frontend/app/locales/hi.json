@@ -1837,5 +1837,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "खाता आवश्यक है",
+  "loginRequiredMessage": "जारी रखने के लिए अपने खाते में साइन इन करें।",
+  "loginRequiredTermsPrefix": "आगे बढ़कर आप इनसे सहमत होते हैं",
+  "loginRequiredTermsAnd": "और",
+  "qeSaving": "बदलाव सहेजे जा रहे हैं…",
+  "quizWatchTimeRequired": "कम से कम एक सेकंड का देखने का समय दर्ज करें।",
+  "quizWatchTimeExceedsVideo": "देखने का आवश्यक समय वीडियो की अवधि ({{param.duration}}) से अधिक नहीं हो सकता।"
 }

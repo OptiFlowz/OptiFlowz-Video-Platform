@@ -331,7 +331,7 @@ test('deletion retries an earlier failed reply page before appending, repairing 
 
 test('VideoInfo renders the server aggregate without fetching comments, including desktop without the counter', async t => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/video/video' });
-  const names = ['window', 'document', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
+  const names = ['window', 'document', 'HTMLElement', 'getComputedStyle', 'IS_REACT_ACT_ENVIRONMENT'];
   const previous = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const key of names) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: key === 'IS_REACT_ACT_ENVIRONMENT' ? true : dom.window[key] });
   let requests = 0;

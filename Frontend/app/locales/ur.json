@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "اکاؤنٹ درکار ہے",
+  "loginRequiredMessage": "جاری رکھنے کے لیے اپنے اکاؤنٹ میں سائن ان کریں۔",
+  "loginRequiredTermsPrefix": "جاری رکھ کر آپ ان سے اتفاق کرتے ہیں",
+  "loginRequiredTermsAnd": "اور",
+  "qeSaving": "تبدیلیاں محفوظ ہو رہی ہیں…",
+  "quizWatchTimeRequired": "دیکھنے کا وقت کم از کم ایک سیکنڈ درج کریں۔",
+  "quizWatchTimeExceedsVideo": "دیکھنے کا لازمی وقت ویڈیو کے دورانیے ({{param.duration}}) سے زیادہ نہیں ہو سکتا۔"
 }

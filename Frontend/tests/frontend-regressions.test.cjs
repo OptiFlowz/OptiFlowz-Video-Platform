@@ -39,9 +39,9 @@ function modules(mocks = {}) {
 
 function dom(t) {
   require("@tanstack/react-query").onlineManager.setOnline(true);
-  const instance = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'https://app.example/', pretendToBeVisual: true });
+  const instance = new JSDOM('<!doctype html><html><head><style>.expandableDescriptionContent { line-height: 20px }</style></head><body><div id="root"></div></body></html>', { url: 'https://app.example/', pretendToBeVisual: true });
   const descriptors = new Map();
-  const globals = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'Event', 'CustomEvent', 'StorageEvent', 'HTMLElement', 'Element', 'HTMLAnchorElement', 'customElements', 'requestAnimationFrame', 'cancelAnimationFrame'];
+  const globals = ['window', 'Image', 'getComputedStyle', 'document', 'navigator', 'localStorage', 'sessionStorage', 'Event', 'CustomEvent', 'StorageEvent', 'HTMLElement', 'Element', 'HTMLAnchorElement', 'customElements', 'requestAnimationFrame', 'cancelAnimationFrame'];
   for (const key of globals) {
     descriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { value: instance.window[key], writable: true, configurable: true });
@@ -625,6 +625,7 @@ test('connection failures and retry keep the active form mounted with its draft'
     '~/components/loaders/pageLoader': { default: () => null },
     '~/context': { CurrentNavProvider: identity },
     '~/i18n': i18n,
+    '~/components/authPrompt/loginRequiredModal': { LoginRequiredHost: () => null },
     '~/serverReachability': { checkServerReachability: async () => healthy },
     '~/components/persistentVideo/persistentVideoProvider': { default: identity },
     '~/privacy/privacyPreferences': { PrivacyPreferencesProvider: identity },
@@ -660,6 +661,7 @@ test('SessionBoundary configures QueryClient defaults and ConnectionStatus pause
     '~/components/loaders/pageLoader': { default: () => null },
     '~/context': { CurrentNavProvider: identity },
     '~/i18n': i18n,
+    '~/components/authPrompt/loginRequiredModal': { LoginRequiredHost: () => null },
     '~/serverReachability': { checkServerReachability: async () => { checks++; return true; } },
     '~/components/persistentVideo/persistentVideoProvider': { default: identity },
     '~/privacy/privacyPreferences': { PrivacyPreferencesProvider: identity },
@@ -712,16 +714,11 @@ test('a chapter title containing HTML is displayed literally', t => {
   customElements.define("media-current-chapter", Chapter);
   const outer = document.createElement('media-controller');
   const title = '<img src=x onerror="alert(1)">';
-  outer.mediaStore = { subscribe(callback) {
-    callback({ mediaCurrentTime: 1, mediaChaptersCues: [{ startTime: 0, endTime: 10, text: title }] });
-    return () => {};
-  } };
-  const dialog = document.createElement('dialog');
-  dialog.className = 'fullscreen-chapters';
-  dialog.setAttribute('aria-label', 'Chapters');
   const control = document.createElement('div');
   const chapter = document.createElement('media-current-chapter');
-  chapter.append(document.createElement('p')); control.append(chapter); outer.append(dialog, control); document.body.append(outer);
+  chapter.append(document.createElement('p')); control.append(chapter); outer.append(control); document.body.append(outer);
+  chapter.mediaChaptersCues = [{ startTime: 0, endTime: 10, text: title }];
+  chapter.mediaCurrentTime = 1;
   assert.equal(chapter.querySelector('p').textContent, `1/1 ${title}`);
   assert.equal(chapter.querySelector('img'), null);
 });
@@ -760,7 +757,7 @@ test('watch history retains numbered pagination and shows only the selected page
 
 test('playlist description can be expanded and collapsed repeatedly without losing its control', async t => {
   const container = dom(t);
-  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.id === 'playlist-description' ? 100 : 0; } });
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.classList.contains('expandableDescriptionContent') ? 100 : 0; } });
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.classList.contains('open') ? 100 : 40; } });
   const load = modules({
     '~/i18n': i18n,
@@ -778,8 +775,9 @@ test('playlist description can be expanded and collapsed repeatedly without losi
   t.after(() => client.clear());
   await act(async () => root.render(React.createElement(QueryClientProvider, { client }, React.createElement(Page))));
   await waitForUpdates();
-  const control = container.querySelector('[aria-controls="playlist-description"]');
+  const control = container.querySelector('.expandableDescriptionToggle');
   assert.ok(control);
+  assert.equal(control.getAttribute('aria-controls'), container.querySelector('.expandableDescriptionViewport').id);
   for (let i = 0; i < 3; i++) {
     await act(async () => control.click());
     assert.equal(control.textContent, 'readLess');
@@ -787,7 +785,7 @@ test('playlist description can be expanded and collapsed repeatedly without losi
     await act(async () => control.click());
     assert.equal(control.textContent, 'readMore');
     assert.equal(control.getAttribute('aria-expanded'), 'false');
-    assert.equal(container.querySelector('[aria-controls="playlist-description"]'), control);
+    assert.equal(container.querySelector('.expandableDescriptionToggle'), control);
   }
 });
 
@@ -1397,8 +1395,10 @@ test('note markers position against the actual seek track and open scoped editin
   const controller = document.createElement('div'); document.body.append(controller);
   const range = document.createElement('media-time-range'); const shadow = range.attachShadow({ mode: 'open' });
   const track = document.createElement('div'); track.id = 'track'; shadow.append(track); controller.append(range);
-  controller.getBoundingClientRect = () => ({ left: 10, top: 10 });
-  track.getBoundingClientRect = () => ({ left: 30, top: 450, width: 800 });
+  // Simulate controls halfway through their scale animation.
+  range.getBoundingClientRect = () => ({ left: 20, top: 440, width: 420, height: 12 });
+  Object.defineProperties(range, { offsetWidth: { value: 840 }, offsetHeight: { value: 24 } });
+  track.getBoundingClientRect = () => ({ left: 30, top: 450, width: 400 });
   let paused = false;
   const player = Object.assign(new window.EventTarget(), { mediaController: controller, duration: 120, currentTime: 0, pause: () => { paused = true; } });
   const note = { id: 'n1', video_id: 'v1', title: 'At halfway', text: 'A private note', timestamp: 60, color: 'green' };
@@ -1445,7 +1445,7 @@ for (const firstResponse of ['details', 'videos']) {
       '~/constants': { BookmarkSVG: null, PlaySVG: null, ShareSVG: null },
       '~/functions': { getToken: () => '', formatDescription: value => value },
       '~/API': { fetchFn: async () => ({}) },
-      'react-router': { useParams: () => ({ id: 'p1' }) },
+      'react-router': { useParams: () => ({ id: 'p1' }), useNavigate: () => () => {} },
       '../itemSlider/item': { default: () => null },
       '@tanstack/react-query': { useQuery: ({ queryKey }) => queryKey[0].startsWith('playlist-videos')
         ? { isLoading: videosLoading, data: videosLoading ? undefined : { videos: [] } }
@@ -1454,17 +1454,17 @@ for (const firstResponse of ['details', 'videos']) {
     const PlaylistPage = load('app/components/playlistPage/playlistPage.tsx').default;
     const root = createRoot(container); container.mountedRoot = root;
     const render = () => act(async () => root.render(React.createElement(PlaylistPage)));
-    const toggle = () => container.querySelector('[aria-controls="playlist-description"]');
+    const toggle = () => container.querySelector('.expandableDescriptionToggle');
     await render();
     if (firstResponse === 'details') detailsLoading = false; else videosLoading = false;
     await render();
-    assert.equal(container.querySelector('#playlist-description'), null, 'still showing the loading header');
+    assert.equal(container.querySelector('.expandableDescriptionViewport'), null, 'still showing the loading header');
     detailsLoading = false; videosLoading = false;
     await render();
     assert.ok(toggle(), 'long description needs read more without a resize or navigation');
     await act(async () => toggle().click());
     assert.equal(toggle().getAttribute('aria-expanded'), 'true');
-    assert.ok(container.querySelector('#playlist-description').classList.contains('open'));
+    assert.equal(container.querySelector('.expandableDescription').dataset.open, 'true');
     await act(async () => toggle().click());
     assert.equal(toggle().getAttribute('aria-expanded'), 'false');
 
@@ -1522,10 +1522,12 @@ test('channel dropdowns independently sort videos and playlists with all four or
   await waitForUpdates();
   const select = container.querySelector('.channelSortSelect');
   assert.equal(container.querySelectorAll('.channelSortSelect').length, 1);
-  for (const [index, kind] of ['videos', 'playlists'].entries()) {
-    await act(async () => container.querySelectorAll('[role="tab"]')[index].click());
-    assert.equal(container.querySelectorAll('[role="tabpanel"]')[index].hidden, false);
-    assert.equal(container.querySelectorAll('[role="tabpanel"]')[1 - index].hidden, true);
+  for (const kind of ['videos', 'playlists']) {
+    const tab = container.querySelector(`[role="tab"][id$="-${kind}-tab"]`);
+    await act(async () => tab.click());
+    const panel = container.querySelector(`[role="tabpanel"][id$="-${kind}-panel"]`);
+    assert.equal(panel.hidden, false);
+    assert.equal(container.querySelectorAll('[role="tabpanel"]:not([hidden])').length, 1);
     for (const [label, by, order] of [
       ['channelSortMostPopular', 'view_count', 'desc'], ['channelSortLeastPopular', 'view_count', 'asc'],
       ['channelSortOldest', 'created_at', 'asc'], ['channelSortNewest', 'created_at', 'desc'],

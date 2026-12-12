@@ -31,22 +31,24 @@ function findActiveChapterIndex(chapters: { startTime: number }[], seconds: numb
   return 0;
 }
 
-function findActiveCueIndex(cues: TranscriptCue[], seconds: number): number {
-  // Binary search sorted cues first, falling back to linear scan if unsorted.
-  let lo = 0;
-  let hi = cues.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >>> 1;
-    const cue = cues[mid];
-    if (seconds < cue.startTime) {
-      hi = mid - 1;
-    } else if (seconds >= cue.endTime) {
-      lo = mid + 1;
-    } else {
-      return mid;
+function createCueLookup(cues: TranscriptCue[]) {
+  // Gaps are common. Only malformed, unordered or overlapping tracks need
+  // a linear fallback when binary search misses.
+  const ordered = cues.every((cue, i) => cue.startTime <= cue.endTime &&
+    (i === 0 || cues[i - 1].endTime <= cue.startTime));
+
+  return (seconds: number) => {
+    let lo = 0;
+    let hi = cues.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      const cue = cues[mid];
+      if (seconds < cue.startTime) hi = mid - 1;
+      else if (seconds >= cue.endTime) lo = mid + 1;
+      else return mid;
     }
-  }
-  return cues.findIndex((cue) => seconds >= cue.startTime && seconds < cue.endTime);
+    return ordered ? -1 : cues.findIndex(cue => seconds >= cue.startTime && seconds < cue.endTime);
+  };
 }
 
 const TranscriptCueRow = memo(function TranscriptCueRow({
@@ -101,12 +103,13 @@ function VideoChapters({
   const [activeChapterIndex, setActiveChapterIndex] = useState(() => findActiveChapterIndex(chapters, 0));
   const [activeCueIndex, setActiveCueIndex] = useState(-1);
   const chaptersRef = useRef(chapters);
-  const transcriptCuesRef = useRef(transcriptCues);
+  const findCue = useMemo(() => createCueLookup(transcriptCues), [transcriptCues]);
+  const findCueRef = useRef(findCue);
   const activeViewRef = useRef<PanelView>(activeView);
   const activeChapterIndexRef = useRef(activeChapterIndex);
   const activeCueIndexRef = useRef(activeCueIndex);
   chaptersRef.current = chapters;
-  transcriptCuesRef.current = transcriptCues;
+  findCueRef.current = findCue;
   activeViewRef.current = activeView;
   activeChapterIndexRef.current = activeChapterIndex;
   activeCueIndexRef.current = activeCueIndex;
@@ -119,9 +122,9 @@ function VideoChapters({
     if (activeView === "chapters") {
       setActiveChapterIndex(findActiveChapterIndex(chapters, playerTimeRef.current));
     } else if (activeView === "transcript") {
-      setActiveCueIndex(findActiveCueIndex(transcriptCues, playerTimeRef.current));
+      setActiveCueIndex(findCue(playerTimeRef.current));
     }
-  }, [activeView, chapters, transcriptCues]);
+  }, [activeView, chapters, findCue]);
 
   useEffect(() => { if (notesRequest) setActiveView("notes"); }, [notesRequest]);
 
@@ -152,11 +155,9 @@ function VideoChapters({
       playerTimeRef.current = seconds;
       // Only trigger React renders when the active tab's chapter or transcript cue actually changes.
       if (activeViewRef.current === "chapters") {
-        const nextChapter = findActiveChapterIndex(chaptersRef.current, seconds);
-        setActiveChapterIndex(prev => prev === nextChapter ? prev : nextChapter);
+        setActiveChapterIndex(findActiveChapterIndex(chaptersRef.current, seconds));
       } else if (activeViewRef.current === "transcript") {
-        const nextCue = findActiveCueIndex(transcriptCuesRef.current, seconds);
-        setActiveCueIndex(prev => prev === nextCue ? prev : nextCue);
+        setActiveCueIndex(findCueRef.current(seconds));
       }
     };
 

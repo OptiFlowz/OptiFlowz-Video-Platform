@@ -1837,5 +1837,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Απαιτείται λογαριασμός",
+  "loginRequiredMessage": "Συνδεθείτε στον λογαριασμό σας για να συνεχίσετε.",
+  "loginRequiredTermsPrefix": "Συνεχίζοντας, αποδέχεστε τα εξής",
+  "loginRequiredTermsAnd": "και",
+  "qeSaving": "Αποθήκευση αλλαγών…",
+  "quizWatchTimeRequired": "Εισαγάγετε χρόνο παρακολούθησης τουλάχιστον ενός δευτερολέπτου.",
+  "quizWatchTimeExceedsVideo": "Ο απαιτούμενος χρόνος παρακολούθησης δεν μπορεί να υπερβαίνει τη διάρκεια του βίντεο ({{param.duration}})."
 }

@@ -54,23 +54,31 @@ export function parseVttTranscript(vtt: string): TranscriptCue[] {
     });
 }
 
+// Tracks can be requested repeatedly. Keep the parsed text only as long as
+// the browser retains the cue, and refresh it if the source changes.
+const cueTexts = new WeakMap<VTTCue, { source: string; text: string }>();
+
 function getCueText(cue: TextTrackCue) {
   if (typeof VTTCue !== "undefined" && cue instanceof VTTCue) {
-    const holder = document.createElement("div");
-    holder.append(cue.getCueAsHTML());
-    return holder.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    const cached = cueTexts.get(cue);
+    if (cached && cached.source === cue.text) return cached.text;
+    const text = cue.getCueAsHTML().textContent?.replace(/\s+/g, " ").trim() ?? "";
+    cueTexts.set(cue, { source: cue.text, text });
+    return text;
   }
 
   return cleanVttText((cue as TextTrackCue & { text?: string }).text ?? "");
 }
 
+function captionTracks(video: HTMLVideoElement) {
+  return Array.from(video.textTracks).filter(
+    track => track.kind === "captions" || track.kind === "subtitles",
+  );
+}
+
 export function readPlayerTranscript(player: MuxPlayerElement | null): TranscriptEventDetail {
   const video = player?.media?.nativeEl;
-  if (!video) return { cues: [], hasTrack: false, language: "" };
-
-  const tracks = Array.from(video.textTracks).filter(
-    (track) => track.kind === "captions" || track.kind === "subtitles",
-  );
+  const tracks = video ? captionTracks(video) : [];
   const selectedTrack =
     tracks.find((track) => track.mode === "showing") ??
     tracks.find((track) => track.mode === "hidden") ??
@@ -94,11 +102,59 @@ export function readPlayerTranscript(player: MuxPlayerElement | null): Transcrip
 }
 
 export function publishPlayerTranscript(player: MuxPlayerElement | null, videoId: string) {
-  window.dispatchEvent(
-    new CustomEvent<TranscriptEventDetail>(TRANSCRIPT_EVENT, {
-      detail: { ...readPlayerTranscript(player), videoId },
-    }),
-  );
+  window.dispatchEvent(new CustomEvent<TranscriptEventDetail>(TRANSCRIPT_EVENT, {
+    detail: { ...readPlayerTranscript(player), videoId },
+  }));
+}
+
+export function watchPlayerTranscript(player: MuxPlayerElement, videoId: string) {
+  const video = player.media?.nativeEl;
+  if (!video) return;
+
+  let tracked: TextTrack[] = [];
+  let signature = "";
+  const publish = () => publishPlayerTranscript(player, videoId);
+
+  // A cuechange normally means playback crossed a boundary, not that
+  // the transcript changed. Rebuild only when the track list or cues change.
+  const onCueChange = () => {
+    const next = tracked.map(track => `${track.language}:${track.mode}:${track.cues?.length ?? -1}`).join("|");
+    if (next === signature) return;
+    signature = next;
+    publish();
+  };
+  const syncTracks = () => {
+    const next = captionTracks(video);
+    for (const track of tracked) {
+      if (!next.includes(track)) track.removeEventListener("cuechange", onCueChange);
+    }
+    for (const track of next) {
+      if (!tracked.includes(track)) track.addEventListener("cuechange", onCueChange);
+    }
+    if (next.some((track, i) => track !== tracked[i])) signature = "";
+    tracked = next;
+    onCueChange();
+    return tracked.some(track => track.cues?.length);
+  };
+
+  const events = ["addtrack", "removetrack", "change"];
+  window.addEventListener(TRANSCRIPT_REQUEST_EVENT, publish);
+  events.forEach(event => video.textTracks.addEventListener(event, syncTracks));
+
+  // Some browsers load cues without emitting a track event.
+  let timer: number | undefined;
+  if (!syncTracks()) {
+    let attempts = 0;
+    timer = window.setInterval(() => {
+      if (syncTracks() || ++attempts >= 20) window.clearInterval(timer);
+    }, 500);
+  }
+  return () => {
+    window.clearInterval(timer);
+    window.removeEventListener(TRANSCRIPT_REQUEST_EVENT, publish);
+    events.forEach(event => video.textTracks.removeEventListener(event, syncTracks));
+    tracked.forEach(track => track.removeEventListener("cuechange", onCueChange));
+  };
 }
 
 // Both entry points follow the active player's tracks, including tracks loaded later.
@@ -109,7 +165,9 @@ export function useTranscriptAvailable(videoId?: string) {
     const receive = (event: Event) => {
       const detail = (event as CustomEvent<TranscriptEventDetail>).detail;
       if (detail?.videoId !== videoId) return;
-      setAvailability({ videoId, available: detail.hasTrack || detail.cues.length > 0 });
+      const available = detail.hasTrack || detail.cues.length > 0;
+      setAvailability(previous => previous?.videoId === videoId && previous.available === available
+        ? previous : { videoId, available });
     };
     window.addEventListener(TRANSCRIPT_EVENT, receive);
     window.dispatchEvent(new Event(TRANSCRIPT_REQUEST_EVENT));

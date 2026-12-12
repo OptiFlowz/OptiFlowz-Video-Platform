@@ -1837,5 +1837,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Este necesar un cont",
+  "loginRequiredMessage": "Autentifică-te în cont pentru a continua.",
+  "loginRequiredTermsPrefix": "Continuând, accepți următoarele documente",
+  "loginRequiredTermsAnd": "și",
+  "qeSaving": "Se salvează modificările…",
+  "quizWatchTimeRequired": "Introdu o durată de vizionare de cel puțin o secundă.",
+  "quizWatchTimeExceedsVideo": "Durata obligatorie de vizionare nu poate depăși durata videoclipului ({{param.duration}})."
 }

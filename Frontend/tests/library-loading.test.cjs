@@ -217,11 +217,11 @@ test('channel fetches full content only for its active tab while retaining the h
   assert.ok(!requests.some(route => route.includes('/videos?sortBy=')));
   assert.match(document.querySelector('.channelVideoCount').textContent, /87/);
   assert.equal(document.querySelectorAll('[data-video]').length, 0);
-  await ui.click(document.querySelectorAll('[role="tab"]')[0]);
+  await ui.click(document.querySelector('[role="tab"][id$="-videos-tab"]'));
   assert.ok(requests.some(route => route.includes('/videos?sortBy=')));
   assert.equal(document.querySelectorAll('[data-playlist]').length, 0, 'inactive cards are unmounted');
   const beforeReturn = requests.length;
-  await ui.click(document.querySelectorAll('[role="tab"]')[1]);
+  await ui.click(document.querySelector('[role="tab"][id$="-playlists-tab"]'));
   assert.equal(requests.length, beforeReturn, 'recent tab data stays cached');
 });
 

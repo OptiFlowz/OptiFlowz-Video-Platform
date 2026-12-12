@@ -22,10 +22,7 @@ import type { ChapterT } from "~/types";
 import { getToken } from "~/functions";
 import { cleanupMuxPlayerCaptions, loadMediaTheme, styleMuxPlayerCaptions } from "./loadMediaTheme";
 export { loadMediaTheme };
-import {
-  publishPlayerTranscript,
-  TRANSCRIPT_REQUEST_EVENT,
-} from "./transcript";
+import { watchPlayerTranscript } from "./transcript";
 
 import { getPlaybackStoryboardUrl, useVideoPlayback, type VideoPlayback } from "~/components/playback/useVideoPlayback";
 import NoteMarkers from "../notes/noteMarkers";
@@ -332,71 +329,7 @@ export default function VideoPlayer({
   }, [isThemeReady, playbackId, recoverPlayer]);
 
   useEffect(() => {
-    const player = playerRef.current;
-    const video = player?.media?.nativeEl;
-    if (!player || !video || !metadataLoaded) return;
-
-    const trackedTracks = new Set<TextTrack>();
-    let lastTranscriptSignature = "";
-    let pollingAttempts = 0;
-
-    const publishTranscript = () => publishPlayerTranscript(player, videoId);
-
-    const publishIfChanged = () => {
-      const tracks = Array.from(video.textTracks).filter(
-        (track) => track.kind === "captions" || track.kind === "subtitles",
-      );
-      const signature = tracks
-        .map((track) => `${track.language}:${track.mode}:${track.cues?.length ?? -1}`)
-        .join("|");
-
-      if (signature === lastTranscriptSignature) return;
-      lastTranscriptSignature = signature;
-      publishTranscript();
-    };
-
-    const syncTracks = () => {
-      Array.from(video.textTracks).forEach((track) => {
-        if (trackedTracks.has(track)) return;
-        trackedTracks.add(track);
-        track.addEventListener("cuechange", publishIfChanged);
-      });
-      publishIfChanged();
-    };
-
-    const handleTranscriptRequest = () => publishTranscript();
-    const handleTrackChange = () => {
-      lastTranscriptSignature = "";
-      syncTracks();
-    };
-
-    window.addEventListener(TRANSCRIPT_REQUEST_EVENT, handleTranscriptRequest);
-    video.textTracks.addEventListener("addtrack", handleTrackChange);
-    video.textTracks.addEventListener("removetrack", handleTrackChange);
-    video.textTracks.addEventListener("change", handleTrackChange);
-    syncTracks();
-
-    const pollingTimer = window.setInterval(() => {
-      pollingAttempts += 1;
-      syncTracks();
-      const hasLoadedCues = Array.from(video.textTracks).some(
-        (track) =>
-          (track.kind === "captions" || track.kind === "subtitles") &&
-          (track.cues?.length ?? 0) > 0,
-      );
-      if (hasLoadedCues || pollingAttempts >= 20) window.clearInterval(pollingTimer);
-    }, 500);
-
-    return () => {
-      window.clearInterval(pollingTimer);
-      window.removeEventListener(TRANSCRIPT_REQUEST_EVENT, handleTranscriptRequest);
-      video.textTracks.removeEventListener("addtrack", handleTrackChange);
-      video.textTracks.removeEventListener("removetrack", handleTrackChange);
-      video.textTracks.removeEventListener("change", handleTrackChange);
-      trackedTracks.forEach((track) => {
-        track.removeEventListener("cuechange", publishIfChanged);
-      });
-    };
+    if (metadataLoaded && playerRef.current) return watchPlayerTranscript(playerRef.current, videoId);
   }, [metadataLoaded, playbackId, videoId]);
 
   useEffect(() => {
@@ -466,44 +399,35 @@ export default function VideoPlayer({
         title: String(c.title ?? c.name ?? c.value ?? ""),
         startTime: Number(c.startTime ?? c.start_time ?? c.time ?? 0),
       }))
-      .filter((c: any) => Number.isFinite(c.startTime) && c.title.length > 0)
-      .sort((a: any, b: any) => a.startTime - b.startTime);
+      .filter(c => Number.isFinite(c.startTime) && c.title.length > 0)
+      .sort((a, b) => a.startTime - b.startTime);
   }, [chapters]);
 
-  const getActiveChapter = useCallback(
-    (t: number) => {
-      if (!Number.isFinite(t) || sortedChapters.length === 0) {
-        return {
-          chapterIndex: "-/-",
-          chapterName: undefined as string | undefined,
-        };
-      }
-
-      let idx = -1;
-      for (let i = 0; i < sortedChapters.length; i++) {
-        if (sortedChapters[i].startTime <= t) idx = i;
-        else break;
-      }
-
-      return {
-        chapterIndex: `${idx + 1}/${sortedChapters.length}`,
-        chapterName: idx >= 0 ? sortedChapters[idx].title : undefined,
-      };
-    },
-    [sortedChapters]
-  );
+  const publishTime = useCallback((seconds: number) => {
+    // Upper bound also selects the last chapter when two start together.
+    let lo = 0;
+    let hi = sortedChapters.length;
+    const hasChapters = hi > 0 && Number.isFinite(seconds);
+    while (hasChapters && lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (sortedChapters[mid].startTime <= seconds) lo = mid + 1;
+      else hi = mid;
+    }
+    const chapterIndex = hasChapters ? `${lo}/${sortedChapters.length}` : "-/-";
+    const chapterName = sortedChapters[lo - 1]?.title;
+    window.dispatchEvent(new CustomEvent("player:time", {
+      detail: { videoId, seconds, chapterIndex, chapterName },
+    }));
+  }, [sortedChapters, videoId]);
 
   useEffect(() => {
     const respond = (event: Event) => {
       if ((event as CustomEvent<{ videoId: string }>).detail?.videoId !== videoId) return;
-      const seconds = playerRef.current?.currentTime ?? 0;
-      window.dispatchEvent(new CustomEvent("player:time", {
-        detail: { videoId, seconds, ...getActiveChapter(seconds) },
-      }));
+      publishTime(playerRef.current?.currentTime ?? 0);
     };
     window.addEventListener("player:time-request", respond);
     return () => window.removeEventListener("player:time-request", respond);
-  }, [videoId, getActiveChapter]);
+  }, [videoId, publishTime]);
 
   // Add mux chapters after metadata is loaded
   const chapterImages = useMemo(() => chapterImageMap(chapters), [chapters]);
@@ -541,18 +465,8 @@ export default function VideoPlayer({
 
     didInitialSeek.current = true;
 
-    const { chapterIndex, chapterName } = getActiveChapter(start);
-    window.dispatchEvent(
-      new CustomEvent("player:time", {
-        detail: {
-          videoId,
-          seconds: start,
-          chapterName,
-          chapterIndex,
-        },
-      })
-    );
-  }, [metadataLoaded, currentTimee, getActiveChapter, playbackId, videoId]);
+    publishTime(start);
+  }, [metadataLoaded, currentTimee, publishTime, playbackId]);
 
   // ---------------------------
   // PROGRESS SAVING (every ~10s or seek)
@@ -597,24 +511,14 @@ export default function VideoPlayer({
     if (Number.isFinite(current)) lastKnownTimeRef.current = current;
     const diff = current - lastSentProgressRef.current;
 
-    const { chapterIndex, chapterName } = getActiveChapter(current);
-    window.dispatchEvent(
-      new CustomEvent("player:time", {
-        detail: {
-          videoId,
-          seconds: current,
-          chapterName,
-          chapterIndex,
-        },
-      })
-    );
+    publishTime(current);
 
     // Pošalji ako je seek ili prošlo 10s
     if (Math.abs(diff) >= 10) {
       void sendProgress(current);
       lastSentProgressRef.current = current;
     }
-  }, [sendProgress, getActiveChapter, videoId]);
+  }, [sendProgress, publishTime]);
 
   // ---------------------------
   // HEARTBEAT (watch time)

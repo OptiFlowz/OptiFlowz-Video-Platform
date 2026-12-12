@@ -26,8 +26,10 @@ export function CaptionCueEditor({ value, onChange, readOnly = false, disabled =
   }
 
   function edit(index: number, field: keyof CaptionCue, input: string) {
-    const blocks = doc.blocks.map((block, i) => i === index && typeof block.content !== "string"
-      ? { ...block, content: { ...block.content, [field]: input } } : block);
+    const block = doc.blocks[index];
+    if (typeof block.content === "string") return;
+    const blocks = doc.blocks.slice();
+    blocks[index] = { ...block, content: { ...block.content, [field]: input } };
     commit({ ...doc, blocks });
   }
 

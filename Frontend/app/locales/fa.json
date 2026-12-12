@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "حساب کاربری لازم است",
+  "loginRequiredMessage": "برای ادامه وارد حساب کاربری خود شوید.",
+  "loginRequiredTermsPrefix": "با ادامه، موارد زیر را می‌پذیرید",
+  "loginRequiredTermsAnd": "و",
+  "qeSaving": "در حال ذخیره تغییرات…",
+  "quizWatchTimeRequired": "زمان تماشا را حداقل یک ثانیه وارد کنید.",
+  "quizWatchTimeExceedsVideo": "زمان تماشای الزامی نمی‌تواند از مدت ویدیو ({{param.duration}}) بیشتر باشد."
 }

@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Kailangan ng account",
+  "loginRequiredMessage": "Mag-sign in sa iyong account para magpatuloy.",
+  "loginRequiredTermsPrefix": "Sa pagpapatuloy, sumasang-ayon ka sa aming",
+  "loginRequiredTermsAnd": "at",
+  "qeSaving": "Sine-save ang mga pagbabago…",
+  "quizWatchTimeRequired": "Maglagay ng oras ng panonood na hindi bababa sa isang segundo.",
+  "quizWatchTimeExceedsVideo": "Hindi maaaring lumampas ang kinakailangang oras ng panonood sa haba ng video ({{param.duration}})."
 }

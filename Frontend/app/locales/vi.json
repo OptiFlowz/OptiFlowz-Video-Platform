@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Cần có tài khoản",
+  "loginRequiredMessage": "Đăng nhập vào tài khoản của bạn để tiếp tục.",
+  "loginRequiredTermsPrefix": "Khi tiếp tục, bạn đồng ý với",
+  "loginRequiredTermsAnd": "và",
+  "qeSaving": "Đang lưu thay đổi…",
+  "quizWatchTimeRequired": "Nhập thời gian xem ít nhất một giây.",
+  "quizWatchTimeExceedsVideo": "Thời gian xem bắt buộc không được vượt quá thời lượng video ({{param.duration}})."
 }

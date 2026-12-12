@@ -29,7 +29,7 @@ function modules(overrides = {}) {
   };
   function load(file) {
     file = path.resolve(project, file);
-    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.ts');
+    if (!fs.existsSync(file + '.ts') && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.ts');
     if (!path.extname(file)) file += fs.existsSync(file + '.ts') ? '.ts' : '.tsx';
     if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
     if (cache.has(file)) return cache.get(file).exports;

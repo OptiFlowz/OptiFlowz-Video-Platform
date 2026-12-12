@@ -14,7 +14,11 @@ function report(file, line, value) {
 }
 
 function checkCss(file, css) {
-  postcss.parse(css.replace(/\$\{[^}]*\}/g, "inherit"), { from: file }).walkDecls((declaration) => {
+  // Template expressions can represent a value or a whole block of declarations.
+  const normalized = css
+    .replace(/:\s*\$\{[^}]*\}/g, ': inherit')
+    .replace(/\$\{[^}]*\}/g, '');
+  postcss.parse(normalized, { from: file }).walkDecls((declaration) => {
     // The existing central palette is the only source of literal colors.
     if (file === 'app/app.css' && declaration.parent.selector === ':root' && declaration.prop.startsWith('--')) return;
     const matches = [...declaration.value.matchAll(literals), ...declaration.value.matchAll(named)];
@@ -50,10 +54,19 @@ function visit(directory) {
     if (/\.[jt]sx?$/.test(file)) checkInlineColors(file, source);
     for (const expression of [literals, fixedUtility]) {
       for (const match of source.matchAll(expression)) {
+        // The editor serializes user input. The printable QR code has its
+        // own color parser and print defaults, independent of the UI theme.
+        if (expression === literals) {
+          if (file === 'app/components/cssColorEditor/colors.ts' && source.startsWith('${', match.index + match[0].length)) continue;
+          if (file === 'app/components/quizEngine/certificateQrOptions.js' && (match[0] === 'color(' || match[0].startsWith('#'))) continue;
+        }
         report(file, source.slice(0, match.index).split('\n').length, match[0]);
       }
     }
-    for (const match of source.matchAll(/<style>([\s\S]*?)<\/style>/g)) checkCss(file, match[1]);
+    for (const match of source.matchAll(/<style>([\s\S]*?)<\/style>/g)) {
+      if (/^\s*\{[A-Za-z_$][\w$]*\}\s*$/.test(match[1])) continue;
+      checkCss(file, match[1]);
+    }
     // SVG presentation attributes are colors even when outside a stylesheet.
     for (const match of source.matchAll(/(?:fill|stroke|stop-color|stopColor)=["']([^"']+)["']/g)) {
       if ([...match[1].matchAll(named)].length) report(file, source.slice(0, match.index).split('\n').length, match[0]);

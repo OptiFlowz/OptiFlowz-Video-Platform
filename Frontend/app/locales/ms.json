@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Akaun diperlukan",
+  "loginRequiredMessage": "Log masuk ke akaun anda untuk meneruskan.",
+  "loginRequiredTermsPrefix": "Dengan meneruskan, anda bersetuju dengan",
+  "loginRequiredTermsAnd": "dan",
+  "qeSaving": "Menyimpan perubahan…",
+  "quizWatchTimeRequired": "Masukkan masa tontonan sekurang-kurangnya satu saat.",
+  "quizWatchTimeExceedsVideo": "Masa tontonan yang diperlukan tidak boleh melebihi tempoh video ({{param.duration}})."
 }

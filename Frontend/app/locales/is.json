@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Aðgangur er nauðsynlegur",
+  "loginRequiredMessage": "Skráðu þig inn til að halda áfram.",
+  "loginRequiredTermsPrefix": "Með því að halda áfram samþykkir þú eftirfarandi",
+  "loginRequiredTermsAnd": "og",
+  "qeSaving": "Vista breytingar…",
+  "quizWatchTimeRequired": "Sláðu inn að minnsta kosti eina sekúndu í áhorfstíma.",
+  "quizWatchTimeExceedsVideo": "Áskilinn áhorfstími má ekki vera lengri en myndskeiðið ({{param.duration}})."
 }

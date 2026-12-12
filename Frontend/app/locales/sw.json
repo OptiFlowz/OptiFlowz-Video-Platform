@@ -1862,5 +1862,12 @@
   "quizThumbnailSaveFirst": "Save the quiz first to add a thumbnail.",
   "quizResetAttempts": "Delete all attempts",
   "quizResetAttemptsConfirm": "Permanently delete all attempts and saved answers for every participant in this quiz, including attempts hidden by filters? Attempt limits will be reset. Issued certificates will remain. This cannot be undone.",
-  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts."
+  "quizResetAttemptsProgress": "Deleted {{param.deleted}} of {{param.total}} attempts.",
+  "loginRequiredTitle": "Akaunti inahitajika",
+  "loginRequiredMessage": "Ingia katika akaunti yako ili uendelee.",
+  "loginRequiredTermsPrefix": "Ukiendelea, unakubali yafuatayo",
+  "loginRequiredTermsAnd": "na",
+  "qeSaving": "Inahifadhi mabadiliko…",
+  "quizWatchTimeRequired": "Weka muda wa kutazama wa angalau sekunde moja.",
+  "quizWatchTimeExceedsVideo": "Muda unaohitajika wa kutazama hauwezi kuzidi urefu wa video ({{param.duration}})."
 }

@@ -33,11 +33,12 @@ export function readCaptions(value: string): CaptionDocument {
 }
 
 export function writeCaptions(doc: CaptionDocument) {
-  return doc.blocks.map(({ content, before }) => {
+  const value = doc.blocks.map(({ content, before }) => {
     if (typeof content === "string") return before + content;
     const { prefix, start, arrow, end, settings, text, trailing } = content;
     return before + prefix + start + arrow + end + settings + "\n" + text + trailing;
-  }).join("").replace(/\n/g, doc.newline);
+  }).join("");
+  return doc.newline === "\n" ? value : value.replace(/\n/g, doc.newline);
 }
 
 export function cueTime(value: string) {
@@ -46,26 +47,50 @@ export function cueTime(value: string) {
   return ((Number(parts[1] || 0) * 60 + Number(parts[2])) * 60 + Number(parts[3])) * 1000 + Number(parts[4]);
 }
 
+type CaptionTiming = {
+  cue: CueBlock;
+  index: number;
+  start: number;
+  end: number;
+  invalidStart: boolean;
+  invalidEnd: boolean;
+  overlapsNext: boolean;
+};
+
 export function captionTimings(doc: CaptionDocument) {
-  const rows = doc.blocks.flatMap(({ content }, index) => typeof content === "string" ? [] : [{
-    cue: content, index, start: cueTime(content.start), end: cueTime(content.end),
-  }]);
-  return rows.map((row, i) => {
-    const next = rows[i + 1];
-    const overlapsNext = !!next && row.end > next.start;
-    return {
-      ...row, overlapsNext,
-      invalidStart: !Number.isFinite(row.start) || (i > 0 && rows[i - 1].end > row.start),
-      invalidEnd: !Number.isFinite(row.end) || row.end <= row.start || overlapsNext,
-    };
+  const rows: CaptionTiming[] = [];
+  doc.blocks.forEach(({ content }, index) => {
+    if (typeof content === "string") return;
+    const start = cueTime(content.start);
+    const end = cueTime(content.end);
+    const previous = rows[rows.length - 1];
+    const overlapsPrevious = !!previous && previous.end > start;
+    if (overlapsPrevious) {
+      previous.overlapsNext = true;
+      previous.invalidEnd = true;
+    }
+    rows.push({
+      cue: content, index, start, end, overlapsNext: false,
+      invalidStart: !Number.isFinite(start) || overlapsPrevious,
+      invalidEnd: !Number.isFinite(end) || end <= start,
+    });
   });
+  return rows;
 }
 
 export function canSaveCaptions(value: string) {
   const doc = readCaptions(value);
-  const rows = captionTimings(doc);
-  return doc.readable && rows.length > 0 && rows.every(row =>
-    !row.invalidStart && !row.invalidEnd && row.cue.text.trim());
+  if (!doc.readable) return false;
+  let previousEnd = 0;
+  for (const { content } of doc.blocks) {
+    if (typeof content === "string") continue;
+    const start = cueTime(content.start);
+    const end = cueTime(content.end);
+    if (!content.text.trim() || !Number.isFinite(start) || !Number.isFinite(end) ||
+        start < previousEnd || end <= start) return false;
+    previousEnd = end;
+  }
+  return previousEnd > 0;
 }
 
 function formatTime(ms: number) {

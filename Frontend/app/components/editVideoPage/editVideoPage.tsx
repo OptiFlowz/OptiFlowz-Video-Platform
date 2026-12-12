@@ -5,6 +5,7 @@ import { DubbingPanel } from "./dubbingPanel";
 import { VideoEditorTabs, type VideoEditorTab } from "./videoEditorTabs";
 import { VideoChapterEditor } from "../shared/videoChapterEditor";
 import { CaptionCueEditor } from "../shared/captionCueEditor";
+import { useContributorList } from "../shared/useContributorList";
 import { appendCaption, canSaveCaptions, readCaptions, writeCaptions } from "../shared/captionDocument";
 import { ReplaceVideoFile } from "./replaceVideoFile";
 import { ThumbnailDropZone, isThumbnailImage } from "../shared/thumbnailDropZone";
@@ -48,12 +49,6 @@ import { useAuthorization } from "~/authorization/authorization";
 import { P } from "~/authorization/permissions";
 
 
-
-interface Contributor {
-  id: string;
-  name: string;
-  image_url?: string;
-}
 
 interface Chapter {
   timestamp: string;
@@ -169,10 +164,11 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
-  const [speakers, setSpeakers] = useState<Contributor[]>([]);
-  const [oldSpeakers, setOldSpeakers] = useState<Contributor[]>([]);
-  const [chairs, setChairs] = useState<Contributor[]>([]);
-  const [oldChairs, setOldChairs] = useState<Contributor[]>([]);
+  const speakerList = useContributorList();
+  const chairList = useContributorList();
+  const speakers = speakerList.items;
+  const chairs = chairList.items;
+  const speakersOrChairsModified = speakerList.modified || chairList.modified;
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [scheduleUpload, setScheduleUpload] = useState(false);
   const [oldScheduleUpload, setOldScheduleUpload] = useState(false);
@@ -235,10 +231,12 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const [isGeneratingCaptionDraft, setIsGeneratingCaptionDraft] = useState(false);
   const [captionStatus, setCaptionStatus] = useState<CaptionStatus>("loading");
   const [captionsModified, setCaptionsModified] = useState(false);
-  const [speakersOrChairsModified, setSpeakersOrChairsModified] =
-    useState(false);
-  const chaptersModified = JSON.stringify(chapters) !== JSON.stringify(oldChapters);
-  const [detailsModified, setDetailsModified] = useState(false);
+  const chaptersModified = useMemo(() =>
+    chapters.length !== oldChapters.length || chapters.some(({ title, timestamp }, i) =>
+      title !== oldChapters[i].title || timestamp !== oldChapters[i].timestamp
+    ), [chapters, oldChapters]);
+  const detailsModified = title !== oldTitle || description !== oldDescription ||
+    tags.length !== oldTags.length || tags.some((tag, i) => tag !== oldTags[i]);
 
   // Saving states
   const [isSavingCaptions, setIsSavingCaptions] = useState(false);
@@ -259,7 +257,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const thumbnailInputRef = useRef<HTMLInputElement | null>(null);
 
-  const myHeaders = useRef(new Headers());
+  const myHeaders = useRef<Headers | undefined>(undefined);
   const [token, setToken] = useState<string>("");
 
   useLayoutEffect(() => {
@@ -354,13 +352,10 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         .filter((p) => p.type === "0")
         .map((p) => ({ id: p.id, name: p.name, image_url: p.image_url }));
 
-      setSpeakers(videoSpeakers);
-      setOldSpeakers(JSON.parse(JSON.stringify(videoSpeakers)));
-      setChairs(videoChairs);
-      setOldChairs(JSON.parse(JSON.stringify(videoChairs)));
-
+      speakerList.load(videoSpeakers);
+      chairList.load(videoChairs);
     }
-  }, [videoData]);
+  }, [videoData, speakerList.load, chairList.load]);
 
   useEffect(() => {
     return () => {
@@ -370,20 +365,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     };
   }, [pendingThumbnailUrl]);
 
-  // Check if details have been modified
-  useEffect(() => {
-    const titleChanged = title !== oldTitle;
-    const descChanged = description !== oldDescription;
-    const tagsChanged = JSON.stringify(tags) !== JSON.stringify(oldTags);
-    setDetailsModified(titleChanged || descChanged || tagsChanged);
-  }, [
-    title,
-    oldTitle,
-    description,
-    oldDescription,
-    tags,
-    oldTags,
-  ]);
 
   const audienceModified = can(P.rolesGet) &&
     JSON.stringify(audiencePayload(roleRestriction)) !== JSON.stringify(audiencePayload(savedRestriction));
@@ -706,7 +687,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         known.add(label);
       }
     }
-    return options.sort((a, b) => a.label.localeCompare(b.label, languageNames.resolvedOptions().locale));
+    const { compare } = new Intl.Collator(languageNames.resolvedOptions().locale);
+    return options.sort((a, b) => compare(a.label, b.label));
   }, [captionTracks.data, published, captionQuery.data, captionLanguage, generatedTrack, languageNames, t]);
   const captionLabel = captionLanguageName(languageNames,
     isGenerated ? generatedTrack?.language ?? "und" : captionLanguage, generatedTrack?.name);
@@ -839,9 +821,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
   }
 
   function discardContributors() {
-    setSpeakers(oldSpeakers);
-    setChairs(oldChairs);
-    setSpeakersOrChairsModified(false);
+    speakerList.discard();
+    chairList.discard();
   }
 
   function discardDetails() {
@@ -948,53 +929,6 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
     setCaptionsModified(newValue !== oldCaptions);
   };
 
-  const checkContributorsEqual = (
-    oldList: Contributor[],
-    newList: Contributor[]
-  ): boolean => {
-    if (oldList.length !== newList.length) return false;
-    const oldIds = oldList.map((c) => c.id).sort();
-    const newIds = newList.map((c) => c.id).sort();
-    return JSON.stringify(oldIds) === JSON.stringify(newIds);
-  };
-
-  const updateContributorsModified = (
-    newSpeakers: Contributor[],
-    newChairs: Contributor[]
-  ) => {
-    const speakersEqual = checkContributorsEqual(oldSpeakers, newSpeakers);
-    const chairsEqual = checkContributorsEqual(oldChairs, newChairs);
-    setSpeakersOrChairsModified(!speakersEqual || !chairsEqual);
-  };
-
-  const handleContributorAdd = (params: {
-    type?: boolean;
-    new: Contributor;
-  }) => {
-    if (!params.type) {
-      const newSpeakers = [...speakers, params.new];
-      setSpeakers(newSpeakers);
-      updateContributorsModified(newSpeakers, chairs);
-    } else {
-      const newChairs = [...chairs, params.new];
-      setChairs(newChairs);
-      updateContributorsModified(speakers, newChairs);
-    }
-  };
-
-  const handleContributorRemove = (params: { type?: boolean; id: string }) => {
-    if (!params.type) {
-      const filtered = speakers.filter((c) => c.id !== params.id);
-      setSpeakers(filtered);
-      updateContributorsModified(filtered, chairs);
-    } else {
-      const filtered = chairs.filter((c) => c.id !== params.id);
-      setChairs(filtered);
-      updateContributorsModified(speakers, filtered);
-    }
-  };
-
-  // Save speakers and chairs
   const handleSaveContributors = async () => {
     if (!videoId) return;
 
@@ -1014,9 +948,8 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
       if (response?.success) {
         await refreshVideoPreview();
-        setOldSpeakers([...speakers]);
-        setOldChairs([...chairs]);
-        setSpeakersOrChairsModified(false);
+        speakerList.setSaved(speakers);
+        chairList.setSaved(chairs);
       } else {
         setError(t("contributorsSaveFailed"));
       }
@@ -1050,7 +983,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
 
       if (response?.success) {
         await refreshVideoPreview();
-        setOldChapters([...chapters]);
+        setOldChapters(chapters);
       } else {
         setError(t("chaptersSaveFailed"));
       }
@@ -1153,8 +1086,7 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
         await refreshVideoPreview();
         setOldTitle(title);
         setOldDescription(description);
-        setOldTags([...tags]);
-        setDetailsModified(false);
+        setOldTags(tags);
       } else {
         setError(t("videoDetailsSaveFailed"));
       }
@@ -1655,29 +1587,23 @@ function VideoEditor({ videoId }: { videoId: string | null }) {
                 {/* Contributors Section */}
                 <section className="editSection">
                   <ContributorsHeading allowCreate={can(P.peopleManage)} token={token}
-                    onAddSpeaker={person => handleContributorAdd({ new: person })}
-                    onAddChair={person => handleContributorAdd({ type: true, new: person })} />
+                    onAddSpeaker={speakerList.add}
+                    onAddChair={chairList.add} />
 
                   <div className="formGroup">
                     <ContributorSearch
                       label={t("speakersTitle")}
                       selectedContributors={speakers}
-                      onAdd={(contributor) =>
-                        handleContributorAdd({ new: contributor })
-                      }
-                      onRemove={(id) => handleContributorRemove({ id: id })}
+                      onAdd={speakerList.add}
+                      onRemove={speakerList.remove}
                       placeholder={t("searchSpeakersPlaceholder")}
                     />
 
                     <ContributorSearch
                       label={t("chairsTitle")}
                       selectedContributors={chairs}
-                      onAdd={(contributor) =>
-                        handleContributorAdd({ type: true, new: contributor })
-                      }
-                      onRemove={(id) =>
-                        handleContributorRemove({ type: true, id: id })
-                      }
+                      onAdd={chairList.add}
+                      onRemove={chairList.remove}
                       placeholder={t("searchChairsPlaceholder")}
                     />
 

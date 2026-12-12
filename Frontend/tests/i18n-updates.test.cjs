@@ -12,13 +12,16 @@ function loadModules() {
   const cache = new Map();
   const project = path.resolve(__dirname, '..');
   const mocks = {
+    '~/env': { env: { apiBaseUrl: 'https://api.example' } },
+    './env': { env: { apiBaseUrl: 'https://api.example' } },
+    '~/components/authPrompt/guestLoginGate': { useSafeNavigate: () => () => {} },
     '~/changeables': { BRAND_NAME: 'Test', PLATFORM_NAME: 'Video', POWERED_BY_NAME: 'Test' },
     '~/components/shared/videoMedia': { getVideoThumbnail: () => undefined },
     'react-router': { Link: ({ to, children, ...props }) => React.createElement('a', { ...props, href: to }, children) },
   };
   function load(file) {
     file = path.resolve(project, file);
-    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.ts');
+    if (!fs.existsSync(file + '.ts') && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.ts');
     if (!path.extname(file)) file += fs.existsSync(file + '.ts') ? '.ts' : '.tsx';
     if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
     if (/\.(webp|png|jpe?g|svg)$/.test(file)) return '/test-image.webp';
